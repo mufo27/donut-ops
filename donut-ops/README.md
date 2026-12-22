@@ -2,6 +2,14 @@
 
 > โมเดลธุรกิจอ้างอิงจริง: **บริษัท เดย์ลี่ โดนัท ฟู้ด แอนด์ เบฟเวอเรจ จำกัด (Daily Donuts)** — แฟรนไชส์ โดนัท, ศูนย์ผลิตกลางส่งสาขา (hub-and-spoke), ขายปลีก + ขายส่ง, สดใหม่ไม่ค้างคืน
 
+## Live demo
+
+**https://donut-ops-two.vercel.app** — deploy บน Vercel + ฐานข้อมูล Neon (PostgreSQL)
+
+login ได้ทันทีด้วยบัญชีทดลองด้านล่าง (รหัส `123456`) · ทดสอบบน live ผ่าน **18/18** (login, รายงาน, export Excel, RBAC, data scope, การแจ้งเตือนรายบทบาท)
+
+> หมายเหตุ: Neon แผนฟรีจะ **พัก (suspend) เมื่อไม่ใช้ ~5 นาที** — เข้าครั้งแรกอาจรอ 2–5 วินาทีให้ฐานข้อมูลตื่น
+
 ## Tech Stack (full-stack Next.js)
 
 Next.js 14 (App Router) · TypeScript · **Tailwind CSS + shadcn/ui** (Clean Minimal, Light/Dark) · **lucide-react** icons · Prisma · PostgreSQL 16 · NextAuth (RBAC + outlet scope) · TanStack Query · Recharts · Zod · exceljs · Docker Compose

@@ -4,12 +4,17 @@ out
 dist
 .env
 .env.local
+.env*.local
+.env.production
+.vercel
 *.log
 .dev.log
 .dev.err.log
+.build.log
+.build.err.log
 .DS_Store
 prisma/*.db
 *.tsbuildinfo
 next-env.d.ts
-.vercel
-.env.production
+
+# .env.example ต้องคง tracking ไว้ (เป็นคู่มือค่า config ที่ต้องเห็นใน repo)

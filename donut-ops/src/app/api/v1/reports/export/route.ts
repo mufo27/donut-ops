@@ -3,14 +3,17 @@ import ExcelJS from "exceljs";
 import { prisma } from "@/lib/prisma";
 import { handler, requirePerm, num } from "@/lib/api";
 import { cogsMap } from "@/lib/calc";
+import { outletFilter } from "@/lib/scope";
 
 export const POST = handler(async (req: Request) => {
-  await requirePerm("report.export");
+  const user = await requirePerm("report.export");
   const body = await req.json().catch(() => ({}));
   const from = body.from
     ? new Date(body.from)
     : new Date(new Date().setHours(0, 0, 0, 0));
   const to = body.to ? new Date(body.to) : new Date();
+  // กรองตามสิทธิ์ผู้ใช้ — เดิม export ได้ข้อมูลทั้งเครือข่ายแม้ scope แค่โซน/ร้านเดียว
+  const filter = outletFilter(user, body.outletId || undefined);
   const wb = new ExcelJS.Workbook();
   wb.creator = "DonutOps";
   const ws = wb.addWorksheet("สรุป");
@@ -19,7 +22,7 @@ export const POST = handler(async (req: Request) => {
     { header: "ค่า", key: "v", width: 18 },
   ];
   const orders = await prisma.saleOrder.findMany({
-    where: { status: "PAID", createdAt: { gte: from, lte: to } },
+    where: { status: "PAID", createdAt: { gte: from, lte: to }, ...filter },
     include: { items: true },
   });
   const cogs = await cogsMap();
