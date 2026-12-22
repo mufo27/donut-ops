@@ -69,8 +69,10 @@ User(role, outletId?) ── AuditLog / Notification / ForecastLog
 - **ImportJob**: id, type, fileName, totalRows, okRows, errorRows, status, errors?, userId, createdAt
 
 ### RBAC
-- **User**: id, email, name, passwordHash, roleId, **outletId?**(scope ข้อมูลของพนักงาน/ผู้จัดการร้าน — ผู้จัดการร้าน 1 คนต่อ 1 ร้าน), active
-- **Role / Permission / RolePermission**: เหมือน v1 (เพิ่มสิทธิ์ dispatch/wholesale)
+- **User**: id, email(unique), **firstName/lastName/name**(ชื่อ-สกุล), passwordHash, roleId, **outletId?**(scope ข้อมูลของพนักงาน/ผู้จัดการร้าน — ผู้จัดการร้าน 1 คนต่อ 1 ร้าน), region?, **phone?**, **education?**, **startDate?**, **endDate?**, **status**(enum EmploymentStatus: ACTIVE ทำงาน | RESIGNED ลาออก | TERMINATED เลิกจ้าง), **deletedAt?**(soft delete — พักใช้งาน, ซ่อนจากรายการ, ล็อกอินไม่ได้, ไม่ลบข้อมูลอ้างอิง), createdAt
+  - กฎ: HQ_ADMIN มีได้ 1 คนที่ยังทำงาน · STORE_MANAGER 1 คน/ร้าน (นับเฉพาะ `deletedAt=null` และ `status=ACTIVE`) · ห้ามพักบัญชีตัวเอง · ห้ามพัก HQ_ADMIN คนเดียวที่เหลือ · กู้คืนต้องไม่ชนกฎ 1 คน/ร้าน
+  - หมายเหตุ: ถอดคอลัมน์ `active` (v1) ออก ใช้ `status` + `deletedAt` แทนเพื่อเลี่ยงข้อมูลขัดกัน
+- **Role / Permission / RolePermission**: เหมือน v1 (เพิ่มสิทธิ์ dispatch/wholesale/**user.delete**)
 
 ## 3. ความสัมพันธ์ & Flow สำคัญ
 - **ผลิตที่ hub**: qty × recipe → Ingredient OUT (ที่ hub) + Product PRODUCE_IN (ที่ hub → เข้าคลังกลาง)

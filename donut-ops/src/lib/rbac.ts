@@ -36,6 +36,7 @@ export const PERMISSIONS = [
   "notification.read",
   "user.read",
   "user.write",
+  "user.delete",
   "audit.read",
   "admin.view",
 ] as const;

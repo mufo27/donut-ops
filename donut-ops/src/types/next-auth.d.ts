@@ -10,8 +10,9 @@ declare module "next-auth" {
       roleId: string;
       roleName: string;
       outletId: string | null;
+      outletName: string | null;
       region: string | null;
-      scopeOutlets: string[] | null; // null = เห็นทุกสาขา (global role)
+      scopeOutlets: string[] | null; // null = เห็นทุกสาขา (บทบาทระดับเครือข่าย)
       permissions: string[];
     };
   }
@@ -23,6 +24,7 @@ declare module "next-auth/jwt" {
     roleId: string;
     roleName: string;
     outletId: string | null;
+    outletName: string | null;
     region: string | null;
     scopeOutlets: string[] | null;
     permissions: string[];

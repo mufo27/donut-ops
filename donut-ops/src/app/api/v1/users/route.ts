@@ -3,21 +3,62 @@ import { prisma } from "@/lib/prisma";
 import { handler, ok, requirePerm, ApiError } from "@/lib/api";
 import { audit } from "@/lib/audit";
 
-export const GET = handler(async () => {
+const ACTIVE_WHERE = { deletedAt: null, status: "ACTIVE" as const };
+
+function fullName(first?: string, last?: string, fallback?: string) {
+  const n = [first, last].filter(Boolean).join(" ").trim();
+  return n || fallback || "";
+}
+
+function parseDate(v: any, label: string) {
+  if (!v) return null;
+  const d = new Date(v);
+  if (Number.isNaN(d.getTime()))
+    throw new ApiError("VALIDATION", `${label} ไม่ถูกต้อง`);
+  return d;
+}
+
+function cleanPhone(v: any) {
+  if (!v) return null;
+  const s = String(v).replace(/[^\d+-]/g, "");
+  if (s.length < 8 || s.length > 15)
+    throw new ApiError("VALIDATION", "เบอร์โทรต้องยาว 8-15 ตัวเลข");
+  return s;
+}
+
+export const GET = handler(async (req: Request) => {
   await requirePerm("user.read");
+  const view = new URL(req.url).searchParams.get("view") || "active";
+  const where: any =
+    view === "archived"
+      ? { deletedAt: { not: null } }
+      : view === "all"
+        ? {}
+        : { deletedAt: null };
   const rows = await prisma.user.findMany({
+    where,
     include: { role: true, outlet: true },
-    orderBy: { createdAt: "asc" },
+    orderBy: [{ role: { name: "asc" } }, { name: "asc" }],
   });
   return ok(
     rows.map((u) => ({
       id: u.id,
       email: u.email,
       name: u.name,
+      firstName: u.firstName,
+      lastName: u.lastName,
+      phone: u.phone,
+      education: u.education,
+      startDate: u.startDate,
+      endDate: u.endDate,
+      status: u.status,
+      deletedAt: u.deletedAt,
       role: u.role.name,
+      roleId: u.roleId,
       outlet: u.outlet?.name ?? null,
+      outletId: u.outletId,
       region: u.region ?? null,
-      active: u.active,
+      createdAt: u.createdAt,
     })),
   );
 });
@@ -29,11 +70,10 @@ export const POST = handler(async (req: Request) => {
     throw new ApiError("VALIDATION", "ต้องมีอีเมลและบทบาท");
   const role = await prisma.role.findUnique({ where: { id: b.roleId } });
   if (!role) throw new ApiError("VALIDATION", "ไม่พบบทบาท");
-  // rule: HQ_ADMIN must be unique (only one)
+
+  // rule: HQ_ADMIN must be unique (นับเฉพาะบัญชีที่ยังใช้งานอยู่)
   if (role.name === "HQ_ADMIN") {
-    const existing = await prisma.user.findFirst({
-      where: { roleId: role.id, active: true },
-    });
+    const existing = await prisma.user.findFirst({ where: { roleId: role.id, ...ACTIVE_WHERE } });
     if (existing)
       throw new ApiError(
         "VALIDATION",
@@ -41,12 +81,12 @@ export const POST = handler(async (req: Request) => {
         409,
       );
   }
-  // rule: each branch has only one STORE_MANAGER
+  // rule: each branch has only one STORE_MANAGER (ข้ามคนที่พัก/ลาออก)
   if (role.name === "STORE_MANAGER") {
     if (!b.outletId)
       throw new ApiError("VALIDATION", "ผู้จัดการร้านต้องระบุสาขาที่ประจำ");
     const existing = await prisma.user.findFirst({
-      where: { roleId: role.id, outletId: b.outletId, active: true },
+      where: { roleId: role.id, outletId: b.outletId, ...ACTIVE_WHERE },
     });
     if (existing)
       throw new ApiError(
@@ -55,14 +95,37 @@ export const POST = handler(async (req: Request) => {
         409,
       );
   }
-  const dup = await prisma.user.findUnique({
-    where: { email: String(b.email).toLowerCase() },
-  });
-  if (dup) throw new ApiError("DUPLICATE", "อีเมลนี้ถูกใช้แล้ว", 409);
+
+  const email = String(b.email).toLowerCase();
+  const dup = await prisma.user.findUnique({ where: { email } });
+  if (dup)
+    throw new ApiError(
+      "DUPLICATE",
+      dup.deletedAt
+        ? "อีเมลนี้เคยใช้แล้ว (บัญชีถูกพักใช้งาน — กู้คืนก่อนถ้าจะใช้ซ้ำ)"
+        : "อีเมลนี้ถูกใช้แล้ว",
+      409,
+    );
+
+  const startDate = parseDate(b.startDate, "วันที่เริ่มงาน");
+  const endDate = parseDate(b.endDate, "วันที่สิ้นสุดการทำงาน");
+  if (startDate && endDate && endDate < startDate)
+    throw new ApiError("VALIDATION", "วันที่สิ้นสุดต้องไม่ก่อนวันเริ่มงาน");
+  const status = b.status || "ACTIVE";
+  if (!["ACTIVE", "RESIGNED", "TERMINATED"].includes(status))
+    throw new ApiError("VALIDATION", "สถานะการทำงานไม่ถูกต้อง");
+
   const created = await prisma.user.create({
     data: {
-      email: String(b.email).toLowerCase(),
-      name: b.name,
+      email,
+      firstName: b.firstName || null,
+      lastName: b.lastName || null,
+      name: fullName(b.firstName, b.lastName, b.name),
+      phone: cleanPhone(b.phone),
+      education: b.education || null,
+      startDate,
+      endDate,
+      status,
       roleId: b.roleId,
       outletId: b.outletId || null,
       region: b.region || null,
@@ -77,3 +140,5 @@ export const POST = handler(async (req: Request) => {
   });
   return ok({ id: created.id, email: created.email, name: created.name }, 201);
 });
+
+export const maxDuration = 30;

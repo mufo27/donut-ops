@@ -40,7 +40,7 @@ export const GET = handler(async () => {
     unread,
   ] = await Promise.all([
     prisma.user.count(),
-    prisma.user.count({ where: { active: true } }),
+    prisma.user.count({ where: { deletedAt: null, status: "ACTIVE" } }),
     prisma.role.findMany({
       include: { _count: { select: { users: true } } },
       orderBy: { name: "asc" },
@@ -90,9 +90,19 @@ export const GET = handler(async () => {
   ]);
 
   // ผู้ใช้ที่บทบาทต้องผูกสาขา แต่ยังไม่มี
+  const activeByRole = await prisma.user.groupBy({
+    by: ["roleId"],
+    where: { deletedAt: null, status: "ACTIVE" },
+    _count: { _all: true },
+  });
+  const roleUserCount = new Map(
+    activeByRole.map((r) => [r.roleId, r._count._all] as const),
+  );
+
   const usersNoOutlet = await prisma.user.count({
     where: {
-      active: true,
+      deletedAt: null,
+      status: "ACTIVE",
       outletId: null,
       role: { name: { in: ["CASHIER", "STORE_MANAGER", "HUB_PRODUCTION"] } },
     },
@@ -168,7 +178,10 @@ export const GET = handler(async () => {
       lastImport,
     },
     access: {
-      byRole: roles.map((r) => ({ role: r.name, users: r._count.users })),
+      byRole: roles.map((r) => ({
+        role: r.name,
+        users: roleUserCount.get(r.id) ?? 0,
+      })),
       usersNoOutlet,
     },
     audit: recentAudit.map((a) => ({

@@ -42,6 +42,7 @@ async function main() {
     prisma.expense.deleteMany(),
     prisma.promotion.deleteMany(),
     prisma.notification.deleteMany(),
+    prisma.notificationRead.deleteMany(),
     prisma.forecastLog.deleteMany(),
     prisma.importJob.deleteMany(),
     prisma.auditLog.deleteMany(),
@@ -272,86 +273,76 @@ async function main() {
   const pw = await bcrypt.hash("123456", 8);
   // HQ_ADMIN = 1 คนเดียว, บทบาทอื่นมีหลายคน · EXECUTIVE = ผู้บริหาร (read-only ทั้งเครือข่าย)
   // region กำหนด scope ของ NETWORK_MANAGER (อีสาน / กลาง)
-  const users = [
-    ["admin@donutops.test", "ผู้ดูแลระบบ", "HQ_ADMIN", null, null],
-    ["exec@donutops.test", "ผู้บริหาร", "EXECUTIVE", null, null],
-    [
-      "manager@donutops.test",
-      "ผู้จัดการ (อุดรธานี)",
-      "NETWORK_MANAGER",
-      null,
-      "อุดรธานี",
-    ],
-    [
-      "manager2@donutops.test",
-      "ผู้จัดการ (ขอนแก่น)",
-      "NETWORK_MANAGER",
-      null,
-      "ขอนแก่น",
-    ],
-    ["produce@donutops.test", "ฝ่ายผลิต (Hub)", "HUB_PRODUCTION", hub.id, null],
-    ["produce2@donutops.test", "ผู้ช่วยผลิต (Hub)", "HUB_PRODUCTION", hub.id, null],
-    [
-      "sm-ud-01@donutops.test",
-      "วิไล จันทะคัด",
-      "STORE_MANAGER",
-      u1.id,
-      null,
-    ],
-    [
-      "sm-ud-02@donutops.test",
-      "ประสิทธิ์ บุญเรือง",
-      "STORE_MANAGER",
-      u2.id,
-      null,
-    ],
-    [
-      "sm-kk-01@donutops.test",
-      "กานดา ศรีวิชา",
-      "STORE_MANAGER",
-      k1.id,
-      null,
-    ],
-    [
-      "sm-kk-02@donutops.test",
-      "ธีรพงษ์ ทองแท้",
-      "STORE_MANAGER",
-      k2.id,
-      null,
-    ],
-    ["cashier@donutops.test", "พนักงาน เซ็นทรัล อุดร", "CASHIER", u1.id, null],
-    ["account@donutops.test", "ฝ่ายบัญชี", "ACCOUNTANT", null, null],
-    ["account2@donutops.test", "ผู้ช่วยบัญชี", "ACCOUNTANT", null, null],
-  ] as [string, string, string, string | null, string | null][];
+  type SeedUser = {
+    email: string;
+    first: string;
+    last: string;
+    role: string;
+    outletId?: string | null;
+    region?: string | null;
+    phone: string;
+    education: string;
+    startDaysAgo: number;
+    status?: "ACTIVE" | "RESIGNED" | "TERMINATED";
+    endDaysAgo?: number;
+    archivedDaysAgo?: number;
+  };
+  const daysAgo = (n: number) => new Date(Date.now() - n * 86400000);
+  const users: SeedUser[] = [
+    { email: "admin@donutops.test", first: "ณัฐพล", last: "ศรีอุดม", role: "HQ_ADMIN", phone: "0812345678", education: "ป.ตรี", startDaysAgo: 1500 },
+    { email: "exec@donutops.test", first: "อานนท์", last: "กิตติวรกุล", role: "EXECUTIVE", phone: "0819401111", education: "ป.โท", startDaysAgo: 1560 },
+    { email: "manager@donutops.test", first: "ปิยะพงษ์", last: "พงษ์ไพบูลย์", role: "NETWORK_MANAGER", region: "อุดรธานี", phone: "0812223344", education: "ป.ตรี", startDaysAgo: 1100 },
+    { email: "manager2@donutops.test", first: "จันทร์เพ็ญ", last: "อินทร์อ่อน", role: "NETWORK_MANAGER", region: "ขอนแก่น", phone: "0845556677", education: "ป.ตรี", startDaysAgo: 700 },
+    { email: "produce@donutops.test", first: "สมโภชน์", last: "ขันติโย", role: "HUB_PRODUCTION", outletId: hub.id, phone: "0867778899", education: "ปวส.", startDaysAgo: 1200 },
+    { email: "produce2@donutops.test", first: "วรชัย", last: "มุลตรี", role: "HUB_PRODUCTION", outletId: hub.id, phone: "0861239876", education: "ปวช.", startDaysAgo: 420 },
+    { email: "sm-ud-01@donutops.test", first: "วิไล", last: "จันทะคัด", role: "STORE_MANAGER", outletId: u1.id, phone: "0931112222", education: "ป.ตรี", startDaysAgo: 900 },
+    { email: "sm-ud-02@donutops.test", first: "ประสิทธิ์", last: "บุญเรือง", role: "STORE_MANAGER", outletId: u2.id, phone: "0932223333", education: "ม.6 / เท่าเทียม", startDaysAgo: 640 },
+    { email: "sm-kk-01@donutops.test", first: "กานดา", last: "ศรีวิชา", role: "STORE_MANAGER", outletId: k1.id, phone: "0943334444", education: "ป.ตรี", startDaysAgo: 520 },
+    { email: "sm-kk-02@donutops.test", first: "ธีรพงษ์", last: "ทองแท้", role: "STORE_MANAGER", outletId: k2.id, phone: "0945556666", education: "ปวส.", startDaysAgo: 300 },
+    { email: "cashier@donutops.test", first: "อรุณี", last: "ผิวใส", role: "CASHIER", outletId: u1.id, phone: "0987771122", education: "ม.6 / เท่าเทียม", startDaysAgo: 600 },
+    { email: "cashier-ud-02@donutops.test", first: "กมลชนก", last: "ลีลา", role: "CASHIER", outletId: u2.id, phone: "0987772233", education: "ม.6 / เท่าเทียม", startDaysAgo: 380 },
+    { email: "cashier-kk-01@donutops.test", first: "ศิริพร", last: "นาเมือง", role: "CASHIER", outletId: k1.id, phone: "0987773344", education: "ปวช.", startDaysAgo: 260 },
+    { email: "cashier-kk-02@donutops.test", first: "บุญมี", last: "ตันเรือง", role: "CASHIER", outletId: k2.id, phone: "0987774455", education: "ม.6 / เท่าเทียม", startDaysAgo: 150 },
+    { email: "account@donutops.test", first: "สุนิสา", last: "แสงจันทร์", role: "ACCOUNTANT", phone: "0421112222", education: "ป.ตรี", startDaysAgo: 1000 },
+    // เคสลาออก: บัญชีเดิมยังอยู่เพื่ออ้างอิงประวัติ แต่ล็อกอินไม่ได้และไม่นับในกฎ 1 คน/บทบาท
+    { email: "account2@donutops.test", first: "ทิพวรรณ", last: "จันดี", role: "ACCOUNTANT", phone: "0423334444", education: "ปวส.", startDaysAgo: 800, status: "RESIGNED", endDaysAgo: 45 },
+    // เคสพักใช้งาน (soft delete): ซ่อนจากตารางผู้ใช้ปกติ ไปโผล่ในแท็บ "พักใช้งาน"
+    { email: "cashier-ud-01-old@donutops.test", first: "จันทรา", last: "ศรีพรม", role: "CASHIER", outletId: u1.id, phone: "0981110000", education: "ม.6 / เท่าเทียม", startDaysAgo: 1300, archivedDaysAgo: 30 },
+  ];
   const uMap: Record<string, string> = {};
   const smByOutlet: Record<string, string> = {};
-  for (const [email, name, role, outletId, region] of users) {
+  const cashierByOutlet: Record<string, string> = {};
+  for (const s of users) {
+    const status = s.status ?? "ACTIVE";
+    const deletedAt =
+      s.archivedDaysAgo != null ? daysAgo(s.archivedDaysAgo) : null;
     const u = await prisma.user.create({
       data: {
-        email,
-        name,
+        email: s.email,
+        firstName: s.first,
+        lastName: s.last,
+        name: `${s.first} ${s.last}`,
+        phone: s.phone,
+        education: s.education,
+        startDate: daysAgo(s.startDaysAgo),
+        endDate: s.endDaysAgo != null ? daysAgo(s.endDaysAgo) : null,
+        status,
+        deletedAt,
         passwordHash: pw,
-        roleId: roleMap[role],
-        outletId,
-        region,
+        roleId: roleMap[s.role],
+        outletId: s.outletId ?? null,
+        region: s.region ?? null,
       },
     });
-    if (!uMap[role]) uMap[role] = u.id; // เก็บคนแรกเป็นหลักสำหรับอ้างอิงใน seed
-    if (role === "STORE_MANAGER" && outletId) smByOutlet[outletId] = u.id;
+    const working = status === "ACTIVE" && !deletedAt;
+    if (working && !uMap[s.role]) uMap[s.role] = u.id; // เก็บคนที่ยังทำงานอยู่เป็นหลัก
+    if (working && s.role === "STORE_MANAGER" && s.outletId)
+      smByOutlet[s.outletId] = u.id;
+    if (working && s.role === "CASHIER" && s.outletId && !cashierByOutlet[s.outletId])
+      cashierByOutlet[s.outletId] = u.id;
   }
-  const cashierByOutlet: Record<string, string> = { [u1.id]: uMap.CASHIER };
-  for (const o of [u2, k1, k2]) {
-    const u = await prisma.user.create({
-      data: {
-        email: `cashier-${o.code.toLowerCase()}@donutops.test`,
-        name: `พนักงาน ${o.name}`,
-        passwordHash: pw,
-        roleId: roleMap.CASHIER,
-        outletId: o.id,
-      },
-    });
-    cashierByOutlet[o.id] = u.id;
-  }
+  for (const o of [u1, u2, k1, k2])
+    if (!cashierByOutlet[o.id]) cashierByOutlet[o.id] = uMap.CASHIER;
 
   // Stock: ingredients at hub, products at outlets
   const hubIng: Record<string, number> = {

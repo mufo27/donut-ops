@@ -218,6 +218,8 @@ export default function AppShell({
     name: string;
     roleName: string;
     outletId: string | null;
+    outletName: string | null;
+    region: string | null;
     scopeOutlets: string[] | null;
     permissions: string[];
   };
@@ -228,6 +230,15 @@ export default function AppShell({
   const [open, setOpen] = useState(false);
   const fullMode = useAdminFull();
   const isAdmin = user.roleName === "HQ_ADMIN";
+  // ตัวย่อจากชื่อ + สกุล (เช่น "วิไล จันทะคัด" → "วจ")
+  const initials = (() => {
+    const parts = (user.name || "").trim().split(/\s+/).filter(Boolean);
+    const s = `${parts[0]?.[0] ?? ""}${parts[1]?.[0] ?? ""}`;
+    return s || "ผู้";
+  })();
+  const place =
+    user.outletName ?? (user.region ? `โซน${user.region}` : "ทั้งเครือข่าย");
+  const identity = `${roleLabel(user.roleName)} · ${place}`;
 
   const items = NAV.filter((n) => {
     if (n.perm && !hasPerm(user.permissions, n.perm)) return false;
@@ -414,16 +425,14 @@ export default function AppShell({
           <DropdownMenuTrigger asChild>
             <button className="flex w-full items-center gap-2.5 rounded-lg p-1.5 hover:bg-muted transition-colors text-left">
               <Avatar className="h-8 w-8">
-                <AvatarFallback>
-                  {user.name?.slice(0, 2) ?? "??"}
-                </AvatarFallback>
+                <AvatarFallback>{initials}</AvatarFallback>
               </Avatar>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[13px] font-medium">
                   {user.name}
                 </span>
                 <span className="block truncate text-[11px] text-muted-foreground">
-                  {roleLabel(user.roleName)}
+                  {identity}
                 </span>
               </span>
               <ChevronDown className="h-4 w-4 text-muted-foreground" />
@@ -433,7 +442,7 @@ export default function AppShell({
             <DropdownMenuLabel className="font-normal">
               <span className="block text-sm">{user.name}</span>
               <span className="block text-xs text-muted-foreground">
-                {roleLabel(user.roleName)}
+                {identity}
               </span>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />

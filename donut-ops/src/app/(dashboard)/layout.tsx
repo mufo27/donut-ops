@@ -15,6 +15,8 @@ export default async function DashboardLayout({
         name: user.name,
         roleName: user.roleName,
         outletId: user.outletId,
+        outletName: user.outletName ?? null,
+        region: user.region ?? null,
         scopeOutlets: user.scopeOutlets,
         permissions: user.permissions,
       }}

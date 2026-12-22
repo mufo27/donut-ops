@@ -48,7 +48,8 @@ export const authOptions: NextAuthOptions = {
           where: { email: credentials.email.toLowerCase() },
           include: { role: true },
         });
-        if (!user || !user.active) return null;
+        // บัญชีที่ถูกพักใช้งาน (soft delete) หรือสถานะไม่ใช่ "ทำงาน" → ห้ามเข้าระบบ
+        if (!user || user.deletedAt || user.status !== "ACTIVE") return null;
         if (!(await bcrypt.compare(credentials.password, user.passwordHash)))
           return null;
         return {
@@ -66,12 +67,13 @@ export const authOptions: NextAuthOptions = {
         const uid = (user as any).id;
         const u = await prisma.user.findUnique({
           where: { id: uid },
-          include: { role: true },
+          include: { role: true, outlet: true },
         });
         token.id = uid;
         token.roleId = u!.roleId;
         token.roleName = u!.role.name;
         token.outletId = u!.outletId;
+        token.outletName = u!.outlet?.name ?? null;
         token.region = u!.region;
         token.scopeOutlets = await buildScope(
           uid,
@@ -93,6 +95,7 @@ export const authOptions: NextAuthOptions = {
         roleId: token.roleId,
         roleName: token.roleName,
         outletId: token.outletId,
+        outletName: token.outletName ?? null,
         region: token.region,
         scopeOutlets: token.scopeOutlets,
         permissions: token.permissions,

@@ -9,45 +9,40 @@ import { Label } from "@/components/ui/label";
 import { Cookie, Mail, Lock, ArrowRight } from "lucide-react";
 import { ModeToggle } from "@/components/mode-toggle";
 
+// ปุ่มบัญชีทดลอง = "บทบาท · ร้าน/เขต" ทุกปุ่ม (name ใช้แสดงใน tooltip)
 const GROUPS = [
   {
     label: "ทั้งเครือข่าย",
     items: [
-      { role: "ผู้ดูแลระบบ", email: "admin@donutops.test" },
-      { role: "ผู้บริหาร", email: "exec@donutops.test" },
-      { role: "ฝ่ายบัญชี", email: "account@donutops.test" },
-      { role: "ฝ่ายผลิต (ศูนย์กลาง)", email: "produce@donutops.test" },
+      { role: "ผู้ดูแลระบบ", place: "ทั้งเครือข่าย", name: "ณัฐพล ศรีอุดม", email: "admin@donutops.test" },
+      { role: "ผู้บริหาร", place: "ทั้งเครือข่าย", name: "อานนท์ กิตติวรกุล", email: "exec@donutops.test" },
+      { role: "ฝ่ายบัญชี", place: "ทั้งเครือข่าย", name: "สุนิสา แสงจันทร์", email: "account@donutops.test" },
+      { role: "ฝ่ายผลิต", place: "ศูนย์ผลิตอุดรธานี", name: "สมโภชน์ ขันติโย", email: "produce@donutops.test" },
     ],
   },
   {
     label: "ผู้จัดการเขต",
     items: [
-      { role: "อุดรธานี", email: "manager@donutops.test" },
-      { role: "ขอนแก่น", email: "manager2@donutops.test" },
+      { role: "ผู้จัดการเขต", place: "โซนอุดรธานี", name: "ปิยะพงษ์ พงษ์ไพบูลย์", email: "manager@donutops.test" },
+      { role: "ผู้จัดการเขต", place: "โซนขอนแก่น", name: "จันทร์เพ็ญ อินทร์อ่อน", email: "manager2@donutops.test" },
     ],
   },
   {
     label: "สาขาอุดรธานี",
     items: [
-      { role: "วิไล จันทะคัด · เซ็นทรัลอุดร", email: "sm-ud-01@donutops.test" },
-      { role: "พนักงาน · เซ็นทรัลอุดร", email: "cashier@donutops.test" },
-      { role: "ประสิทธิ์ บุญเรือง · บ้านห้วย", email: "sm-ud-02@donutops.test" },
-      {
-        role: "พนักงาน · ตลาดบ้านห้วย",
-        email: "cashier-ud-02@donutops.test",
-      },
+      { role: "ผู้จัดการร้าน", place: "เซ็นทรัลอุดร", name: "วิไล จันทะคัด", email: "sm-ud-01@donutops.test" },
+      { role: "พนักงาน", place: "เซ็นทรัลอุดร", name: "อรุณี ผิวใส", email: "cashier@donutops.test" },
+      { role: "ผู้จัดการร้าน", place: "ตลาดบ้านห้วย", name: "ประสิทธิ์ บุญเรือง", email: "sm-ud-02@donutops.test" },
+      { role: "พนักงาน", place: "ตลาดบ้านห้วย", name: "กมลชนก ลีลา", email: "cashier-ud-02@donutops.test" },
     ],
   },
   {
     label: "สาขาขอนแก่น",
     items: [
-      { role: "กานดา ศรีวิชา · เซ็นทรัลขอนแก่น", email: "sm-kk-01@donutops.test" },
-      {
-        role: "พนักงาน · เซ็นทรัลขอนแก่น",
-        email: "cashier-kk-01@donutops.test",
-      },
-      { role: "ธีรพงษ์ ทองแท้ · ตลาดต้นตาล", email: "sm-kk-02@donutops.test" },
-      { role: "พนักงาน · ตลาดต้นตาล", email: "cashier-kk-02@donutops.test" },
+      { role: "ผู้จัดการร้าน", place: "เซ็นทรัลขอนแก่น", name: "กานดา ศรีวิชา", email: "sm-kk-01@donutops.test" },
+      { role: "พนักงาน", place: "เซ็นทรัลขอนแก่น", name: "ศิริพร นาเมือง", email: "cashier-kk-01@donutops.test" },
+      { role: "ผู้จัดการร้าน", place: "ตลาดต้นตาล", name: "ธีรพงษ์ ทองแท้", email: "sm-kk-02@donutops.test" },
+      { role: "พนักงาน", place: "ตลาดต้นตาล", name: "บุญมี ตันเรือง", email: "cashier-kk-02@donutops.test" },
     ],
   },
 ];
@@ -151,12 +146,17 @@ export default function LoginPage() {
                         type="button"
                         variant="outline"
                         size="sm"
+                        title={`${d.name} · ${d.email}`}
                         onClick={() => {
                           setEmail(d.email);
                           setPassword("123456");
                         }}
                       >
                         {d.role}
+                        <span className="text-muted-foreground font-normal">
+                          {" · "}
+                          {d.place}
+                        </span>
                       </Button>
                     ))}
                   </div>

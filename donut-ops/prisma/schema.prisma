@@ -154,12 +154,25 @@ model RolePermission {
   @@id([roleId, permissionId])
 }
 
+enum EmploymentStatus {
+  ACTIVE
+  RESIGNED
+  TERMINATED
+}
+
 model User {
   id           String     @id @default(cuid())
   email        String     @unique
-  name         String
+  name         String // ชื่อ-สกุล (combine จาก firstName + lastName)
+  firstName    String?
+  lastName     String?
+  phone        String?
+  education    String?
+  startDate    DateTime?
+  endDate      DateTime?
+  status       EmploymentStatus @default(ACTIVE)
+  deletedAt    DateTime? // soft delete — บัญชีที่ถูกพักใช้งานจะซ่อนจากรายการปกติ
   passwordHash String
-  active       Boolean    @default(true)
   roleId       String
   role         Role       @relation(fields: [roleId], references: [id])
   outletId     String?
@@ -180,6 +193,9 @@ model User {
   handledRequests StockRequest[] @relation("SRHandledBy")
   expenses     Expense[]
   wasteLogs    WasteLog[]
+
+  @@index([status, deletedAt])
+  @@index([roleId])
 }
 
 // ===== Franchise / Outlet =====
