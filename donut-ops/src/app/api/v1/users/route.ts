@@ -57,6 +57,7 @@ export const GET = handler(async (req: Request) => {
       roleId: u.roleId,
       outlet: u.outlet?.name ?? null,
       outletId: u.outletId,
+      outletCode: u.outlet?.code ?? null,
       outletType: u.outlet?.type ?? null,
       province: u.outlet?.province ?? u.region ?? null,
       region: u.region ?? null,
