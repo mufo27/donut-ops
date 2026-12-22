@@ -84,7 +84,7 @@ scope บังคับที่ backend ทุก endpoint — ขอข้า
 | ลาออก (ตัวอย่าง) | account2@donutops.test — ล็อกอินไม่ได้ ประวัติยังอ้างอิงได้ |
 | พักใช้งาน (ตัวอย่าง) | cashier-old@donutops.test — soft delete กู้คืนได้ |
 
-รวม 17 บัญชี · seed: DC 1 + สาขา 4 (2 จังหวัด) + ซัพพลายเออร์ 5 + สินค้า 24 SKU 5 หมวด + ยอดขาย 60 วัน (2,599 บิล) + lot หลายอายุ + รอบส่ง + กฎ min/max + ใบขอ AUTO ค้าง
+รวม 17 บัญชี · seed: DC 1 + สาขา 4 (2 จังหวัด) + ซัพพลายเออร์ 5 + สินค้า 63 SKU 5 หมวด + ยอดขาย 60 วัน (2,599 บิล) + lot หลายอายุ + รอบส่ง + กฎ min/max + ใบขอ AUTO ค้าง
 
 ## Deploy ขึ้น Vercel + Neon
 
@@ -103,6 +103,7 @@ scope บังคับที่ backend ทุก endpoint — ขอข้า
 - ผ่าน `npm run build` (type-check + 68 routes/pages)
 - ผ่าน E2E smoke บน Docker **14/14**: login 7 บทบาท · PO→อนุมัติ→รับเข้า lot · receive ซ้ำ 409/expiry อดีต 422 · SR→convert (ซ้ำ 409) · dispatch FEFO หยิบ lot เก่าสุดก่อน · เกินสต๊อก INSUFFICIENT_STOCK / เหลือแต่ lot หมดอายุ LOT_EXPIRED · ตรวจรับบางส่วน→variance+waste DC · trip depart ทั้งรอบ/ของไม่พอทั้งรอบไม่ออก · replenishment suggest+generate AUTO (ซ้ำ 422) · POS โปร 10 แถม 1 + barcode · VOID คืน lot เดิม · scope ข้ามสาขา 403 · export xlsx · integrity Stock=Σ lot
 - QA ภาษาไทย: สแกน CJK/เวียดนาม/อิโมจิ ทั้ง src + prisma + เอกสาร v3 = 0 ประเด็น
+- ตรวจ UI ผ่านเบราว์เซอร์จริง: login → System Console (v3, integrity 0) → สต๊อก/รายล็อต (FEFO sort + badge หมดอายุ + pagination) → เติมสต๊อก → รอบส่ง → รับเข้า PO · สลับ Dark mode Render ถูกต้อง · ไม่มี console error
 - pgAdmin4 (5050) + Swagger (/api-docs) ใช้งานได้เลย
 
 ## โครงสร้าง

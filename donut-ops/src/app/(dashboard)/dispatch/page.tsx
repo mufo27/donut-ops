@@ -94,6 +94,49 @@ export default function DispatchPage() {
     queryFn: () => api("/products"),
     enabled: canDispatch,
   });
+  // lot ที่ DC ต้นทาง — ใช้พรีวิวว่าระบบจะหยิบ lot ไหนบ้าง (FEFO)
+  const { data: dcLots } = useQuery({
+    queryKey: ["dc-lots", form.fromHubId],
+    queryFn: () => api(`/stock/lots?outletId=${form.fromHubId}`),
+    enabled: open && !!form.fromHubId,
+  });
+
+  // พรีวิว FEFO ต่อแถว: หักจำนวนที่แถวก่อนหน้า (สินค้าเดียวกัน) ใช้ไปแล้วด้วย
+  const fefoPreview = (idx: number) => {
+    const it = form.items[idx];
+    if (!it?.productId || !(it.qty > 0) || !dcLots) return null;
+    const today = new Date().toISOString().slice(0, 10);
+    const lots = ((dcLots ?? []) as any[])
+      .filter((l) => l.productId === it.productId && l.qty > 0 && l.expiryDate > today)
+      .sort((a, b) => a.expiryDate.localeCompare(b.expiryDate));
+    const used: Record<string, number> = {};
+    for (let j = 0; j < idx; j++) {
+      const p = form.items[j];
+      if (p.productId === it.productId && p.qty > 0) {
+        let rem = p.qty;
+        for (const l of lots) {
+          const take = Math.min(l.qty - (used[l.id] ?? 0), rem);
+          if (take > 0) {
+            used[l.id] = (used[l.id] ?? 0) + take;
+            rem -= take;
+          }
+          if (rem <= 0) break;
+        }
+      }
+    }
+    let rem = it.qty;
+    const picks: { lotCode: string; qty: number; expiryDate: string }[] = [];
+    for (const l of lots) {
+      const avail = l.qty - (used[l.id] ?? 0);
+      const take = Math.min(avail, rem);
+      if (take > 0) {
+        picks.push({ lotCode: l.lotCode, qty: take, expiryDate: l.expiryDate });
+        rem -= take;
+      }
+      if (rem <= 0) break;
+    }
+    return { picks, short: rem > 0.0001 };
+  };
 
   const rows = (list ?? []) as any[];
   const shown = tab === "ALL" ? rows : rows.filter((r) => r.status === tab);
@@ -453,7 +496,8 @@ export default function DispatchPage() {
             <div className="space-y-2">
               <label className="text-sm font-medium">รายการสินค้า</label>
               {form.items.map((it: any, i: number) => (
-                <div key={i} className="flex gap-2">
+                <div key={i} className="space-y-1">
+                <div className="flex gap-2">
                   <Select
                     value={it.productId}
                     onValueChange={(v) => {
@@ -498,6 +542,26 @@ export default function DispatchPage() {
                   >
                     <Trash2 className="h-4 w-4" />
                   </Button>
+                </div>
+                {(() => {
+                  const pv = fefoPreview(i);
+                  if (!pv) return null;
+                  return (
+                    <p
+                      className={`text-xs px-1 ${pv.short ? "text-destructive" : "text-muted-foreground"}`}
+                    >
+                      {pv.short
+                        ? "สต๊อก DC ไม่พอ (หรือเหลือแต่ lot หมดอายุ) — "
+                        : "ระบบจะหยิบ (FEFO): "}
+                      {pv.picks
+                        .map(
+                          (p) =>
+                            `${p.lotCode} ×${fmt(p.qty)} (หมดอายุ ${p.expiryDate})`,
+                        )
+                        .join(" + ") || "ไม่มี lot ใช้ได้"}
+                    </p>
+                  );
+                })()}
                 </div>
               ))}
               <Button
