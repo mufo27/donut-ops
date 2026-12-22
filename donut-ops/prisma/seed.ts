@@ -452,6 +452,13 @@ async function main() {
   // Sales history 60 days (retail at outlets + some wholesale) — มีเทรนด์โตเพื่อให้เทียบช่วงก่อนหน้าสมจริง
   const now = new Date();
   let seq = 0;
+  // Buffer แล้วเขียนแบบ batch (createMany) — สำคัญมากตอน seed ไป DB ภายนอก (Neon)
+  // เพราะ create ทีละรายการ = ~12,000 round-trip ผ่านเน็ต จะช้า/timeout
+  let idc = 0;
+  const nid = (p: string) =>
+    `${p}${(++idc).toString(36)}${Math.random().toString(36).slice(2, 9)}`;
+  const saleRows: any[] = [];
+  const saleItemRows: any[] = [];
   const weights: Record<string, number> = {
     D001: 1.5,
     D002: 1.1,
@@ -488,21 +495,21 @@ async function main() {
           },
         );
         const subtotal = items.reduce((a, b) => a + b.lineTotal, 0);
-        await prisma.saleOrder.create({
-          data: {
-            code: `INV-${dt.toISOString().slice(0, 10).replace(/-/g, "")}-${String(++seq).padStart(5, "0")}`,
-            outletId: o.id,
-            cashierId: cashierByOutlet[o.id],
-            orderType: SaleType.RETAIL,
-            subtotal,
-            discount: 0,
-            total: subtotal,
-            status: "PAID",
-            paymentMethod: pick(["CASH", "CASH", "TRANSFER", "CARD"]),
-            createdAt: dt,
-            items: { create: items },
-          },
+        const oid = nid("so");
+        saleRows.push({
+          id: oid,
+          code: `INV-${dt.toISOString().slice(0, 10).replace(/-/g, "")}-${String(++seq).padStart(5, "0")}`,
+          outletId: o.id,
+          cashierId: cashierByOutlet[o.id],
+          orderType: SaleType.RETAIL,
+          subtotal,
+          discount: 0,
+          total: subtotal,
+          status: "PAID",
+          paymentMethod: pick(["CASH", "CASH", "TRANSFER", "CARD"]),
+          createdAt: dt,
         });
+        for (const it of items) saleItemRows.push({ id: nid("si"), orderId: oid, ...it });
       }
       // wholesale occasionally
       if (d % 6 === 0 && o.id === hub.id) {
@@ -519,24 +526,34 @@ async function main() {
         },
       ];
       const total = items[0].lineTotal;
-      await prisma.saleOrder.create({
-        data: {
-          code: `WS-${String(++seq).padStart(5, "0")}`,
-          outletId: hub.id,
-          cashierId: uMap.HUB_PRODUCTION,
-          orderType: SaleType.WHOLESALE,
-          customerId: pick([custReseller.id, custEvent.id]),
-          subtotal: total,
-          discount: 0,
-          total,
-          status: "PAID",
-          paymentMethod: "TRANSFER",
-          createdAt: new Date(now.getTime() - d * 86400000),
-          items: { create: items },
-        },
+      const oid = nid("ws");
+      saleRows.push({
+        id: oid,
+        code: `WS-${String(++seq).padStart(5, "0")}`,
+        outletId: hub.id,
+        cashierId: uMap.HUB_PRODUCTION,
+        orderType: SaleType.WHOLESALE,
+        customerId: pick([custReseller.id, custEvent.id]),
+        subtotal: total,
+        discount: 0,
+        total,
+        status: "PAID",
+        paymentMethod: "TRANSFER",
+        createdAt: new Date(now.getTime() - d * 86400000),
       });
+      for (const it of items) saleItemRows.push({ id: nid("wi"), orderId: oid, ...it });
     }
   }
+
+  const chunk = <T,>(arr: T[], n: number): T[][] => {
+    const out: T[][] = [];
+    for (let i = 0; i < arr.length; i += n) out.push(arr.slice(i, i + n));
+    return out;
+  };
+  for (const c of chunk(saleRows, 500))
+    await prisma.saleOrder.createMany({ data: c });
+  for (const c of chunk(saleItemRows, 800))
+    await prisma.saleOrderItem.createMany({ data: c });
 
   // Dispatch orders: several RECEIVED history + pending
   let dseq = 0;

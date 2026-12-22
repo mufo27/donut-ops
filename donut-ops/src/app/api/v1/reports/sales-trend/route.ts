@@ -27,3 +27,7 @@ export const GET = handler(async (req: Request) => {
   }
   return ok(Object.values(map).sort((a, b) => a.date.localeCompare(b.date)));
 });
+
+// Vercel: route นี้ aggregate ข้อมูลหลายพันแถว ให้มีเวลาสูงสุด 60 วินาที
+export const maxDuration = 60;
+

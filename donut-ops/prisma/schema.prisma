@@ -1,5 +1,9 @@
 generator client {
   provider = "prisma-client-js"
+  // native = ตอน dev (Windows) และตอน build บน Vercel
+  // rhel-openssl-3.0.x = AWS Lambda/RHEL ที่ Vercel ใช้รัน function (กัน engine ไม่ตรง arch)
+  // ถ้าตั้ง Vercel Project เป็น ARM64 ให้เปลี่ยนเป็น "linux-arm64-openssl-3.0.x"
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
 }
 
 datasource db {

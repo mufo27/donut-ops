@@ -119,3 +119,7 @@ export const GET = handler(async (req: Request) => {
     lowStock,
   });
 });
+
+// Vercel: route นี้ aggregate ข้อมูลหลายพันแถว ให้มีเวลาสูงสุด 60 วินาที
+export const maxDuration = 60;
+

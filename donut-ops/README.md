@@ -25,6 +25,53 @@ npx prisma db push && npx tsx prisma/seed.ts
 npm run dev
 ```
 
+## Deploy ขึ้น Vercel + Neon (Postgres บนคลาวด์)
+
+> GitHub Pages ใช้ไม่ได้ (โปรเจกต์มี API routes + ฐานข้อมูล ต้องมี server) — GitHub เป็นแค่แหล่งโค้ด แล้วให้ Vercel pull ไป build
+
+**1) สร้างฐานข้อมูลบน Neon** ([console.neon.tech](https://console.neon.tech))
+- New Project → ตั้งชื่อ เช่น `donutops` → region เลือกใกล้ไทย (Singapore)
+- เปิด **Connection Details** → คัดลอก **pooled** connection string (hostname มี `-pooler`)
+
+**2) สร้าง schema + ข้อมูลตัวอย่างจากเครื่องเรา** (Neon ไม่รัน seed ตอน boot)
+
+```bash
+# Windows PowerShell
+$env:DATABASE_URL="postgresql://USER:PASS@ep-xxxx-pooler.ap-southeast-1.aws.neon.tech/neondb?sslmode=require&pgbouncer=true&connection_limit=1"
+npx prisma db push
+npx tsx prisma/seed.ts
+```
+
+- `sslmode=require` จำเป็น (Neon บังคับ TLS)
+- `pgbouncer=true` จำเป็นตอน seed/migrate ผ่าน connection pool
+- ถ้า seed error เรื่อง prepared statement → สลับไปใช้ **direct** URL ชั่วคราว แล้วกลับมาใช้ pooled ใน Vercel
+
+**3) Import เข้า Vercel** ([vercel.com/new](https://vercel.com/new))
+- เลือก repo `mufo27/donut-ops` → Framework: **Next.js** (ตรวจเจออัตโนมัติ) → Build/Install/Output ใช้ค่า default
+- ตั้ง **Environment Variables** (Production + Preview):
+
+| ชื่อ | ค่า |
+| --- | --- |
+| `DATABASE_URL` | pooled URL จากข้อ 2 (ใส่ `?sslmode=require&pgbouncer=true&connection_limit=1`) |
+| `NEXTAUTH_SECRET` | ค่า random 32+ ตัว — `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
+| `NEXTAUTH_URL` | `https://<project>.vercel.app` (ใส่หลัง deploy ครั้งแรกแล้ว re-deploy) |
+
+- กด **Deploy** — `npm run build` ใน repo already = `prisma generate && next build`
+
+**4) หลัง deploy เสร็จ** → เปิด `NEXTAUTH_URL` แล้ว login ด้วยบัญชีทดลอง (ตารางข้างล่าง)
+
+### ปัญหาที่เจอบ่อย
+
+| อาการ | สาเหตุ / วิธีแก้ |
+| --- | --- |
+| `Can't reach database server` / `P1001` | ใช้ URL ที่ไม่มี `sslmode=require` หรือใช้ hostname ที่ไม่ใช่ pooler จากนอก VPC |
+| `Unknown binary target` ตอน build | Prisma 5.x ใช้ได้แค่ `rhel-openssl-3.0.x` / `linux-arm64-openssl-3.0.x` (ชื่อ `rhel-linux-x64` มีใน Prisma 6 เท่านั้น) |
+| Function ล่ม/timeout ที่หน้ารายงาน | ใส่ `export const maxDuration = 60` ไว้ใน route หนักแล้ว (reports/*, admin/console) — ถ้ายังช้าให้ลดช่วงวันที่ในหน้า |
+| login เด้งกลับหน้า Login ตลอด | `NEXTAUTH_URL` ไม่ตรงโดเมนจริง หรือ `NEXTAUTH_SECRET` เปลี่ยนระหว่าง session (แก้ env แล้ว redeploy) |
+| ข้อมูลหายหลังสร้าง project ใหม่ | ต้องรัน seed เองทุกครั้ง (Vercel ไม่รัน entrypoint ของ Dockerfile) |
+
+**หมายเหตุสำหรับ demo:** Neon แผนฟรีจะ **suspend project เมื่อไม่ใช้ ~5 นาที** → request แรกช้าลง และ **Hobby plan ของ Vercel มีข้อจำกัด bandwidth/ชั่วโมง function** ถ้าเดโมแล้วช้า ให้ redeploy หรืออัปเกรด
+
 ## บัญชีทดลอง (รหัสผ่าน `123456`)
 
 | บทบาท              | อีเมล                                          | ขอบเขตข้อมูล (data scope)                                                          | สลับสาขา       |

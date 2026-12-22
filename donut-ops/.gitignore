@@ -11,3 +11,5 @@ dist
 prisma/*.db
 *.tsbuildinfo
 next-env.d.ts
+.vercel
+.env.production
