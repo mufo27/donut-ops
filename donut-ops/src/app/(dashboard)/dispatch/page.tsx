@@ -123,7 +123,7 @@ export default function DispatchPage() {
         }),
       }),
     onSuccess: () => {
-      toast.success("สร้างใบส่งของแล้ว");
+      toast.success("สร้างใบส่งสินค้าแล้ว");
       setOpen(false);
       setForm({ items: [] });
       qc.invalidateQueries({ queryKey: ["dispatch"] });
@@ -134,7 +134,7 @@ export default function DispatchPage() {
     mutationFn: (id: string) =>
       api(`/dispatch/${id}/dispatch`, { method: "PATCH", body: "{}" }),
     onSuccess: () => {
-      toast.success("ส่งของแล้ว — ตัดสต๊อกศูนย์ผลิต");
+      toast.success("ส่งสินค้าแล้ว — ตัดสต๊อกศูนย์ผลิต");
       qc.invalidateQueries({ queryKey: ["dispatch"] });
       qc.invalidateQueries({ queryKey: ["stock"] });
     },
@@ -155,7 +155,7 @@ export default function DispatchPage() {
       const v = r?.variance ?? [];
       toast.success(
         v.length
-          ? `ตรวจรับแล้ว — มีส่วนต่าง ${v.length} รายการ บันทึกเป็นของเสียขนส่ง`
+          ? `ตรวจรับแล้ว — มีส่วนต่าง ${v.length} รายการ บันทึกเป็นสินค้าขนส่ง`
           : "ตรวจรับครบ — สต๊อกเข้าสาขาแล้ว",
       );
       setRecv(null);
@@ -188,12 +188,12 @@ export default function DispatchPage() {
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
           <h1 className="text-xl font-semibold tracking-tight">
-            ส่งของ (Dispatch)
+            ส่งสินค้า (Dispatch)
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
             {canDispatch
               ? "ศูนย์ผลิตส่งให้สาขา → สาขาตรวจรับ · คลิกแถวเพื่อดูรายการและผู้ดำเนินการ"
-              : 'ใบส่งของที่ส่งมาที่ร้าน — กดตรวจรับ · ต้องการสั่งของเข้าร้าน ใช้เมนู "สั่งของ"'}
+              : 'ใบส่งสินค้าที่ส่งมาที่ร้าน — กดตรวจรับ · ต้องการสั่งสินค้าเข้าร้าน ใช้เมนู "สั่งสินค้า"'}
           </p>
         </div>
         {canDispatch ? (
@@ -207,11 +207,11 @@ export default function DispatchPage() {
               setOpen(true);
             }}
           >
-            <Plus /> สร้างใบส่งของ
+            <Plus /> สร้างใบส่งสินค้า
           </Button>
         ) : (
           <Button onClick={() => router.push("/stock-requests")}>
-            <ClipboardList /> สั่งของเข้าร้าน
+            <ClipboardList /> สั่งสินค้าเข้าร้าน
           </Button>
         )}
       </div>
@@ -291,7 +291,7 @@ export default function DispatchPage() {
                           onClick={() => dispatch.mutate(d.id)}
                           disabled={dispatch.isPending}
                         >
-                          <Truck /> ส่งของ
+                          <Truck /> ส่งสินค้า
                         </Button>
                       )}
                       {d.status === "DISPATCHED" && mayReceive(d) && (
@@ -387,7 +387,7 @@ export default function DispatchPage() {
                   className="text-center text-muted-foreground py-10"
                 >
                   <Truck className="mx-auto mb-2 h-6 w-6 opacity-40" />
-                  ไม่มีใบส่งของในสถานะนี้
+                  ไม่มีใบส่งสินค้าในสถานะนี้
                 </TableCell>
               </TableRow>
             )}
@@ -402,11 +402,11 @@ export default function DispatchPage() {
         />
       </Card>
 
-      {/* สร้างใบส่งของ */}
+      {/* สร้างใบส่งสินค้า */}
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>สร้างใบส่งของ</DialogTitle>
+            <DialogTitle>สร้างใบส่งสินค้า</DialogTitle>
             <DialogDescription>
               เลือกศูนย์ผลิตต้นทางและสาขาปลายทาง แล้วระบุรายการที่จะส่ง
             </DialogDescription>
@@ -532,7 +532,7 @@ export default function DispatchPage() {
             <DialogTitle>ตรวจรับ {recv?.code}</DialogTitle>
             <DialogDescription>
               จาก {recv?.fromHub} — กรอกจำนวนที่รับจริงแต่ละรายการ
-              ส่วนต่างจะถูกบันทึกเป็นของเสียขนส่งอัตโนมัติ
+              ส่วนต่างจะถูกบันทึกเป็นสินค้าขนส่งอัตโนมัติ
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
@@ -568,7 +568,7 @@ export default function DispatchPage() {
             {recvVariance > 0 && (
               <p className="flex items-center gap-1.5 text-xs text-destructive pt-1">
                 <AlertTriangle className="h-3.5 w-3.5" />
-                ส่วนต่างรวม {fmt(recvVariance)} ชิ้น จะบันทึกเป็นของเสียขนส่ง
+                ส่วนต่างรวม {fmt(recvVariance)} ชิ้น จะบันทึกเป็นสินค้าขนส่ง
               </p>
             )}
           </div>

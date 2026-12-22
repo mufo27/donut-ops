@@ -40,7 +40,7 @@ const MV: Record<string, { v: any; t: string }> = {
   IN: { v: "success", t: "รับเข้า" },
   OUT: { v: "destructive", t: "จ่ายออก" },
   ADJUST: { v: "secondary", t: "ปรับ" },
-  WASTE: { v: "warning", t: "ของเสีย" },
+  WASTE: { v: "warning", t: "สินค้า" },
   PRODUCE_IN: { v: "success", t: "ผลิตเข้า" },
   TRANSFER_OUT: { v: "muted", t: "ส่งออก" },
   TRANSFER_IN: { v: "muted", t: "รับโอน" },

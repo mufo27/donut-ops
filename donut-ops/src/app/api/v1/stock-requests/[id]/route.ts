@@ -9,7 +9,7 @@ export const PATCH = handler(
     const rec = await prisma.stockRequest.findUnique({
       where: { id: params.id },
     });
-    if (!rec) throw new ApiError("NOT_FOUND", "ไม่พบใบสั่งของ", 404);
+    if (!rec) throw new ApiError("NOT_FOUND", "ไม่พบใบสั่งสินค้า", 404);
     assertScope(user, rec.outletId);
     if (rec.status !== "PENDING")
       throw new ApiError("VALIDATION", "ยกเลิกได้เฉพาะสถานะรอดำเนินการ");

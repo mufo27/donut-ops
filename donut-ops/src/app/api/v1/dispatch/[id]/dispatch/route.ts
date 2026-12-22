@@ -1,7 +1,8 @@
 import { prisma } from "@/lib/prisma";
-import { handler, ok, requirePerm, ApiError } from "@/lib/api";
+import { handler, ok, requirePerm, ApiError, num } from "@/lib/api";
 import { dispatchOrder } from "@/lib/dispatch";
 import { audit } from "@/lib/audit";
+import { notifyDispatched } from "@/lib/notify";
 
 export const PATCH = handler(
   async (_req: Request, { params }: { params: { id: string } }) => {
@@ -10,7 +11,7 @@ export const PATCH = handler(
       where: { id: params.id },
       include: { items: true },
     });
-    if (!doRec) throw new ApiError("NOT_FOUND", "ไม่พบใบส่งของ", 404);
+    if (!doRec) throw new ApiError("NOT_FOUND", "ไม่พบใบส่งสินค้า", 404);
     if (doRec.status !== "DRAFT")
       throw new ApiError("VALIDATION", "ส่งได้เฉพาะสถานะร่าง");
     // scope: hub ส่งได้จากศูนย์ตัวเอง · manager ส่งได้เฉพาะใบที่ไปสาขาในโซน
@@ -27,7 +28,7 @@ export const PATCH = handler(
         !hubIn &&
         !destIn
       )
-        throw new ApiError("OUT_OF_SCOPE", "ไม่มีสิทธิ์ส่งของใบนี้", 403);
+        throw new ApiError("OUT_OF_SCOPE", "ไม่มีสิทธิ์ส่งสินค้าใบนี้", 403);
     }
     await prisma.$transaction((tx) => dispatchOrder(tx, doRec, user.id));
     await audit({
@@ -36,6 +37,8 @@ export const PATCH = handler(
       entity: "dispatchOrder",
       entityId: doRec.code,
     });
+    const totalQty = doRec.items.reduce((a, i) => a + num(i.qty), 0);
+    await notifyDispatched(doRec.code, doRec.toOutletId, totalQty);
     return ok({ status: "DISPATCHED", hubStockOut: true });
   },
 );

@@ -4,7 +4,7 @@ import Providers from "./providers";
 
 export const metadata: Metadata = {
   title: "DonutOps — ระบบบริหารเครือข่ายสาขาและศูนย์ผลิต",
-  description: "ผลิตกลาง · สั่งของ–ส่งของ · ขายปลีก/ส่ง · แดชบอร์ดตามบทบาท",
+  description: "ผลิตกลาง · สั่งสินค้า–ส่งสินค้า · ขายปลีก/ส่ง · แดชบอร์ดตามบทบาท",
 };
 
 export default function RootLayout({

@@ -7,7 +7,6 @@ import {
   ShoppingCart,
   Truck,
   Boxes,
-  FileBarChart2,
   Database,
   Settings,
   Bell,
@@ -38,7 +37,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { hasPerm } from "@/lib/rbac";
+import { hasPerm, roleLabel } from "@/lib/rbac";
 import { api } from "@/lib/client";
 import { useOutlet } from "@/hooks/useOutlet";
 import { setOutlet } from "@/lib/outletStore";
@@ -91,7 +90,7 @@ const NAV: NavItem[] = [
   },
   {
     key: "/dispatch",
-    label: "ส่งของ (DO)",
+    label: "ส่งสินค้า ",
     icon: Truck,
     perm: "dispatch.read",
     section: "ปฏิบัติการ",
@@ -106,7 +105,7 @@ const NAV: NavItem[] = [
   },
   {
     key: "/stock-requests",
-    label: "สั่งของ",
+    label: "สั่งสินค้า",
     icon: ClipboardList,
     perm: "stockrequest.read",
     section: "ปฏิบัติการ",
@@ -149,7 +148,7 @@ const NAV: NavItem[] = [
   },
   {
     key: "/waste",
-    label: "ของเสีย (Waste)",
+    label: "สินค้า (Waste)",
     icon: Trash2,
     perm: "waste.read",
     section: "ปฏิบัติการ",
@@ -168,7 +167,7 @@ const NAV: NavItem[] = [
     icon: Database,
     perm: "master.read",
     section: "ข้อมูล & ระบบ",
-    roles: ["HQ_ADMIN", "NETWORK_MANAGER", "HUB_PRODUCTION"],
+    roles: ["HQ_ADMIN", "HUB_PRODUCTION"],
   },
   {
     key: "/promotions",
@@ -208,12 +207,6 @@ const NAV: NavItem[] = [
     perm: "user.read",
     section: "ข้อมูล & ระบบ",
     roles: ["HQ_ADMIN"],
-  },
-  {
-    key: "/help",
-    label: "คู่มือใช้งาน",
-    icon: FileBarChart2,
-    section: "ข้อมูล & ระบบ",
   },
 ];
 
@@ -430,7 +423,7 @@ export default function AppShell({
                   {user.name}
                 </span>
                 <span className="block truncate text-[11px] text-muted-foreground">
-                  {user.roleName.replace("_", " ")}
+                  {roleLabel(user.roleName)}
                 </span>
               </span>
               <ChevronDown className="h-4 w-4 text-muted-foreground" />
@@ -440,7 +433,7 @@ export default function AppShell({
             <DropdownMenuLabel className="font-normal">
               <span className="block text-sm">{user.name}</span>
               <span className="block text-xs text-muted-foreground">
-                {user.roleName}
+                {roleLabel(user.roleName)}
               </span>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />

@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { handler, ok, requirePerm, num, ApiError } from "@/lib/api";
 import { audit } from "@/lib/audit";
 import { assertScope } from "@/lib/scope";
+import { notifyStockRequestCreated } from "@/lib/notify";
 
 export const GET = handler(async (req: Request) => {
   const user = await requirePerm("stockrequest.read");
@@ -23,10 +24,10 @@ export const GET = handler(async (req: Request) => {
   // scope: เห็นคำขอของสาขาที่ตัวเองดูแล หรือคำขอที่ส่งเข้า hub ที่ตัวเองดูแล
   const scoped = user.scopeOutlets
     ? rows.filter(
-        (r) =>
-          user.scopeOutlets!.includes(r.outletId) ||
-          user.scopeOutlets!.includes(r.hubId),
-      )
+      (r) =>
+        user.scopeOutlets!.includes(r.outletId) ||
+        user.scopeOutlets!.includes(r.hubId),
+    )
     : rows;
   const doIds = scoped.map((r) => r.convertedDoId).filter(Boolean) as string[];
   const doCodes: Record<string, string> = {};
@@ -86,7 +87,7 @@ export const POST = handler(async (req: Request) => {
   if (user.scopeOutlets) {
     if (!outletId) outletId = user.outletId ?? user.scopeOutlets[0];
     if (!outletId || !user.scopeOutlets.includes(outletId))
-      throw new ApiError("OUT_OF_SCOPE", "ไม่มีสิทธิ์สั่งของในนามสาขานี้", 403);
+      throw new ApiError("OUT_OF_SCOPE", "ไม่มีสิทธิ์สั่งสินค้าในนามสาขานี้", 403);
   }
   if (!outletId) throw new ApiError("VALIDATION", "ต้องระบุสาขาที่สั่ง");
 
@@ -113,5 +114,11 @@ export const POST = handler(async (req: Request) => {
     entity: "stockRequest",
     entityId: rec.code,
   });
+  await notifyStockRequestCreated(
+    rec.code,
+    outlet.name,
+    hubId,
+    body.items.reduce((a, i) => a + i.qty, 0),
+  );
   return ok({ id: rec.id, code: rec.code, status: rec.status }, 201);
 });

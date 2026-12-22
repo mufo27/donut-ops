@@ -4,7 +4,7 @@ import { changeStock } from "@/lib/stock";
 
 type Tx = Prisma.TransactionClient;
 
-// ส่งของจาก hub → hub Product OUT (TRANSFER_OUT)
+// ส่งสินค้าจาก hub → hub Product OUT (TRANSFER_OUT)
 export async function dispatchOrder(
   tx: Tx,
   doRec: {

@@ -14,7 +14,7 @@ const schema = z.object({
     .optional(),
 });
 
-// hub อนุมัติใบสั่งของ → สร้างใบส่งของ (DO) สถานะ DRAFT เพื่อส่งต่อ
+// hub อนุมัติใบสั่งสินค้า → สร้างใบส่งสินค้า  สถานะ DRAFT เพื่อส่งต่อ
 export const POST = handler(
   async (req: Request, { params }: { params: { id: string } }) => {
     const user = await requirePerm("stockrequest.write");
@@ -23,12 +23,12 @@ export const POST = handler(
       where: { id: params.id },
       include: { items: true },
     });
-    if (!rec) throw new ApiError("NOT_FOUND", "ไม่พบใบสั่งของ", 404);
+    if (!rec) throw new ApiError("NOT_FOUND", "ไม่พบใบสั่งสินค้า", 404);
     if (rec.status !== "PENDING")
       throw new ApiError("VALIDATION", "อนุมัติได้เฉพาะสถานะรอดำเนินการ");
     // ต้องเป็น hub ที่รับใบสั่งนี้ (global ผ่านได้)
     if (user.scopeOutlets && !user.scopeOutlets.includes(rec.hubId))
-      throw new ApiError("OUT_OF_SCOPE", "ไม่ใช่ใบสั่งของศูนย์ผลิตของคุณ", 403);
+      throw new ApiError("OUT_OF_SCOPE", "ไม่ใช่ใบสั่งสินค้าศูนย์ผลิตของคุณ", 403);
 
     const approved = (it: { productId: string; qty: any }) => {
       const a = body.items?.find(

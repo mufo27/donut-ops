@@ -309,7 +309,7 @@ function RoleDashboard({ role }: { role: string }) {
               <Factory /> บันทึกการผลิต
             </Button>
             <Button onClick={() => router.push("/dispatch")}>
-              สร้างใบส่งของ
+              สร้างใบส่งสินค้า
             </Button>
           </div>
         )}
@@ -362,7 +362,7 @@ function RoleDashboard({ role }: { role: string }) {
           <>
             <Stat
               icon={Truck}
-              label="รอตรวจรับ (DO)"
+              label="รอตรวจรับ "
               value={fmt(toReceive.length)}
               sub={<span>จากศูนย์ผลิต</span>}
               tone={toReceive.length ? "text-warning" : "text-muted-foreground"}
@@ -402,7 +402,7 @@ function RoleDashboard({ role }: { role: string }) {
       <div className="grid lg:grid-cols-2 gap-4">
         {role === "CASHIER" && (
           <TaskList
-            title="รอตรวจรับของ (DO)"
+            title="รอตรวจรับของ "
             icon={Truck}
             empty="ไม่มีรายการรอรับ"
             items={toReceive.map((x) => ({
@@ -414,7 +414,7 @@ function RoleDashboard({ role }: { role: string }) {
         )}
         {role === "STORE_MANAGER" && (
           <TaskList
-            title="รอตรวจรับของ (DO)"
+            title="รอตรวจรับของ "
             icon={Truck}
             empty="ไม่มีรายการรอรับ"
             items={toReceive.map((x) => ({
@@ -438,9 +438,9 @@ function RoleDashboard({ role }: { role: string }) {
         )}
         {role === "STORE_MANAGER" && canSR && (
           <TaskList
-            title="ใบสั่งของของฉัน"
+            title="ใบสั่งสินค้าของฉัน"
             icon={ClipboardCheck}
-            empty="ยังไม่มีใบสั่งของ — กดเมนู “สั่งของ” เพื่อสั่งจากศูนย์ผลิต"
+            empty="ยังไม่มีใบสั่งสินค้า — กดเมนู “สั่งสินค้า” เพื่อสั่งจากศูนย์ผลิต"
             items={srs.slice(0, 5).map((x) => ({
               code: x.code,
               sub: srStatus[x.status] ?? x.status,
@@ -450,9 +450,9 @@ function RoleDashboard({ role }: { role: string }) {
         )}
         {role === "HUB_PRODUCTION" && canSR && (
           <TaskList
-            title="ใบสั่งของรออนุมัติ"
+            title="ใบสั่งสินค้ารออนุมัติ"
             icon={ClipboardCheck}
-            empty="ไม่มีใบสั่งของค้าง"
+            empty="ไม่มีใบสั่งสินค้าค้าง"
             items={srPending.map((x) => ({
               code: x.code,
               sub: `จาก ${x.outlet}`,

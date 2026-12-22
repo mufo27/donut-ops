@@ -19,9 +19,9 @@ export const POST = handler(
       where: { id: params.id },
       include: { items: true },
     });
-    if (!doRec) throw new ApiError("NOT_FOUND", "ไม่พบใบส่งของ", 404);
+    if (!doRec) throw new ApiError("NOT_FOUND", "ไม่พบใบส่งสินค้า", 404);
     if (doRec.status !== "DISPATCHED")
-      throw new ApiError("VALIDATION", "ต้องส่งของก่อนตรวจรับ");
+      throw new ApiError("VALIDATION", "ต้องส่งสินค้าก่อนตรวจรับ");
     assertScope(user, doRec.toOutletId);
     const merged = doRec.items.map((i) => ({
       productId: i.productId,

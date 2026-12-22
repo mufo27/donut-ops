@@ -8,11 +8,11 @@ export const POST = handler(
     const rec = await prisma.stockRequest.findUnique({
       where: { id: params.id },
     });
-    if (!rec) throw new ApiError("NOT_FOUND", "ไม่พบใบสั่งของ", 404);
+    if (!rec) throw new ApiError("NOT_FOUND", "ไม่พบใบสั่งสินค้า", 404);
     if (rec.status !== "PENDING")
       throw new ApiError("VALIDATION", "ปฏิเสธได้เฉพาะสถานะรอดำเนินการ");
     if (user.scopeOutlets && !user.scopeOutlets.includes(rec.hubId))
-      throw new ApiError("OUT_OF_SCOPE", "ไม่ใช่ใบสั่งของศูนย์ผลิตของคุณ", 403);
+      throw new ApiError("OUT_OF_SCOPE", "ไม่ใช่ใบสั่งสินค้าศูนย์ผลิตของคุณ", 403);
     const upd = await prisma.stockRequest.update({
       where: { id: rec.id },
       data: { status: "REJECTED", handledAt: new Date(), handledBy: user.id },

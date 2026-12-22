@@ -12,7 +12,7 @@ export const GET = handler(
         items: { include: { product: true } },
       },
     });
-    if (!doRec) throw new ApiError("NOT_FOUND", "ไม่พบใบส่งของ", 404);
+    if (!doRec) throw new ApiError("NOT_FOUND", "ไม่พบใบส่งสินค้า", 404);
     return ok({
       ...doRec,
       items: doRec.items.map((i) => ({

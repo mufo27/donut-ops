@@ -24,10 +24,10 @@ export const GET = handler(async (req: Request) => {
   // scope: scoped roles only see DO involving their outlets
   const scoped = user.scopeOutlets
     ? rows.filter(
-        (r) =>
-          user.scopeOutlets!.includes(r.fromHubId) ||
-          user.scopeOutlets!.includes(r.toOutletId),
-      )
+      (r) =>
+        user.scopeOutlets!.includes(r.fromHubId) ||
+        user.scopeOutlets!.includes(r.toOutletId),
+    )
     : rows;
   return ok(
     scoped.map((r) => ({
@@ -87,7 +87,7 @@ export const POST = handler(async (req: Request) => {
       !hubIn &&
       !destIn
     )
-      throw new ApiError("OUT_OF_SCOPE", "ไม่มีสิทธิ์ส่งของระหว่างสาขานี้", 403);
+      throw new ApiError("OUT_OF_SCOPE", "ไม่มีสิทธิ์ส่งสินค้าระหว่างสาขานี้", 403);
   }
   const seq = (await prisma.dispatchOrder.count()) + 1;
   const doRec = await prisma.dispatchOrder.create({

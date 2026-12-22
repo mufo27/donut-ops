@@ -139,6 +139,21 @@ export const ROLE_PERMISSIONS: Record<string, PermissionKey[]> = {
 
 export const ROLE_NAMES = Object.keys(ROLE_PERMISSIONS);
 
+// ชื่อบทบาทที่แสดงใน UI (ไทย) — key ภายในคงเป็นอังกฤษ
+export const ROLE_LABELS: Record<string, string> = {
+  HQ_ADMIN: "ผู้ดูแลระบบ",
+  EXECUTIVE: "ผู้บริหาร",
+  NETWORK_MANAGER: "ผู้จัดการเขต",
+  HUB_PRODUCTION: "ฝ่ายผลิต",
+  STORE_MANAGER: "ผู้จัดการร้าน",
+  CASHIER: "พนักงาน",
+  ACCOUNTANT: "ฝ่ายบัญชี",
+};
+
+export function roleLabel(roleName: string): string {
+  return ROLE_LABELS[roleName] ?? roleName;
+}
+
 export function permissionsForRole(roleName: string): string[] {
   return ROLE_PERMISSIONS[roleName] ?? [];
 }

@@ -46,7 +46,7 @@ User(role, outletId?) ── AuditLog / Notification / ForecastLog
 - **StockRequest**: id, code, outletId(สาขาที่ขอ), hubId(FK→Outlet ศูนย์ผลิต), status(enum PENDING|CONVERTED|REJECTED|CANCELLED), needByDate?, note?, createdBy, createdAt, handledAt?, handledBy?, convertedDoId?(FK→DispatchOrder)
 - **StockRequestItem**: id, requestId, productId, qty, qtyApproved?
 
-### ส่งของ (Dispatch hub→outlet) **ใหม่**
+### ส่งสินค้า (Dispatch hub→outlet) **ใหม่**
 - **DispatchOrder**: id, code, fromHubId, toOutletId, status(enum DRAFT|DISPATCHED|RECEIVED|CANCELLED), note?, createdBy, dispatchedBy?, dispatchedAt?, receivedBy?, receivedAt?, createdAt
 - **DispatchOrderItem**: id, dispatchId, productId, qty, qtyReceived?
 
@@ -58,28 +58,28 @@ User(role, outletId?) ── AuditLog / Notification / ForecastLog
 ### โปรโมชั่น **ใหม่**
 - **Promotion**: id, name, type(enum BUY_X_GET_Y|PERCENT_OFF|FIXED_BUNDLE|SET_PRICE), scope(enum ALL|CATEGORY|PRODUCT), scopeId?, buyQty?, getQty?, percent?, bundlePrice?, active, validFrom?, validTo?
 
-### ของเสีย / ค่าใช้จ่าย
+### สินค้า / ค่าใช้จ่าย
 - **WasteLog**: id, outletId, itemType, ingredientId?/productId?, qty, reason?, cost, userId, createdAt
 - **Expense**: id, outletId, category, amount, note?, date, userId
 
 ### ระบบ
 - **AuditLog**: id, userId?, action, entity, entityId?, meta?, createdAt
-- **Notification**: id, userId?, outletId?, type(LOW_STOCK|EXPIRING|DO_PENDING|PO_PENDING|FORECAST), severity, title, body?, refType?, refId?, read, channel, createdAt
+- **Notification**: id, userId?, outletId?, **roles[]** (บทบาทเป้าหมาย, ว่าง = ทุกบทบาท), type(LOW_STOCK|EXPIRING|DO_PENDING|PO_PENDING|FORECAST), severity, title, body?, refType?, refId?, read, channel, createdAt — การมองเห็นกรองด้วย `roles` + ขอบเขตสาขาของผู้ใช้ (ไม่ใช่ broadcast ให้ทุกคน)
 - **ForecastLog**: id, itemType, productId?/ingredientId?, outletId?(hub), forecastDate, suggestedQty, method, basisDays, history?, reason?, generatedAt
 - **ImportJob**: id, type, fileName, totalRows, okRows, errorRows, status, errors?, userId, createdAt
 
 ### RBAC
-- **User**: id, email, name, passwordHash, roleId, **outletId?**(scope ข้อมูลของแคชเชียร์/เจ้าของสาขา), active
+- **User**: id, email, name, passwordHash, roleId, **outletId?**(scope ข้อมูลของพนักงาน/ผู้จัดการร้าน — ผู้จัดการร้าน 1 คนต่อ 1 ร้าน), active
 - **Role / Permission / RolePermission**: เหมือน v1 (เพิ่มสิทธิ์ dispatch/wholesale)
 
 ## 3. ความสัมพันธ์ & Flow สำคัญ
 - **ผลิตที่ hub**: qty × recipe → Ingredient OUT (ที่ hub) + Product PRODUCE_IN (ที่ hub → เข้าคลังกลาง)
-- **สั่งของ**: สาขาสร้าง StockRequest(PENDING) → hub อนุมัติเป็น DispatchOrder(DRAFT) + qtyApproved → ดำเนินตาม flow ส่งของต่อ (ปฏิเสธ/ยกเลิกได้)
-- **ส่งของ**: DISPATCHED → hub Product TRANSFER_OUT; RECEIVED (สาขาตรวจรับ) → outlet Product TRANSFER_IN (qty ตามที่รับจริง; ส่วนต่าง = variance/waste)
+- **สั่งสินค้า**: สาขาสร้าง StockRequest(PENDING) → hub อนุมัติเป็น DispatchOrder(DRAFT) + qtyApproved → ดำเนินตาม flow ส่งสินค้าต่อ (ปฏิเสธ/ยกเลิกได้)
+- **ส่งสินค้า**: DISPATCHED → hub Product TRANSFER_OUT; RECEIVED (สาขาตรวจรับ) → outlet Product TRANSFER_IN (qty ตามที่รับจริง; ส่วนต่าง = variance/waste)
 - **ขายปลีก (RETAIL)**: outlet Product OUT + ใช้ retailPrice + promo
 - **ขายส่ง (WHOLESALE)**: outlet/hub Product OUT + ใช้ wholesalePrice + bind Customer
 - **รับของ PO**: hub Ingredient IN
-- **ของเสีย**: outlet/hub Product|Ingredient OUT(WASTE)
+- **สินค้า**: outlet/hub Product|Ingredient OUT(WASTE)
 
 ## 4. Permission Matrix (RBAC v2)
 
@@ -92,7 +92,7 @@ User(role, outletId?) ── AuditLog / Notification / ForecastLog
 | stock.view | ✓ | ✓ | ✓ | ✓(hub) | ✓(ตัวเอง) | ✓(ตัวเอง) | ✓ |
 | stock.adjust | ✓ | – | – | ✓ | ✓(ตัวเอง) | – | – |
 | production (batch) | ✓ | – | – | ✓ | – | – | – |
-| **dispatch (DO)** | ✓ | – | ✓(สร้าง/ส่งในโซน) | ✓(สร้าง/ส่ง) | ✓(ตรวจรับ) | ✓(ตรวจรับ) | – |
+| **dispatch ** | ✓ | – | ✓(สร้าง/ส่งในโซน) | ✓(สร้าง/ส่ง) | ✓(ตรวจรับ) | ✓(ตรวจรับ) | – |
 | **stock request (SR)** | ✓ | – | R | ✓(อนุมัติ/ปฏิเสธ) | ✓(สร้าง/ยกเลิก) | – | – |
 | sales.retail (POS) | ✓ | – | R | – | ✓ | ✓ | – |
 | **sales.wholesale** | ✓ | – | R | – | ✓ | – | R |
@@ -106,7 +106,7 @@ User(role, outletId?) ── AuditLog / Notification / ForecastLog
 | system console | ✓ | – | – | – | – | – | – |
 
 > scope: STORE_MANAGER/CASHIER เห็นเฉพาะร้านที่ตนประจำ (ผู้จัดการ 1 คน/ร้าน) · NETWORK_MANAGER เห็นตาม region · EXECUTIVE/ACCOUNTANT/HQ_ADMIN เห็นทั้งเครือข่าย (executive read-only)
-> หลักการ: แต่ละบทบาททำเฉพาะงานของตัวเอง — hub ผลิต/จัดซื้อ/บันทึกวัตถุดิบ-สินค้า-สูตร/ส่งของ (ไม่ขายส่ง) · เขตอนุมัติ+ติดตาม (ไม่แก้ข้อมูลหลัก/ปรับสต๊อก/บันทึก waste) · ร้านสั่งของ+รับ+ขายปลีก/ส่ง · บัญชีบันทึกรายจ่าย+ดูลูกหนี้
+> หลักการ: แต่ละบทบาททำเฉพาะงานของตัวเอง — hub ผลิต/จัดซื้อ/บันทึกวัตถุดิบ-สินค้า-สูตร/ส่งสินค้า (ไม่ขายส่ง) · เขตอนุมัติ+ติดตาม (ไม่แก้ข้อมูลหลัก/ปรับสต๊อก/บันทึก waste) · ร้านสั่งสินค้า+รับ+ขายปลีก/ส่ง · บัญชีบันทึกรายจ่าย+ดูลูกหนี้
 > รายละเอียดเอกสาร: SR/DO บันทึก **ใครสร้าง/ใครอนุมัติ/ใครส่ง/ใครรับ** + รายการสินค้ารายชิ้น + เวลา · waste/expense/batch บันทึกผู้ทำรายการ · ทุกตารางมี pagination
 
 ## 5. Data Integrity Rules

@@ -39,8 +39,8 @@ src/
 
 ## 4. Data flow หลัก (v2)
 - **ผลิตที่ hub**: POST /production-batches (outlet=hub) → tx: Ingredient OUT + Product PRODUCE_IN (hub)
-- **ขอสินค้า**: POST /stock-requests (ร้าน, PENDING, resolve hub จาก outlet.hubId) → POST /stock-requests/:id/convert (hub → สร้าง DO DRAFT + qtyApproved) → ต่อ flow ส่งของ (reject/cancel ได้)
-- **ส่งของ**: POST /dispatch (DRAFT) → PATCH /dispatch/:id/dispatch (hub Product TRANSFER_OUT) → POST /dispatch/:id/receive (outlet TRANSFER_IN + variance)
+- **ขอสินค้า**: POST /stock-requests (ร้าน, PENDING, resolve hub จาก outlet.hubId) → POST /stock-requests/:id/convert (hub → สร้าง DO DRAFT + qtyApproved) → ต่อ flow ส่งสินค้า (reject/cancel ได้)
+- **ส่งสินค้า**: POST /dispatch (DRAFT) → PATCH /dispatch/:id/dispatch (hub Product TRANSFER_OUT) → POST /dispatch/:id/receive (outlet TRANSFER_IN + variance)
 - **ขายปลีก**: POST /sales (RETAIL) → lib/promo คำนวณส่วนลด → outlet Product OUT
 - **ขายส่ง**: POST /sales (WHOLESALE, customerId) → ใช้ wholesalePrice → hub/outlet Product OUT
 - **Forecast (hub)**: GET /forecast/production → demand = Σคำขอส่ง(DRAFT/PENDING DO) + ยอดขาย outlet + ขายส่ง → moving avg → แนะนำผลิต/สั่ง
@@ -49,7 +49,7 @@ src/
 - COGS/ชิ้น = Σ(recipe × ingredient.costPerUnit)
 - **pricing**: retail → product.retailPrice; wholesale → product.wholesalePrice (fallback = retail×0.8)
 - **promo engine**: apply ตาม scope (ALL/CATEGORY/PRODUCT); ประเภท BUY_X_GET_Y (เช่น 10 แถม 1 → qty จ่าย = ceil? ไม่ใช่, จ่าย floor(qty/x)×x ชิ้น ฟรีเหลือ), PERCENT_OFF, SET_PRICE (set DIY ราคาตายตัว)
-- **dispatch variance**: qtyReceived < qtyDispatched → ส่วนต่างบันทึก WASTE ของ hub (ของเสียระหว่างขนส่ง)
+- **dispatch variance**: qtyReceived < qtyDispatched → ส่วนต่างบันทึก WASTE ของ hub (สินค้าระหว่างขนส่ง)
 - **outlet scope**: query เพิ่ม `where.outletId` ถ้า user ไม่ใช่ HQ/NETWORK (ใช้ lib/scope)
 
 ## 6. Auth & RBAC (v2)

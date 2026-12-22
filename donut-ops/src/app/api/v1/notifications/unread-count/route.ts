@@ -1,10 +1,11 @@
 import { prisma } from "@/lib/prisma";
 import { handler, ok, requireAuth } from "@/lib/api";
+import { notifWhere } from "@/lib/notify";
 
 export const GET = handler(async () => {
-  await requireAuth();
+  const user = await requireAuth();
   const count = await prisma.notification.count({
-    where: { userId: null, read: false },
+    where: { ...notifWhere(user), reads: { none: { userId: user.id } } },
   });
   return ok({ count });
 });

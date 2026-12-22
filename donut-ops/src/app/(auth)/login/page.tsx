@@ -13,14 +13,14 @@ const GROUPS = [
   {
     label: "ทั้งเครือข่าย",
     items: [
-      { role: "HQ Admin", email: "admin@donutops.test" },
+      { role: "ผู้ดูแลระบบ", email: "admin@donutops.test" },
       { role: "ผู้บริหาร", email: "exec@donutops.test" },
-      { role: "บัญชี", email: "account@donutops.test" },
-      { role: "ศูนย์ผลิตกลาง", email: "produce@donutops.test" },
+      { role: "ฝ่ายบัญชี", email: "account@donutops.test" },
+      { role: "ฝ่ายผลิต (ศูนย์กลาง)", email: "produce@donutops.test" },
     ],
   },
   {
-    label: "ผู้จัดการเครือข่าย",
+    label: "ผู้จัดการเขต",
     items: [
       { role: "อุดรธานี", email: "manager@donutops.test" },
       { role: "ขอนแก่น", email: "manager2@donutops.test" },
@@ -29,11 +29,11 @@ const GROUPS = [
   {
     label: "สาขาอุดรธานี",
     items: [
-      { role: "ผู้จัดการ · เซ็นทรัลอุดร", email: "sm-ud-01@donutops.test" },
-      { role: "แคชเชียร์ · เซ็นทรัลอุดร", email: "cashier@donutops.test" },
-      { role: "ผู้จัดการ · ตลาดบ้านห้วย", email: "sm-ud-02@donutops.test" },
+      { role: "วิไล จันทะคัด · เซ็นทรัลอุดร", email: "sm-ud-01@donutops.test" },
+      { role: "พนักงาน · เซ็นทรัลอุดร", email: "cashier@donutops.test" },
+      { role: "ประสิทธิ์ บุญเรือง · บ้านห้วย", email: "sm-ud-02@donutops.test" },
       {
-        role: "แคชเชียร์ · ตลาดบ้านห้วย",
+        role: "พนักงาน · ตลาดบ้านห้วย",
         email: "cashier-ud-02@donutops.test",
       },
     ],
@@ -41,13 +41,13 @@ const GROUPS = [
   {
     label: "สาขาขอนแก่น",
     items: [
-      { role: "ผู้จัดการ · เซ็นทรัลขอนแก่น", email: "sm-kk-01@donutops.test" },
+      { role: "กานดา ศรีวิชา · เซ็นทรัลขอนแก่น", email: "sm-kk-01@donutops.test" },
       {
-        role: "แคชเชียร์ · เซ็นทรัลขอนแก่น",
+        role: "พนักงาน · เซ็นทรัลขอนแก่น",
         email: "cashier-kk-01@donutops.test",
       },
-      { role: "ผู้จัดการ · ตลาดต้นตาล", email: "sm-kk-02@donutops.test" },
-      { role: "แคชเชียร์ · ตลาดต้นตาล", email: "cashier-kk-02@donutops.test" },
+      { role: "ธีรพงษ์ ทองแท้ · ตลาดต้นตาล", email: "sm-kk-02@donutops.test" },
+      { role: "พนักงาน · ตลาดต้นตาล", email: "cashier-kk-02@donutops.test" },
     ],
   },
 ];

@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { roleLabel } from "@/lib/rbac";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -109,7 +110,7 @@ export default function SettingsPage() {
                     </TableCell>
                     <TableCell>
                       <Badge variant="secondary">
-                        {u.role.replace("_", " ")}
+                        {roleLabel(u.role)}
                       </Badge>
                     </TableCell>
                     <TableCell className="text-muted-foreground">
@@ -137,7 +138,7 @@ export default function SettingsPage() {
                   {(roles ?? []).map((r: any) => (
                     <TableRow key={r.id}>
                       <TableCell className="font-medium align-top">
-                        {r.name.replace("_", " ")}
+                        {roleLabel(r.name)}
                       </TableCell>
                       <TableCell className="text-right num align-top">
                         {(r.permissions ?? []).length}
@@ -246,7 +247,7 @@ export default function SettingsPage() {
                 <SelectContent>
                   {(roles ?? []).map((r: any) => (
                     <SelectItem key={r.id} value={r.id}>
-                      {r.name.replace("_", " ")}
+                      {roleLabel(r.name)}
                     </SelectItem>
                   ))}
                 </SelectContent>

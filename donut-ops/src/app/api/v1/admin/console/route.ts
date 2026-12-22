@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { handler, ok, requirePerm, num } from "@/lib/api";
+import { notifWhere } from "@/lib/notify";
 
 const startedAt = Date.now();
 
@@ -83,7 +84,9 @@ export const GET = handler(async () => {
       orderBy: { createdAt: "desc" },
       include: { user: { select: { name: true } } },
     }),
-    prisma.notification.count({ where: { read: false } }),
+    prisma.notification.count({
+      where: { ...notifWhere(user), reads: { none: { userId: user.id } } },
+    }),
   ]);
 
   // ผู้ใช้ที่บทบาทต้องผูกสาขา แต่ยังไม่มี

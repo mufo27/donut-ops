@@ -9,3 +9,5 @@ dist
 .dev.err.log
 .DS_Store
 prisma/*.db
+*.tsbuildinfo
+next-env.d.ts

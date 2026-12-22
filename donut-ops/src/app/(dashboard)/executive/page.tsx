@@ -234,7 +234,7 @@ export default function ExecutivePage() {
               ["ยอดขาย", pnl.revenue, ""],
               ["หัก ต้นทุนสินค้า (COGS)", -pnl.cogs, "text-muted-foreground"],
               ["= กำไรขั้นต้น", pnl.grossProfit, "font-semibold"],
-              ["หัก ของเสีย (Waste)", -pnl.wasteValue, "text-muted-foreground"],
+              ["หัก สินค้า (Waste)", -pnl.wasteValue, "text-muted-foreground"],
               ["หัก ค่าใช้จ่าย", -pnl.expenseTotal, "text-muted-foreground"],
             ].map(([l, v, cls]: any) => (
               <div key={l} className="flex justify-between">

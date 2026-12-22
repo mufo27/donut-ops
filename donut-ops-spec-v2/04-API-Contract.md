@@ -26,7 +26,7 @@
 |---|---|---|
 | GET/POST | /dispatch | list DO + สร้าง (DRAFT): {fromHubId,toOutletId,items:[{productId,qty}]} |
 | GET | /dispatch/{id} | detail |
-| PATCH | /dispatch/{id}/dispatch | ส่งของ → hub Product TRANSFER_OUT, status=DISPATCHED |
+| PATCH | /dispatch/{id}/dispatch | ส่งสินค้า → hub Product TRANSFER_OUT, status=DISPATCHED |
 | POST | /dispatch/{id}/receive | สาขาตรวจรับ {items:[{productId,qtyReceived}]} → outlet TRANSFER_IN + variance |
 | PATCH | /dispatch/{id}/cancel | ยกเลิก (ถ้ายังไม่ได้ส่ง) |
 | GET | /dispatch/pending-for-me | DO ที่รออนุมัติ/รอรับของผู้ใช้ (scope) |

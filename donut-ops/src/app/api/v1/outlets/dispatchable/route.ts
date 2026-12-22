@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { handler, ok, requireAuth } from "@/lib/api";
 
-// สาขาปลายทางที่ user "เลือกส่งของไปได้" (ไม่พึ่ง franchise.read)
+// สาขาปลายทางที่ user "เลือกส่งสินค้าไปได้" (ไม่พึ่ง franchise.read)
 // - global (HQ_ADMIN/EXEC/ACCOUNT) → ทุกสาขา
 // - HUB_PRODUCTION → ทุกสาขา (ศูนย์ผลิตกลางส่งทั่วเครือข่าย)
 // - NETWORK_MANAGER → เฉพาะสาขาในโซน (region) ที่ดูแล

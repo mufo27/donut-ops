@@ -20,7 +20,7 @@ import { usePagination, Pager } from "@/components/Pager";
 const META: Record<string, { icon: any; label: string; v: any }> = {
   LOW_STOCK: { icon: Boxes, label: "ใกล้หมด", v: "warning" },
   EXPIRING: { icon: AlertTriangle, label: "ใกล้หมดอายุ", v: "destructive" },
-  DO_PENDING: { icon: Package, label: "ส่งของค้าง", v: "secondary" },
+  DO_PENDING: { icon: Package, label: "ส่งสินค้าค้าง", v: "secondary" },
   PO_PENDING: { icon: Package, label: "รออนุมัติ", v: "secondary" },
   FORECAST: { icon: TrendingUp, label: "พยากรณ์", v: "success" },
 };
@@ -60,7 +60,7 @@ export default function NotificationsPage() {
         <div>
           <h1 className="text-xl font-semibold tracking-tight">การแจ้งเตือน</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            ระบบเตือนอัตโนมัติ (สต๊อก/หมดอายุ/ส่งของค้าง)
+            ระบบเตือนอัตโนมัติ (สต๊อก/หมดอายุ/ส่งสินค้าค้าง)
           </p>
         </div>
         <div className="flex gap-2">

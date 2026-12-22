@@ -289,37 +289,37 @@ async function main() {
       null,
       "ขอนแก่น",
     ],
-    ["produce@donutops.test", "ช่างผลิต (Hub)", "HUB_PRODUCTION", hub.id, null],
+    ["produce@donutops.test", "ฝ่ายผลิต (Hub)", "HUB_PRODUCTION", hub.id, null],
     ["produce2@donutops.test", "ผู้ช่วยผลิต (Hub)", "HUB_PRODUCTION", hub.id, null],
     [
       "sm-ud-01@donutops.test",
-      "ผู้จัดการ · เซ็นทรัลอุดร",
+      "วิไล จันทะคัด",
       "STORE_MANAGER",
       u1.id,
       null,
     ],
     [
       "sm-ud-02@donutops.test",
-      "ผู้จัดการ · ตลาดบ้านห้วย",
+      "ประสิทธิ์ บุญเรือง",
       "STORE_MANAGER",
       u2.id,
       null,
     ],
     [
       "sm-kk-01@donutops.test",
-      "ผู้จัดการ · เซ็นทรัลขอนแก่น",
+      "กานดา ศรีวิชา",
       "STORE_MANAGER",
       k1.id,
       null,
     ],
     [
       "sm-kk-02@donutops.test",
-      "ผู้จัดการ · ตลาดต้นตาล",
+      "ธีรพงษ์ ทองแท้",
       "STORE_MANAGER",
       k2.id,
       null,
     ],
-    ["cashier@donutops.test", "แคชเชียร์ เซ็นทรัล อุดร", "CASHIER", u1.id, null],
+    ["cashier@donutops.test", "พนักงาน เซ็นทรัล อุดร", "CASHIER", u1.id, null],
     ["account@donutops.test", "ฝ่ายบัญชี", "ACCOUNTANT", null, null],
     ["account2@donutops.test", "ผู้ช่วยบัญชี", "ACCOUNTANT", null, null],
   ] as [string, string, string, string | null, string | null][];
@@ -344,7 +344,7 @@ async function main() {
     const u = await prisma.user.create({
       data: {
         email: `cashier-${o.code.toLowerCase()}@donutops.test`,
-        name: `แคชเชียร์ ${o.name}`,
+        name: `พนักงาน ${o.name}`,
         passwordHash: pw,
         roleId: roleMap.CASHIER,
         outletId: o.id,
@@ -370,8 +370,8 @@ async function main() {
     const expSoon = ["นมสด", "เนยสด"].includes(name);
     const expiry = new Date(
       Date.now() +
-        (expSoon ? Math.floor(between(1, 3)) : Math.floor(between(20, shelf))) *
-          86400000,
+      (expSoon ? Math.floor(between(1, 3)) : Math.floor(between(20, shelf))) *
+      86400000,
     );
     await prisma.stock.create({
       data: {
@@ -592,7 +592,7 @@ async function main() {
     },
   });
 
-  // Stock Requests: สาขาสั่งของจาก hub (PENDING ให้ hub แปลง) + 1 ใบแปลงแล้ว
+  // Stock Requests: สาขาสั่งสินค้าจาก hub (PENDING ให้ hub แปลง) + 1 ใบแปลงแล้ว
   await prisma.stockRequest.create({
     data: {
       code: "SR-00001",
@@ -759,11 +759,13 @@ async function main() {
     }
   }
 
-  // Notifications
+  // Notifications — กำหนดสาขา + บทบาทเป้าหมาย (ไม่ใช่ broadcast ให้ทุกคน)
   await prisma.notification.create({
     data: {
       type: NotifType.LOW_STOCK,
       severity: Severity.WARN,
+      outletId: hub.id,
+      roles: ["HUB_PRODUCTION", "HQ_ADMIN"],
       title: "วัตถุดิบใกล้หมด: ผงโกโก้",
       body: "คงเหลือ 3.2 kg (จุดสั่งซื้อ 4)",
       refType: "INGREDIENT",
@@ -774,6 +776,8 @@ async function main() {
     data: {
       type: NotifType.EXPIRING,
       severity: Severity.CRITICAL,
+      outletId: hub.id,
+      roles: ["HUB_PRODUCTION", "HQ_ADMIN", "EXECUTIVE"],
       title: "นมสดใกล้หมดอายุ",
       body: "หมดอายุใน 2 วัน",
       refType: "INGREDIENT",
@@ -782,12 +786,38 @@ async function main() {
   });
   await prisma.notification.create({
     data: {
+      type: NotifType.PO_PENDING,
+      severity: Severity.WARN,
+      outletId: hub.id,
+      roles: ["HUB_PRODUCTION", "HQ_ADMIN"],
+      title: "ใบสั่งสินค้ารออนุมัติ: SR-00001",
+      body: "คีออส เซ็นทรัล อุดร สั่ง 60 ชิ้น",
+      refType: "STOCK_REQUEST",
+      refId: "SR-00001",
+    },
+  });
+  await prisma.notification.create({
+    data: {
       type: NotifType.DO_PENDING,
       severity: Severity.INFO,
-      title: "ใบส่งของรออนุมัติ: DO-00011",
-      body: "คีออส เซ็นทรัล · 65 ชิ้น",
+      outletId: u1.id,
+      roles: ["STORE_MANAGER", "CASHIER", "NETWORK_MANAGER", "HQ_ADMIN"],
+      title: "รอตรวจรับ: DO-00011",
+      body: "ศูนย์ผลิตส่งสินค้ามา 65 ชิ้น กรุณาตรวจรับ",
       refType: "DO",
       refId: "draft",
+    },
+  });
+  await prisma.notification.create({
+    data: {
+      type: NotifType.PO_PENDING,
+      severity: Severity.WARN,
+      outletId: null,
+      roles: ["NETWORK_MANAGER", "ACCOUNTANT", "HQ_ADMIN"],
+      title: "ใบจัดซื้อรออนุมัติ: PO-00004",
+      body: "ศูนย์ผลิตอุดรธานี รออนุมัติสั่งซื้อวัตถุดิบ",
+      refType: "PO",
+      refId: "pending",
     },
   });
 

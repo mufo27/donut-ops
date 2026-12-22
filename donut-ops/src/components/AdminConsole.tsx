@@ -188,7 +188,7 @@ export function AdminConsole() {
                   )}
                 </span>
                 <span className="text-sm flex-1">{q.label}</span>
-                {q.sample?.length && (
+                {(q.sample?.length ?? 0) > 0 && (
                   <span className="text-xs text-muted-foreground truncate max-w-[40%]">
                     {q.sample.join(", ")}
                   </span>
@@ -217,7 +217,7 @@ export function AdminConsole() {
             {[
               ["ใบสั่งซื้อ (PO) ร่าง", w.poDraft, "/purchase"],
               ["PO อนุมัติรอรับของ", w.poApproved, "/purchase"],
-              ["ใบส่งของรอสาขาตรวจรับ", w.doDispatched, "/dispatch"],
+              ["ใบส่งสินค้ารอสาขาตรวจรับ", w.doDispatched, "/dispatch"],
               ["DO ร่าง (ยังไม่ส่ง)", w.doDraft, "/dispatch"],
               ["Import ล้มเหลว/บางส่วน", w.importFailed, "/master"],
             ].map(([l, v, href]: any) => (

@@ -93,7 +93,7 @@ export default function WastePage() {
         }),
       }),
     onSuccess: (r: any) => {
-      toast.success(`บันทึกของเสียแล้ว — มูลค่าความเสียหาย ${bath(r.cost)}`);
+      toast.success(`บันทึกสินค้าแล้ว — มูลค่าความเสียหาย ${bath(r.cost)}`);
       setOpen(false);
       setForm({ itemType: "PRODUCT" });
       qc.invalidateQueries({ queryKey: ["waste"] });
@@ -111,10 +111,10 @@ export default function WastePage() {
       <div className="flex items-end justify-between gap-4 flex-wrap">
         <div>
           <h1 className="text-xl font-semibold tracking-tight flex items-center gap-2">
-            <Trash2 className="h-5 w-5" /> ของเสีย (Waste)
+            <Trash2 className="h-5 w-5" /> สินค้า (Waste)
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
-            บันทึกของเสีย/หมดอายุ — ตัดสต๊อกอัตโนมัติ และเข้า KPI Waste rate
+            บันทึกสินค้า/หมดอายุ — ตัดสต๊อกอัตโนมัติ และเข้า KPI Waste rate
             (หัวใจของ “สดใหม่ ไม่ค้างคืน”)
           </p>
         </div>
@@ -128,7 +128,7 @@ export default function WastePage() {
               setOpen(true);
             }}
           >
-            <Plus /> บันทึกของเสีย
+            <Plus /> บันทึกสินค้า
           </Button>
         )}
       </div>
@@ -191,7 +191,7 @@ export default function WastePage() {
                   className="text-center text-muted-foreground py-10"
                 >
                   <Trash2 className="mx-auto mb-2 h-6 w-6 opacity-40" />
-                  ยังไม่มีบันทึกของเสีย
+                  ยังไม่มีบันทึกสินค้า
                 </TableCell>
               </TableRow>
             )}
@@ -208,7 +208,7 @@ export default function WastePage() {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>บันทึกของเสีย</DialogTitle>
+            <DialogTitle>บันทึกสินค้า</DialogTitle>
             <DialogDescription>
               เลือกสินค้า/วัตถุดิบที่เสีย — ระบบตัดสต๊อกและคิดมูลค่าเสียหายให้อัตโนมัติ
             </DialogDescription>

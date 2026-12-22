@@ -70,7 +70,7 @@ export default function StockRequestsPage() {
       method: "POST",
       body: JSON.stringify({ outletId: outlet ?? undefined, needByDate: form.needByDate || undefined, items: form.items.filter((i: any) => i.productId && i.qty > 0) }),
     }),
-    onSuccess: () => { toast.success("ส่งใบสั่งของแล้ว"); setOpen(false); setForm({ items: [] }); qc.invalidateQueries({ queryKey: ["stock-requests"] }); },
+    onSuccess: () => { toast.success("ส่งใบสั่งสินค้าแล้ว"); setOpen(false); setForm({ items: [] }); qc.invalidateQueries({ queryKey: ["stock-requests"] }); },
     onError: (e: any) => toast.error(e.message),
   });
   const act = useMutation({
@@ -79,7 +79,7 @@ export default function StockRequestsPage() {
         ? api(`/stock-requests/${id}`, { method: "PATCH", body: "{}" })
         : api(`/stock-requests/${id}/${action}`, { method: "POST", body: body ?? "{}" }),
     onSuccess: (r: any, v) => {
-      if (v.action === "convert") { toast.success("อนุมัติแล้ว — สร้างใบส่งของ " + (r?.dispatchCode ?? "") + " · ไปที่เมนู “ส่งของ” เพื่อส่งต่อ"); setApprove(null); }
+      if (v.action === "convert") { toast.success("อนุมัติแล้ว — สร้างใบส่งสินค้า " + (r?.dispatchCode ?? "") + " · ไปที่เมนู “ส่งสินค้า” เพื่อส่งต่อ"); setApprove(null); }
       else if (v.action === "reject") toast.success("ปฏิเสธคำขอแล้ว");
       else toast.success("ยกเลิกแล้ว");
       qc.invalidateQueries({ queryKey: ["stock-requests"] });
@@ -94,18 +94,18 @@ export default function StockRequestsPage() {
     <div className="space-y-5">
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">{isHub ? "ใบสั่งของจากสาขา" : canCreate ? "สั่งของเข้าร้าน" : "ใบสั่งของในโซนที่ดูแล"}</h1>
+          <h1 className="text-xl font-semibold tracking-tight">{isHub ? "ใบสั่งสินค้าจากสาขา" : canCreate ? "สั่งสินค้าเข้าร้าน" : "ใบสั่งสินค้าในโซนที่ดูแล"}</h1>
           <p className="text-sm text-muted-foreground mt-1">
             {isHub
-              ? "สาขาสั่งของเข้ามา → คุณอนุมัติเป็นใบส่งของ → ส่ง → สาขาตรวจรับ"
+              ? "สาขาสั่งสินค้าเข้ามา → คุณอนุมัติเป็นใบส่งสินค้า → ส่ง → สาขาตรวจรับ"
               : canCreate
                 ? "เลือกสินค้าที่ร้านต้องการ → ส่งไปศูนย์ผลิต → ศูนย์อนุมัติแล้วส่งมา → กดตรวจรับ"
-                : "ติดตามใบสั่งของสาขาในโซน — ศูนย์ผลิตเป็นผู้อนุมัติและจัดส่ง"}
+                : "ติดตามใบสั่งสินค้าสาขาในโซน — ศูนย์ผลิตเป็นผู้อนุมัติและจัดส่ง"}
           </p>
         </div>
         {canCreate && (
           <Button onClick={() => { setForm({ items: [{ productId: "", qty: 0 }] }); setOpen(true); }}>
-            <Plus /> สั่งของเข้าร้าน
+            <Plus /> สั่งสินค้าเข้าร้าน
           </Button>
         )}
       </div>
@@ -116,7 +116,7 @@ export default function StockRequestsPage() {
         <ChevronRight className="h-3.5 w-3.5" />
         <span className="inline-flex items-center gap-1.5"><CheckCheck className="h-3.5 w-3.5" /> ศูนย์อนุมัติเป็นใบส่ง</span>
         <ChevronRight className="h-3.5 w-3.5" />
-        <span className="inline-flex items-center gap-1.5"><Truck className="h-3.5 w-3.5" /> ส่งของ</span>
+        <span className="inline-flex items-center gap-1.5"><Truck className="h-3.5 w-3.5" /> ส่งสินค้า</span>
         <ChevronRight className="h-3.5 w-3.5" />
         <span className="inline-flex items-center gap-1.5"><Boxes className="h-3.5 w-3.5" /> ตรวจรับ</span>
       </div>
@@ -192,7 +192,7 @@ export default function StockRequestsPage() {
                             {r.handledBy && (
                               <span>{r.status === "REJECTED" ? "ผู้ปฏิเสธ" : "ผู้อนุมัติ"}: <b className="text-foreground">{r.handledBy}</b>{r.handledAt && ` · ${dt(r.handledAt)}`}</span>
                             )}
-                            {r.dispatchCode && <span>ใบส่งของ: <b className="text-foreground">{r.dispatchCode}</b> (ไปกดส่งที่เมนู “ส่งของ”)</span>}
+                            {r.dispatchCode && <span>ใบส่งสินค้า: <b className="text-foreground">{r.dispatchCode}</b> (ไปกดส่งที่เมนู “ส่งสินค้า”)</span>}
                             {r.note && <span>หมายเหตุ: {r.note}</span>}
                           </div>
                         </div>
@@ -206,7 +206,7 @@ export default function StockRequestsPage() {
               <TableRow>
                 <TableCell colSpan={colCount} className="text-center text-muted-foreground py-10">
                   <ClipboardList className="mx-auto mb-2 h-6 w-6 opacity-40" />
-                  {tab === "PENDING" ? "ไม่มีใบสั่งของรอดำเนินการ" : "ยังไม่มีใบสั่งของ"}
+                  {tab === "PENDING" ? "ไม่มีใบสั่งสินค้ารอดำเนินการ" : "ยังไม่มีใบสั่งสินค้า"}
                 </TableCell>
               </TableRow>
             )}
@@ -215,10 +215,10 @@ export default function StockRequestsPage() {
         <Pager page={pg.page} pages={pg.pages} total={pg.total} onPage={pg.setPage} unit="ใบ" />
       </Card>
 
-      {/* สร้างใบสั่งของ */}
+      {/* สร้างใบสั่งสินค้า */}
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
-          <DialogHeader><DialogTitle>สั่งของเข้าร้าน</DialogTitle><DialogDescription>เลือกสินค้าและจำนวนที่ต้องการ ระบบส่งไปที่ศูนย์ผลิตที่สาขาสังกัด</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle>สั่งสินค้าเข้าร้าน</DialogTitle><DialogDescription>เลือกสินค้าและจำนวนที่ต้องการ ระบบส่งไปที่ศูนย์ผลิตที่สาขาสังกัด</DialogDescription></DialogHeader>
           <div className="space-y-2">
             <label className="text-sm font-medium">รายการสินค้า</label>
             {form.items.map((it: any, i: number) => (
@@ -239,7 +239,7 @@ export default function StockRequestsPage() {
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setOpen(false)}>ยกเลิก</Button>
-            <Button onClick={() => create.mutate()} disabled={create.isPending}>ส่งใบสั่งของ</Button>
+            <Button onClick={() => create.mutate()} disabled={create.isPending}>ส่งใบสั่งสินค้า</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -248,8 +248,8 @@ export default function StockRequestsPage() {
       <Dialog open={!!approve} onOpenChange={(o) => !o && setApprove(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>อนุมัติใบสั่งของ {approve?.code}</DialogTitle>
-            <DialogDescription>ตรวจ/ปรับจำนวนที่จะส่ง แล้วระบบจะสร้างใบส่งของ (ร่าง) ให้ — จากนั้นไปกด “ส่งของ” ต่อ</DialogDescription>
+            <DialogTitle>อนุมัติใบสั่งสินค้า {approve?.code}</DialogTitle>
+            <DialogDescription>ตรวจ/ปรับจำนวนที่จะส่ง แล้วระบบจะสร้างใบส่งสินค้า (ร่าง) ให้ — จากนั้นไปกด “ส่งสินค้า” ต่อ</DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
             <div className="grid grid-cols-[1fr_auto_auto] gap-2 text-xs text-muted-foreground px-1">
@@ -270,7 +270,7 @@ export default function StockRequestsPage() {
           <DialogFooter>
             <Button variant="ghost" onClick={() => setApprove(null)}>ยกเลิก</Button>
             <Button onClick={() => act.mutate({ id: approve.id, action: "convert", body: JSON.stringify({ items: approveItems.map((i) => ({ productId: i.productId, qtyApproved: Number(i.qtyApproved) })) }) })} disabled={act.isPending}>
-              <Truck /> สร้างใบส่งของ
+              <Truck /> สร้างใบส่งสินค้า
             </Button>
           </DialogFooter>
         </DialogContent>

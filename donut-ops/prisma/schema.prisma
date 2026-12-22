@@ -166,6 +166,7 @@ model User {
   movements    StockMovement[]
   auditLogs    AuditLog[]
   notifications Notification[]
+  notifReads    NotificationRead[]
   batches      ProductionBatch[] @relation("ProducedBy")
   pos          PurchaseOrder[]   @relation("POCreatedBy")
   dispatches   DispatchOrder[]   @relation("DOCreatedBy")
@@ -553,6 +554,7 @@ model Notification {
   id        String       @id @default(cuid())
   userId    String?
   outletId  String?
+  roles     String[]     @default([]) // บทบาทเป้าหมาย (ว่าง = ทุกบทบาท)
   type      NotifType
   severity  Severity     @default(INFO)
   title     String
@@ -563,7 +565,20 @@ model Notification {
   channel   NotifChannel @default(INAPP)
   createdAt DateTime     @default(now())
   user      User?        @relation(fields: [userId], references: [id])
+  reads     NotificationRead[]
   @@index([read, createdAt])
+}
+
+// สถานะ "อ่านแล้ว" ต่อผู้ใช้ (การแจ้งเตือน 1 รายการ ส่งหลายบทบาท แต่แต่ละคนอ่านของตัวเอง)
+model NotificationRead {
+  id             String       @id @default(cuid())
+  notificationId String
+  userId         String
+  createdAt      DateTime     @default(now())
+  notification   Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id])
+
+  @@unique([notificationId, userId])
 }
 
 model ForecastLog {

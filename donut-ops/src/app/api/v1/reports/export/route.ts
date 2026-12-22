@@ -43,7 +43,7 @@ export const POST = handler(async (req: Request) => {
     ["ยอดขายรวม", +revenue.toFixed(2)],
     ["COGS", +cogsTotal.toFixed(2)],
     ["กำไรขั้นต้น", +(revenue - cogsTotal).toFixed(2)],
-    ["มูลค่าของเสีย", +wasteValue.toFixed(2)],
+    ["มูลค่าสินค้า", +wasteValue.toFixed(2)],
   ].forEach((r) => ws.addRow({ k: r[0], v: r[1] }));
 
   const ws2 = wb.addWorksheet("เครือข่ายสาขา");
