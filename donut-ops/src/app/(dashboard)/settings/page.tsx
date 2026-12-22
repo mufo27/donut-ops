@@ -410,18 +410,14 @@ export default function SettingsPage() {
               );
             })}
 
-            <div className="relative">
-              <span className="pointer-events-none absolute left-4 top-1/2 hidden -translate-y-1/2 text-[11px] text-muted-foreground lg:block">
-                จุดเขียว = ทำงาน
-              </span>
-              <Pager
-                page={gp.page + 1}
-                pages={Math.max(1, gp.pages.length)}
-                total={filtered.length}
-                onPage={(n) => gp.setPage(n - 1)}
-                unit="คน"
-              />
-            </div>
+            <Pager
+              page={gp.page + 1}
+              pages={Math.max(1, gp.pages.length)}
+              total={filtered.length}
+              onPage={(n) => gp.setPage(n - 1)}
+              unit="คน"
+              note="จุดเขียว = ทำงาน"
+            />
           </Card>
         </TabsContent>
 

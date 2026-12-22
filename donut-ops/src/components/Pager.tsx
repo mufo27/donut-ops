@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
@@ -25,18 +25,23 @@ export function Pager({
   total,
   onPage,
   unit = "รายการ",
+  note,
 }: {
   page: number;
   pages: number;
   total: number;
   onPage: (p: number) => void;
   unit?: string;
+  note?: React.ReactNode;
 }) {
   if (total === 0) return null;
   return (
-    <div className="flex items-center justify-between border-t px-4 py-2.5 text-sm">
+    <div className="flex flex-wrap items-center justify-between gap-x-3 border-t px-4 py-2.5 text-sm">
       <span className="text-xs text-muted-foreground num">
         {total} {unit} · หน้า {page}/{pages}
+        {note ? (
+          <span className="text-muted-foreground/75"> · {note}</span>
+        ) : null}
       </span>
       <div className="flex items-center gap-1">
         <Button

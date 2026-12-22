@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/session";
 import { hasPerm } from "@/lib/rbac";
 import { Prisma } from "@prisma/client";
+import { ZodError } from "zod";
 
 export function ok<T>(data: T, status = 200) {
   return NextResponse.json({ data }, { status });
@@ -35,6 +36,15 @@ export function handler(fn: (req: Request, ctx: any) => Promise<NextResponse>) {
       return await fn(req, ctx);
     } catch (e: any) {
       if (e instanceof ApiError) return fail(e.code, e.message, e.status);
+      if (e instanceof ZodError) {
+        const first = e.issues?.[0];
+        const field = first?.path?.join(".") || "ข้อมูล";
+        return fail(
+          "VALIDATION",
+          `ข้อมูลไม่ถูกต้อง (${field}): ${first?.message ?? "รูปแบบไม่ถูกต้อง"}`,
+          400,
+        );
+      }
       if (e instanceof Prisma.PrismaClientKnownRequestError) {
         if (e.code === "P2002")
           return fail("DUPLICATE", "ข้อมูลซ้ำกับรายการที่มีอยู่", 409);
