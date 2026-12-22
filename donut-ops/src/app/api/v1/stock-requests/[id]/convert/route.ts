@@ -1,0 +1,96 @@
+import { z } from "zod";
+import { prisma } from "@/lib/prisma";
+import { handler, ok, requirePerm, ApiError, num } from "@/lib/api";
+import { audit } from "@/lib/audit";
+
+const schema = z.object({
+  items: z
+    .array(
+      z.object({
+        productId: z.string(),
+        qtyApproved: z.coerce.number().min(0),
+      }),
+    )
+    .optional(),
+});
+
+// hub อนุมัติใบสั่งของ → สร้างใบส่งของ (DO) สถานะ DRAFT เพื่อส่งต่อ
+export const POST = handler(
+  async (req: Request, { params }: { params: { id: string } }) => {
+    const user = await requirePerm("stockrequest.write");
+    const body = schema.parse(await req.json().catch(() => ({})));
+    const rec = await prisma.stockRequest.findUnique({
+      where: { id: params.id },
+      include: { items: true },
+    });
+    if (!rec) throw new ApiError("NOT_FOUND", "ไม่พบใบสั่งของ", 404);
+    if (rec.status !== "PENDING")
+      throw new ApiError("VALIDATION", "อนุมัติได้เฉพาะสถานะรอดำเนินการ");
+    // ต้องเป็น hub ที่รับใบสั่งนี้ (global ผ่านได้)
+    if (user.scopeOutlets && !user.scopeOutlets.includes(rec.hubId))
+      throw new ApiError("OUT_OF_SCOPE", "ไม่ใช่ใบสั่งของศูนย์ผลิตของคุณ", 403);
+
+    const approved = (it: { productId: string; qty: any }) => {
+      const a = body.items?.find(
+        (x) => x.productId === it.productId,
+      )?.qtyApproved;
+      return a != null ? a : num(it.qty);
+    };
+    const doItems = rec.items
+      .map((it) => ({
+        productId: it.productId,
+        qty: approved({ productId: it.productId, qty: it.qty }),
+      }))
+      .filter((x) => x.qty > 0);
+    if (!doItems.length)
+      throw new ApiError("VALIDATION", "จำนวนอนุมัติต้องมากกว่า 0");
+
+    const dseq = (await prisma.dispatchOrder.count()) + 1;
+    const created = await prisma.$transaction(async (tx) => {
+      const doRec = await tx.dispatchOrder.create({
+        data: {
+          code: `DO-${String(dseq).padStart(5, "0")}`,
+          fromHubId: rec.hubId,
+          toOutletId: rec.outletId,
+          status: "DRAFT",
+          note: `แปลงจาก ${rec.code}`,
+          createdBy: user.id,
+          items: { create: doItems },
+        },
+      });
+      for (const it of rec.items) {
+        await tx.stockRequestItem.update({
+          where: { id: it.id },
+          data: {
+            qtyApproved: approved({ productId: it.productId, qty: it.qty }),
+          },
+        });
+      }
+      await tx.stockRequest.update({
+        where: { id: rec.id },
+        data: {
+          status: "CONVERTED",
+          handledAt: new Date(),
+          handledBy: user.id,
+          convertedDoId: doRec.id,
+        },
+      });
+      return doRec;
+    });
+    await audit({
+      userId: user.id,
+      action: "CONVERT",
+      entity: "stockRequest",
+      entityId: rec.code,
+      meta: { do: created.code },
+    });
+    return ok(
+      {
+        status: "CONVERTED",
+        dispatchOrderId: created.id,
+        dispatchCode: created.code,
+      },
+      201,
+    );
+  },
+);

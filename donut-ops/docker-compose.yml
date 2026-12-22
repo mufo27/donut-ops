@@ -1,0 +1,33 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: donutops-pg
+    environment:
+      POSTGRES_USER: donut
+      POSTGRES_PASSWORD: donut
+      POSTGRES_DB: donutops
+    ports:
+      - "5433:5432"
+    volumes:
+      - donutops_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U donut -d donutops"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    container_name: donutops-app
+    environment:
+      DATABASE_URL: "postgresql://donut:donut@postgres:5432/donutops?schema=public"
+      NEXTAUTH_SECRET: "change-me-in-prod-please"
+      NEXTAUTH_URL: "http://localhost:3000"
+    ports:
+      - "3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  donutops_pgdata:

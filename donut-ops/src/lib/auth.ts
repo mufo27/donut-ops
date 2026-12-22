@@ -1,0 +1,103 @@
+import type { NextAuthOptions } from "next-auth";
+import CredentialsProvider from "next-auth/providers/credentials";
+import bcrypt from "bcryptjs";
+import { prisma } from "@/lib/prisma";
+import { permissionsForRole, GLOBAL_ROLES } from "@/lib/rbac";
+
+async function buildScope(
+  userId: string,
+  roleName: string,
+  outletId: string | null,
+  region: string | null,
+) {
+  if (GLOBAL_ROLES.includes(roleName)) return null;
+  if (roleName === "NETWORK_MANAGER") {
+    if (!region) return [];
+    const outs = await prisma.outlet.findMany({
+      where: { region },
+      select: { id: true },
+    });
+    return outs.map((o) => o.id);
+  }
+  if (!outletId) return [];
+  if (roleName === "HUB_PRODUCTION") {
+    const hubs = await prisma.outlet.findMany({
+      where: { type: "PRODUCTION_HUB" },
+      select: { id: true },
+    });
+    return hubs.map((h) => h.id);
+  }
+  // STORE_MANAGER / CASHIER → ร้านที่ตนประจำ (1 คน/ร้าน)
+  return [outletId];
+}
+
+export const authOptions: NextAuthOptions = {
+  session: { strategy: "jwt", maxAge: 60 * 60 * 24 * 7 },
+  secret: process.env.NEXTAUTH_SECRET,
+  pages: { signIn: "/login" },
+  providers: [
+    CredentialsProvider({
+      name: "credentials",
+      credentials: {
+        email: { label: "Email", type: "email" },
+        password: { label: "Password", type: "password" },
+      },
+      async authorize(credentials) {
+        if (!credentials?.email || !credentials?.password) return null;
+        const user = await prisma.user.findUnique({
+          where: { email: credentials.email.toLowerCase() },
+          include: { role: true },
+        });
+        if (!user || !user.active) return null;
+        if (!(await bcrypt.compare(credentials.password, user.passwordHash)))
+          return null;
+        return {
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          roleId: user.roleId,
+        } as any;
+      },
+    }),
+  ],
+  callbacks: {
+    async jwt({ token, user }) {
+      if (user) {
+        const uid = (user as any).id;
+        const u = await prisma.user.findUnique({
+          where: { id: uid },
+          include: { role: true },
+        });
+        token.id = uid;
+        token.roleId = u!.roleId;
+        token.roleName = u!.role.name;
+        token.outletId = u!.outletId;
+        token.region = u!.region;
+        token.scopeOutlets = await buildScope(
+          uid,
+          u!.role.name,
+          u!.outletId,
+          u!.region,
+        );
+        token.permissions = permissionsForRole(u!.role.name);
+        token.name = u!.name;
+        token.email = u!.email;
+      }
+      return token;
+    },
+    async session({ session, token }) {
+      session.user = {
+        id: token.id,
+        name: token.name as string,
+        email: token.email as string,
+        roleId: token.roleId,
+        roleName: token.roleName,
+        outletId: token.outletId,
+        region: token.region,
+        scopeOutlets: token.scopeOutlets,
+        permissions: token.permissions,
+      };
+      return session;
+    },
+  },
+};

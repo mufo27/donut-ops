@@ -1,0 +1,79 @@
+import { NextResponse } from "next/server";
+import ExcelJS from "exceljs";
+import { prisma } from "@/lib/prisma";
+import { handler, requirePerm, num } from "@/lib/api";
+import { cogsMap } from "@/lib/calc";
+
+export const POST = handler(async (req: Request) => {
+  await requirePerm("report.export");
+  const body = await req.json().catch(() => ({}));
+  const from = body.from
+    ? new Date(body.from)
+    : new Date(new Date().setHours(0, 0, 0, 0));
+  const to = body.to ? new Date(body.to) : new Date();
+  const wb = new ExcelJS.Workbook();
+  wb.creator = "DonutOps";
+  const ws = wb.addWorksheet("สรุป");
+  ws.columns = [
+    { header: "รายการ", key: "k", width: 26 },
+    { header: "ค่า", key: "v", width: 18 },
+  ];
+  const orders = await prisma.saleOrder.findMany({
+    where: { status: "PAID", createdAt: { gte: from, lte: to } },
+    include: { items: true },
+  });
+  const cogs = await cogsMap();
+  let revenue = 0,
+    cogsTotal = 0;
+  for (const o of orders) {
+    revenue += num(o.total);
+    for (const it of o.items)
+      cogsTotal += num(it.qty) * (cogs[it.productId] || 0);
+  }
+  const wastes = await prisma.wasteLog.findMany({
+    where: { createdAt: { gte: from, lte: to } },
+  });
+  const wasteValue = wastes.reduce((s, w) => s + num(w.cost), 0);
+  [
+    [
+      "ช่วงเวลา",
+      `${from.toISOString().slice(0, 10)} - ${to.toISOString().slice(0, 10)}`,
+    ],
+    ["จำนวนออเดอร์", orders.length],
+    ["ยอดขายรวม", +revenue.toFixed(2)],
+    ["COGS", +cogsTotal.toFixed(2)],
+    ["กำไรขั้นต้น", +(revenue - cogsTotal).toFixed(2)],
+    ["มูลค่าของเสีย", +wasteValue.toFixed(2)],
+  ].forEach((r) => ws.addRow({ k: r[0], v: r[1] }));
+
+  const ws2 = wb.addWorksheet("เครือข่ายสาขา");
+  ws2.columns = [
+    { header: "สาขา", key: "name", width: 24 },
+    { header: "ประเภท", key: "type" },
+    { header: "ยอดขาย", key: "rev" },
+    { header: "Waste฿", key: "waste" },
+  ];
+  const outlets = await prisma.outlet.findMany();
+  for (const o of outlets) {
+    const rev = orders
+      .filter((x) => x.outletId === o.id)
+      .reduce((s, x) => s + num(x.total), 0);
+    const wv = wastes
+      .filter((x) => x.outletId === o.id)
+      .reduce((s, x) => s + num(x.cost), 0);
+    ws2.addRow({
+      name: o.name,
+      type: o.type,
+      rev: +rev.toFixed(2),
+      waste: +wv.toFixed(2),
+    });
+  }
+  const buf = await wb.xlsx.writeBuffer();
+  return new NextResponse(buf as any, {
+    headers: {
+      "Content-Type":
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "Content-Disposition": `attachment; filename="donutops-report-${Date.now()}.xlsx"`,
+    },
+  });
+});

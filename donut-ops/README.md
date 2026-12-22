@@ -1,0 +1,90 @@
+# DonutOps — ระบบบริหารเครือข่ายสาขาและศูนย์ผลิต (v2)
+
+> โมเดลธุรกิจอ้างอิงจริง: **บริษัท เดย์ลี่ โดนัท ฟู้ด แอนด์ เบฟเวอเรจ จำกัด (Daily Donuts)** — แฟรนไชส์ โดนัท, ศูนย์ผลิตกลางส่งสาขา (hub-and-spoke), ขายปลีก + ขายส่ง, สดใหม่ไม่ค้างคืน
+
+## Tech Stack (full-stack Next.js)
+
+Next.js 14 (App Router) · TypeScript · **Tailwind CSS + shadcn/ui** (Clean Minimal, Light/Dark) · **lucide-react** icons · Prisma · PostgreSQL 16 · NextAuth (RBAC + outlet scope) · TanStack Query · Recharts · Zod · exceljs · Docker Compose
+
+## วิธีรัน (แนะนำ) — คำสั่งเดียว
+
+```bash
+docker compose up -d --build
+```
+
+เปิด http://localhost:3000 (ครั้งแรก ~1–2 นาที: build → sync schema → seed อัตโนมัติ)
+
+- app = พอร์ต **3000** · postgres = host **5433** (ไม่ชนโปรเจกต์อื่น)
+
+## วิธีรันแบบ Dev (hot reload)
+
+```bash
+docker run -d --name donutops-pg -e POSTGRES_USER=donut -e POSTGRES_PASSWORD=donut -e POSTGRES_DB=donutops -p 5433:5432 postgres:16-alpine
+npm install
+npx prisma db push && npx tsx prisma/seed.ts
+npm run dev
+```
+
+## บัญชีทดลอง (รหัสผ่าน `123456`)
+
+| บทบาท              | อีเมล                                          | ขอบเขตข้อมูล (data scope)                                                          | สลับสาขา       |
+| ------------------ | --------------------------------------------- | -------------------------------------------------------------------------------- | ------------- |
+| HQ_ADMIN (คนเดียว)  | admin@                                        | ทุกสาขา + ตั้งค่าระบบ                                                                | ✅ ทุกสาขา     |
+| EXECUTIVE (ผู้บริหาร) | exec@                                         | ภาพรวม/รายงานทั้งเครือข่าย (read-only)                                               | ✅ ทุกสาขา     |
+| NETWORK_MANAGER    | manager@ (อุดรธานี) / manager2@ (ขอนแก่น)        | เฉพาะสาขาในจังหวัดที่ตัวเองดูแล                                                        | ✅ เฉพาะในโซน |
+| HUB_PRODUCTION     | produce@                                      | ศูนย์ผลิต (จัดซื้อ/ผลิต/ส่ง)                                                             | ล็อกที่ hub      |
+| STORE_MANAGER      | sm-ud-01@ / sm-ud-02@ / sm-kk-01@ / sm-kk-02@ | ผู้จัดการร้าน — สั่งของจาก hub, รับของ, ขายปลีก/ส่ง, เช็คสต๊อก เฉพาะร้านที่ตนประจำ (1 คน/ร้าน) | ล็อกร้านเดียว    |
+| CASHIER            | cashier@ / cashier-ud-02@ / cashier-kk-01@ / cashier-kk-02@ | POS / ตรวจรับ ของสาขาเดียว (1 บัญชี/ร้าน)                                          | ล็อกสาขาเดียว   |
+| ACCOUNTANT         | account@                                      | รายงาน + ค่าใช้จ่ายทั้งเครือข่าย                                                        | ✅ ทุกสาขา     |
+
+> **หลักการ scope:** บังคับที่ backend เสมอ (API กรองตาม `scopeOutlets` — ขอข้ามสาขาได้ 403) ตัวสลับสาขาแสดงเฉพาะสาขาในสิทธิ์ และถ้ามีสาขาเดียวจะล็อกเป็น label ไม่ให้สลับ
+
+## โมดูล (v2 — เครือข่ายสาขาและศูนย์ผลิต hub-and-spoke)
+
+- **แดชบอร์ดแยกตามบทบาท** — HQ_ADMIN = System Console (สุขภาพระบบ/ความครบถ้วนข้อมูล/งานค้าง/audit), บทบาทอื่น = สรุปงานของตัวเอง (ร้าน/โซน/ศูนย์ผลิต/การเงิน)
+- **ภาพรวมผู้บริหาร (Executive Cockpit)** — หน้า `/executive` อ่านอย่างเดียว เปิดมาเห็น "ทุกสาขา (เครือข่าย)" แล้ว drill รายสาขาได้: P&L ย่อ (ขาย−COGS−waste−ค่าใช้จ่าย=กำไรดำเนินงาน), จัดอันดับสาขา + %โตเทียบช่วง, margin รายเมนู, สัดส่วนช่องทาง/หมวด, **Insights แนะนำอัตโนมัติ**, alerts (ใกล้หมด/ขาดสต๊อก/รออนุมัติ), Export
+- **ขาย / POS** — ราคาสินค้าปลีก + **Promotion ซื้อ X แถม Y** คำนวณอัตโนมัติ, ตัดสต๊อก
+- **ขายส่ง (Wholesale)** — ลูกค้า/ตัวแทน + **ราคาส่ง** + ใบสั่งส่ง (ขายโดยร้าน; บัญชีดูเป็นลูกหนี้)
+- **ส่งของ (Dispatch/DO)** — ศูนย์ผลิต → ส่ง (TRANSFER_OUT) → สาขาตรวจรับ (TRANSFER_IN) + จับ variance เป็นของเสียขนส่ง · รายละเอียดครบ: **ใครสร้าง/ใครส่ง/ใครรับ + รายการสินค้า + ส่วนต่าง** · ตรวจรับกรอกจำนวนจริงรายสินค้า
+- **สั่งของ (StockRequest)** — หน้า `/stock-requests`: ร้านสร้างใบสั่งของ (PENDING) → ศูนย์ผลิตอนุมัติเป็นใบส่งของ (DO) หรือปฏิเสธ → ต่อ flow ส่งของ (ร้านสั่งของจาก hub เองได้ ตามโมเดลจริง) · แสดงผู้สั่ง/ผู้อนุมัติ/เลข DO ที่แปลง
+- **การผลิต** — batch ที่ hub หักวัตถุดิบตามสูตร (BOM) + แสดงผู้ผลิต
+- **สต๊อก** — แยกสาขา, movement (รวม TRANSFER), ปรับ/stocktake, ใกล้หมดอายุ/ใกล้ขาด
+- **ของเสีย (Waste)** — ร้าน/hub บันทึกรายการ + เหตุผล + ผู้บันทึก (เข้า P&L)
+- **รายจ่าย (Expenses)** — บัญชีบันทึกรายจ่ายรายสาขา (ค่าเช่า/ไฟ/แรง/ขนส่ง) + ผู้บันทึก (เข้า P&L)
+- **แดชบอร์ดตามบทบาท** — ร้าน/โซน/ศูนย์ผลิต/การเงิน เห็นสรุปงานของตัวเอง (รวมการ์ดพยากรณ์ "แนะนำผลิตพรุ่งนี้" ที่แดชบอร์ด hub) + **Export Excel** จากแดชบอร์ด
+- **แจ้งเตือน** — กระดิ่ง + ศูนย์แจ้งเตือน (low stock/expiring/DO ค้าง) + LINE mock
+- **ข้อมูลหลัก** — สาขา/แฟรนไชส์ซี/หน่วย/หมวด/ซัพพลายเออร์/วัตถุดิบ/สินค้า(2 ราคา)/สูตร/โปรโมชั่น + **Import Excel** (hub บันทึกวัตถุดิบ/สินค้า/สูตรได้ · ผู้จัดการเขตอ่านอย่างเดียว)
+- **ตั้งค่า** — ผู้ใช้/บทบาท/สิทธิ์ (RBAC + outlet scope) + Audit
+- **คู่มือ** — business flow + how-to ในแอป
+- **ทุกตารางมี pagination** (10 รายการ/หน้า + ตัวนับ + เลื่อนหน้า)
+
+## ธีม / ดีไซน์
+
+- shadcn/ui **Clean Minimal (mono)** — ใช้สีเฉพาะ semantic (สำเร็จ/เตือน/อันตราย) + accent ชมพู–แดงของแบรนด์ (Low stock dot)
+- **Light/Dark** ผ่าน next-themes, ไอคอน lucide ทั้งหมด (ไม่ใช้อิโมจิ)
+
+## ผูกกับ Job Description
+
+ดูตาราง mapping ใน `../donut-ops-spec-v2/01-BRD-SRS.md` (ข้อ 1–9)
+
+## สถานะการทดสอบ
+
+- ✅ `npm run build` ผ่าน (type-check + 16 หน้า + ครบ API)
+- ✅ E2E 54/54 บน Docker: login 9 บัญชี, scope ทุกบทบาท, ลูปสั่งของ→อนุมัติ(ปรับจำนวน)→ส่ง→ตรวจรับ(สต๊อก+ถูกต้อง), รายละเอียดใครสร้าง/ส่ง/รับ, รายจ่าย+ของเสีย(พร้อมผู้บันทึก), RBAC ใหม่ (hub ไม่มีขายส่ง/เขียนข้อมูลหลักได้, เขตอ่านอย่างเดียว, บัญชีบันทึกรายจ่าย), กติกา admin เดียว/ผู้จัดการ 1 คนต่อร้าน, ทุกหน้า render 200
+- ✅ ยืนยัน UI ทั้ง Light + Dark ผ่านเบราว์เซอร์จริง
+- ✅ `docker compose up` รันได้ (seed อัตโนมัติ)
+
+## โครงสร้าง
+
+```
+prisma/        schema v2 + seed + wait-db/seed-check
+src/lib/       prisma, auth, rbac, api, crud, stock, pricing, promo, dispatch, forecast, notify, audit, scope, utils, client
+src/components/ui/   shadcn primitives (button/card/input/select/dialog/tabs/table/badge/...)
+src/components/      AppShell, CrudTable, RecipeModal, ImportPanel, Pager, mode-toggle, providers
+src/app/(auth)/login · (dashboard)/{executive,pos,dispatch,stock-requests,wholesale,production,stock,waste,expenses,master,promotions,audit,settings,notifications,help}
+src/app/api/v1/      REST handlers (ตรวจ RBAC + outlet scope ทุกตัว)
+```
+
+## เอกสาร SDLC
+
+`../donut-ops-spec-v2/` (01–06) ผ่าน gate → โค้ดชุดนี้

@@ -1,0 +1,599 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ===== Enums =====
+enum OutletType {
+  KIOSK
+  SHOP
+  EXTRA
+  PRODUCTION_HUB
+}
+
+enum ItemType {
+  INGREDIENT
+  PRODUCT
+}
+
+enum MovementType {
+  IN
+  OUT
+  ADJUST
+  WASTE
+  PRODUCE_IN
+  TRANSFER_OUT
+  TRANSFER_IN
+}
+
+enum POStatus {
+  DRAFT
+  APPROVED
+  RECEIVED
+  CANCELLED
+}
+
+enum DispatchStatus {
+  DRAFT
+  DISPATCHED
+  RECEIVED
+  CANCELLED
+}
+
+enum StockRequestStatus {
+  PENDING
+  CONVERTED
+  REJECTED
+  CANCELLED
+}
+
+enum SaleType {
+  RETAIL
+  WHOLESALE
+}
+
+enum SaleStatus {
+  OPEN
+  PAID
+  VOID
+}
+
+enum PaymentMethod {
+  CASH
+  TRANSFER
+  CARD
+}
+
+enum CustomerType {
+  WALKIN
+  RESELLER
+  EVENT
+}
+
+enum PriceTier {
+  RETAIL
+  WHOLESALE
+}
+
+enum PromoType {
+  BUY_X_GET_Y
+  PERCENT_OFF
+  SET_PRICE
+}
+
+enum PromoScope {
+  ALL
+  CATEGORY
+  PRODUCT
+}
+
+enum NotifType {
+  LOW_STOCK
+  EXPIRING
+  DO_PENDING
+  PO_PENDING
+  FORECAST
+}
+
+enum Severity {
+  INFO
+  WARN
+  CRITICAL
+}
+
+enum NotifChannel {
+  INAPP
+  LINE
+}
+
+enum ForecastMethod {
+  MOVING_AVG
+}
+
+enum ImportType {
+  INGREDIENT
+  PRODUCT
+  RECIPE
+}
+
+enum ImportStatus {
+  DONE
+  PARTIAL
+  FAILED
+}
+
+// ===== RBAC =====
+model Role {
+  id          String           @id @default(cuid())
+  name        String           @unique
+  description String?
+  users       User[]
+  permissions RolePermission[]
+}
+
+model Permission {
+  id          String           @id @default(cuid())
+  key         String           @unique
+  description String?
+  roles       RolePermission[]
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  @@id([roleId, permissionId])
+}
+
+model User {
+  id           String     @id @default(cuid())
+  email        String     @unique
+  name         String
+  passwordHash String
+  active       Boolean    @default(true)
+  roleId       String
+  role         Role       @relation(fields: [roleId], references: [id])
+  outletId     String?
+  outlet       Outlet?    @relation(fields: [outletId], references: [id])
+  region       String?
+  createdAt    DateTime   @default(now())
+  saleOrders   SaleOrder[]
+  movements    StockMovement[]
+  auditLogs    AuditLog[]
+  notifications Notification[]
+  batches      ProductionBatch[] @relation("ProducedBy")
+  pos          PurchaseOrder[]   @relation("POCreatedBy")
+  dispatches   DispatchOrder[]   @relation("DOCreatedBy")
+  dispatchedDOs DispatchOrder[]  @relation("DODispatchedBy")
+  receivedDOs  DispatchOrder[]   @relation("DOReceivedBy")
+  stockRequests StockRequest[]   @relation("SRCreatedBy")
+  handledRequests StockRequest[] @relation("SRHandledBy")
+  expenses     Expense[]
+  wasteLogs    WasteLog[]
+}
+
+// ===== Franchise / Outlet =====
+model Franchisee {
+  id       String   @id @default(cuid())
+  name     String
+  contact  String?
+  phone    String?
+  email    String?
+  province String?
+  active   Boolean  @default(true)
+  outlets  Outlet[]
+}
+
+model Outlet {
+  id           String     @id @default(cuid())
+  code         String     @unique
+  name         String
+  type         OutletType
+  province     String?
+  region       String?
+  address      String?
+  hubId        String?
+  hub          Outlet?    @relation("HubSpoke", fields: [hubId], references: [id])
+  spokes       Outlet[]   @relation("HubSpoke")
+  franchiseeId String?
+  franchisee   Franchisee? @relation(fields: [franchiseeId], references: [id])
+  active       Boolean    @default(true)
+  users        User[]
+  stocks       Stock[]
+  movements    StockMovement[]
+  pos          PurchaseOrder[]
+  batches      ProductionBatch[]
+  sales        SaleOrder[]
+  dispatchFrom DispatchOrder[] @relation("DispatchFrom")
+  dispatchTo   DispatchOrder[] @relation("DispatchTo")
+  stockRequestsFrom StockRequest[] @relation("SRFrom")
+  stockRequestsToHub StockRequest[] @relation("SRToHub")
+  wastes       WasteLog[]
+  expenses     Expense[]
+  forecasts    ForecastLog[]
+}
+
+// ===== Master =====
+model Unit {
+  id          String          @id @default(cuid())
+  name        String          @unique
+  ingredients Ingredient[]    @relation("IngredientUnit")
+  recipeItems RecipeItem[]
+}
+
+model Category {
+  id       String    @id @default(cuid())
+  name     String    @unique
+  products Product[]
+}
+
+model Supplier {
+  id       String          @id @default(cuid())
+  name     String
+  contact  String?
+  phone    String?
+  email    String?
+  leadDays Int             @default(2)
+  orders   PurchaseOrder[]
+}
+
+model Ingredient {
+  id            String     @id @default(cuid())
+  name          String
+  unitId        String
+  unit          Unit       @relation("IngredientUnit", fields: [unitId], references: [id])
+  costPerUnit   Decimal    @db.Decimal(14, 3)
+  reorderQty    Decimal    @default(0) @db.Decimal(14, 3)
+  shelfLifeDays Int        @default(30)
+  active        Boolean    @default(true)
+  recipeItems   RecipeItem[]
+  stocks        Stock[]    @relation("IngredientStock")
+  movements     StockMovement[] @relation("IngredientMovement")
+  poItems       PurchaseOrderItem[]
+  batchMaterials BatchMaterial[]
+  wastes        WasteLog[] @relation("IngredientWaste")
+  forecasts     ForecastLog[] @relation("IngredientForecast")
+}
+
+model Product {
+  id             String    @id @default(cuid())
+  sku            String    @unique
+  name           String
+  categoryId     String
+  category       Category  @relation(fields: [categoryId], references: [id])
+  retailPrice    Decimal   @db.Decimal(14, 2)
+  wholesalePrice Decimal   @db.Decimal(14, 2)
+  image          String?
+  active         Boolean   @default(true)
+  recipe         RecipeItem[]
+  stocks         Stock[]   @relation("ProductStock")
+  movements      StockMovement[] @relation("ProductMovement")
+  batches        ProductionBatch[]
+  dispatchItems  DispatchOrderItem[]
+  stockRequestItems StockRequestItem[]
+  saleItems      SaleOrderItem[]
+  wastes         WasteLog[] @relation("ProductWaste")
+  forecasts      ForecastLog[] @relation("ProductForecast")
+}
+
+model RecipeItem {
+  id           String     @id @default(cuid())
+  productId    String
+  ingredientId String
+  quantity     Decimal    @db.Decimal(14, 3)
+  unitId       String
+  product      Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
+  ingredient   Ingredient @relation(fields: [ingredientId], references: [id])
+  unit         Unit       @relation(fields: [unitId], references: [id])
+  @@unique([productId, ingredientId])
+}
+
+// ===== Stock =====
+model Stock {
+  id           String     @id @default(cuid())
+  outletId     String
+  itemType     ItemType
+  qty          Decimal    @default(0) @db.Decimal(14, 3)
+  expiryDate   DateTime?
+  updatedAt    DateTime   @updatedAt
+  outlet       Outlet     @relation(fields: [outletId], references: [id])
+  ingredientId String?
+  productId    String?
+  ingredient   Ingredient? @relation("IngredientStock", fields: [ingredientId], references: [id])
+  product      Product?    @relation("ProductStock", fields: [productId], references: [id])
+  @@index([outletId, itemType, ingredientId])
+  @@index([outletId, itemType, productId])
+}
+
+model StockMovement {
+  id           String       @id @default(cuid())
+  outletId     String
+  itemType     ItemType
+  qty          Decimal      @db.Decimal(14, 3)
+  type         MovementType
+  refType      String?
+  refId        String?
+  note         String?
+  expiryDate   DateTime?
+  userId       String
+  user         User         @relation(fields: [userId], references: [id])
+  outlet       Outlet       @relation(fields: [outletId], references: [id])
+  ingredientId String?
+  productId    String?
+  ingredient   Ingredient?  @relation("IngredientMovement", fields: [ingredientId], references: [id])
+  product      Product?     @relation("ProductMovement", fields: [productId], references: [id])
+  createdAt    DateTime     @default(now())
+  @@index([outletId, itemType, createdAt])
+}
+
+// ===== Purchase (hub) =====
+model PurchaseOrder {
+  id         String   @id @default(cuid())
+  code       String   @unique
+  supplierId String
+  outletId   String
+  status     POStatus @default(DRAFT)
+  totalCost  Decimal  @default(0) @db.Decimal(14, 2)
+  createdBy  String
+  approvedBy String?
+  createdAt  DateTime @default(now())
+  receivedAt DateTime?
+  supplier   Supplier @relation(fields: [supplierId], references: [id])
+  outlet     Outlet   @relation(fields: [outletId], references: [id])
+  creator    User     @relation("POCreatedBy", fields: [createdBy], references: [id])
+  items      PurchaseOrderItem[]
+}
+
+model PurchaseOrderItem {
+  id           String   @id @default(cuid())
+  poId         String
+  ingredientId String
+  qty          Decimal  @db.Decimal(14, 3)
+  unitCost     Decimal  @db.Decimal(14, 3)
+  po           PurchaseOrder @relation(fields: [poId], references: [id], onDelete: Cascade)
+  ingredient   Ingredient @relation(fields: [ingredientId], references: [id])
+}
+
+// ===== Production (hub) =====
+model ProductionBatch {
+  id          String   @id @default(cuid())
+  code        String   @unique
+  outletId    String
+  productId   String
+  qtyProduced Decimal  @db.Decimal(14, 3)
+  costTotal   Decimal  @db.Decimal(14, 2)
+  producedBy  String
+  createdAt   DateTime @default(now())
+  outlet      Outlet   @relation(fields: [outletId], references: [id])
+  producer    User     @relation("ProducedBy", fields: [producedBy], references: [id])
+  product     Product  @relation(fields: [productId], references: [id])
+  materials   BatchMaterial[]
+}
+
+model BatchMaterial {
+  id           String   @id @default(cuid())
+  batchId      String
+  ingredientId String
+  qtyUsed      Decimal  @db.Decimal(14, 3)
+  batch        ProductionBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  ingredient   Ingredient @relation(fields: [ingredientId], references: [id])
+}
+
+// ===== Dispatch (hub -> outlet) =====
+model DispatchOrder {
+  id          String         @id @default(cuid())
+  code        String         @unique
+  fromHubId   String
+  toOutletId  String
+  status      DispatchStatus @default(DRAFT)
+  note        String?
+  createdBy   String
+  dispatchedBy String?
+  dispatchedAt DateTime?
+  receivedAt  DateTime?
+  receivedBy  String?
+  createdAt   DateTime       @default(now())
+  fromHub     Outlet         @relation("DispatchFrom", fields: [fromHubId], references: [id])
+  toOutlet    Outlet         @relation("DispatchTo", fields: [toOutletId], references: [id])
+  creator     User           @relation("DOCreatedBy", fields: [createdBy], references: [id])
+  dispatcher  User?          @relation("DODispatchedBy", fields: [dispatchedBy], references: [id])
+  receiver    User?          @relation("DOReceivedBy", fields: [receivedBy], references: [id])
+  items       DispatchOrderItem[]
+}
+
+model DispatchOrderItem {
+  id           String   @id @default(cuid())
+  dispatchId   String
+  productId    String
+  qty          Decimal  @db.Decimal(14, 3)
+  qtyReceived  Decimal? @db.Decimal(14, 3)
+  dispatch     DispatchOrder @relation(fields: [dispatchId], references: [id], onDelete: Cascade)
+  product      Product  @relation(fields: [productId], references: [id])
+}
+
+// ===== Stock Request (สาขาขอสินค้าจาก hub) =====
+model StockRequest {
+  id            String              @id @default(cuid())
+  code          String              @unique
+  outletId      String              // สาขาที่ขอ
+  hubId         String              // ศูนย์ผลิตที่ต้องส่ง
+  status        StockRequestStatus  @default(PENDING)
+  needByDate    DateTime?
+  note          String?
+  createdBy     String
+  createdAt     DateTime            @default(now())
+  handledAt     DateTime?
+  handledBy     String?
+  convertedDoId String?             // DO ที่แปลงแล้ว
+  outlet        Outlet              @relation("SRFrom", fields: [outletId], references: [id])
+  hub           Outlet              @relation("SRToHub", fields: [hubId], references: [id])
+  creator       User                @relation("SRCreatedBy", fields: [createdBy], references: [id])
+  handler       User?               @relation("SRHandledBy", fields: [handledBy], references: [id])
+  items         StockRequestItem[]
+  @@index([status, createdAt])
+}
+
+model StockRequestItem {
+  id          String   @id @default(cuid())
+  requestId   String
+  productId   String
+  qty         Decimal  @db.Decimal(14, 3)
+  qtyApproved Decimal? @db.Decimal(14, 3)
+  request     StockRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  product     Product  @relation(fields: [productId], references: [id])
+}
+
+// ===== Sales =====
+model Customer {
+  id          String       @id @default(cuid())
+  name        String
+  type        CustomerType @default(WALKIN)
+  phone       String?
+  creditLimit Decimal?     @db.Decimal(14, 2)
+  defaultTier PriceTier    @default(RETAIL)
+  sales       SaleOrder[]
+}
+
+model SaleOrder {
+  id            String        @id @default(cuid())
+  code          String        @unique
+  outletId      String
+  cashierId     String
+  orderType     SaleType      @default(RETAIL)
+  customerId    String?
+  subtotal      Decimal       @db.Decimal(14, 2)
+  discount      Decimal       @default(0) @db.Decimal(14, 2)
+  total         Decimal       @db.Decimal(14, 2)
+  paymentMethod PaymentMethod @default(CASH)
+  status        SaleStatus    @default(PAID)
+  promoApplied  String?
+  createdAt     DateTime      @default(now())
+  outlet        Outlet        @relation(fields: [outletId], references: [id])
+  cashier       User          @relation(fields: [cashierId], references: [id])
+  customer      Customer?     @relation(fields: [customerId], references: [id])
+  items         SaleOrderItem[]
+}
+
+model SaleOrderItem {
+  id        String    @id @default(cuid())
+  orderId   String
+  productId String
+  qty       Decimal   @db.Decimal(14, 3)
+  unitPrice Decimal   @db.Decimal(14, 2)
+  lineTotal Decimal   @db.Decimal(14, 2)
+  order     SaleOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product   Product   @relation(fields: [productId], references: [id])
+}
+
+// ===== Promotion =====
+model Promotion {
+  id          String     @id @default(cuid())
+  name        String
+  type        PromoType
+  scope       PromoScope @default(ALL)
+  scopeId     String?
+  buyQty      Int?
+  getQty      Int?
+  percent     Decimal?   @db.Decimal(5, 2)
+  bundlePrice Decimal?   @db.Decimal(14, 2)
+  active      Boolean    @default(true)
+  validFrom   DateTime?
+  validTo     DateTime?
+}
+
+// ===== Waste / Expense =====
+model WasteLog {
+  id         String   @id @default(cuid())
+  outletId   String
+  itemType   ItemType
+  qty        Decimal  @db.Decimal(14, 3)
+  reason     String?
+  cost       Decimal  @db.Decimal(14, 2)
+  userId     String
+  createdAt  DateTime @default(now())
+  outlet     Outlet   @relation(fields: [outletId], references: [id])
+  ingredientId String?
+  productId    String?
+  ingredient Ingredient? @relation("IngredientWaste", fields: [ingredientId], references: [id])
+  product    Product?    @relation("ProductWaste", fields: [productId], references: [id])
+  user       User        @relation(fields: [userId], references: [id])
+}
+
+model Expense {
+  id       String   @id @default(cuid())
+  outletId String
+  category String
+  amount   Decimal  @db.Decimal(14, 2)
+  note     String?
+  date     DateTime @default(now())
+  userId   String
+  outlet   Outlet   @relation(fields: [outletId], references: [id])
+  user     User     @relation(fields: [userId], references: [id])
+}
+
+// ===== System =====
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  action    String
+  entity    String
+  entityId  String?
+  meta      Json?
+  createdAt DateTime @default(now())
+  user      User?    @relation(fields: [userId], references: [id])
+  @@index([entity, createdAt])
+}
+
+model Notification {
+  id        String       @id @default(cuid())
+  userId    String?
+  outletId  String?
+  type      NotifType
+  severity  Severity     @default(INFO)
+  title     String
+  body      String?
+  refType   String?
+  refId     String?
+  read      Boolean      @default(false)
+  channel   NotifChannel @default(INAPP)
+  createdAt DateTime     @default(now())
+  user      User?        @relation(fields: [userId], references: [id])
+  @@index([read, createdAt])
+}
+
+model ForecastLog {
+  id           String         @id @default(cuid())
+  itemType     ItemType
+  outletId     String?
+  productId    String?
+  ingredientId String?
+  suggestedQty Decimal        @db.Decimal(14, 3)
+  method       ForecastMethod @default(MOVING_AVG)
+  basisDays    Int            @default(7)
+  history      Json?
+  reason       String?
+  forecastDate DateTime
+  generatedAt  DateTime       @default(now())
+  outlet       Outlet?        @relation(fields: [outletId], references: [id])
+  product      Product?       @relation("ProductForecast", fields: [productId], references: [id])
+  ingredient   Ingredient?    @relation("IngredientForecast", fields: [ingredientId], references: [id])
+  @@index([itemType, forecastDate])
+}
+
+model ImportJob {
+  id        String       @id @default(cuid())
+  type      ImportType
+  fileName  String
+  totalRows Int          @default(0)
+  okRows    Int          @default(0)
+  errorRows Int          @default(0)
+  status    ImportStatus @default(DONE)
+  errors    Json?
+  userId    String
+  createdAt DateTime     @default(now())
+}

@@ -1,0 +1,29 @@
+import { prisma } from "@/lib/prisma";
+import { handler, ok, requirePerm, num } from "@/lib/api";
+import { outletFilter } from "@/lib/scope";
+
+export const GET = handler(async (req: Request) => {
+  const user = await requirePerm("report.read");
+  const url = new URL(req.url);
+  const days = Number(url.searchParams.get("days") ?? 30);
+  const filter = outletFilter(
+    user,
+    url.searchParams.get("outletId") || undefined,
+  );
+  const orders = await prisma.saleOrder.findMany({
+    where: {
+      status: "PAID",
+      createdAt: { gte: new Date(Date.now() - days * 86400000) },
+      ...filter,
+    },
+  });
+  const map: Record<string, { date: string; revenue: number; orders: number }> =
+    {};
+  for (const o of orders) {
+    const d = o.createdAt.toISOString().slice(0, 10);
+    map[d] = map[d] || { date: d, revenue: 0, orders: 0 };
+    map[d].revenue += num(o.total);
+    map[d].orders += 1;
+  }
+  return ok(Object.values(map).sort((a, b) => a.date.localeCompare(b.date)));
+});

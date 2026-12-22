@@ -1,0 +1,13 @@
+node_modules
+.next
+out
+dist
+.git
+.env
+.env.local
+*.log
+.dev.log
+.dev.err.log
+pgdata
+.DS_Store
+prisma/*.db

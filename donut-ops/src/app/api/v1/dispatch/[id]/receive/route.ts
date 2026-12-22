@@ -1,0 +1,45 @@
+import { z } from "zod";
+import { prisma } from "@/lib/prisma";
+import { handler, ok, requirePerm, ApiError } from "@/lib/api";
+import { receiveOrder } from "@/lib/dispatch";
+import { audit } from "@/lib/audit";
+import { assertScope } from "@/lib/scope";
+
+const schema = z.object({
+  items: z.array(
+    z.object({ productId: z.string(), qtyReceived: z.coerce.number().min(0) }),
+  ),
+});
+
+export const POST = handler(
+  async (req: Request, { params }: { params: { id: string } }) => {
+    const user = await requirePerm("dispatch.receive");
+    const { items } = schema.parse(await req.json());
+    const doRec = await prisma.dispatchOrder.findUnique({
+      where: { id: params.id },
+      include: { items: true },
+    });
+    if (!doRec) throw new ApiError("NOT_FOUND", "ไม่พบใบส่งของ", 404);
+    if (doRec.status !== "DISPATCHED")
+      throw new ApiError("VALIDATION", "ต้องส่งของก่อนตรวจรับ");
+    assertScope(user, doRec.toOutletId);
+    const merged = doRec.items.map((i) => ({
+      productId: i.productId,
+      qty: i.qty,
+      qtyReceived:
+        items.find((x) => x.productId === i.productId)?.qtyReceived ?? 0,
+    }));
+    let variance: any[] = [];
+    await prisma.$transaction(async (tx) => {
+      const r = await receiveOrder(tx, { ...doRec, items: merged }, user.id);
+      variance = r.variance;
+    });
+    await audit({
+      userId: user.id,
+      action: "RECEIVE",
+      entity: "dispatchOrder",
+      entityId: doRec.code,
+    });
+    return ok({ status: "RECEIVED", variance });
+  },
+);

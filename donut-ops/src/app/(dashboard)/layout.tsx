@@ -1,0 +1,25 @@
+import { redirect } from "next/navigation";
+import { getCurrentUser } from "@/lib/session";
+import AppShell from "@/components/AppShell";
+
+export default async function DashboardLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  return (
+    <AppShell
+      user={{
+        name: user.name,
+        roleName: user.roleName,
+        outletId: user.outletId,
+        scopeOutlets: user.scopeOutlets,
+        permissions: user.permissions,
+      }}
+    >
+      {children}
+    </AppShell>
+  );
+}

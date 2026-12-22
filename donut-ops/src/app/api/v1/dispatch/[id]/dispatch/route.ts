@@ -1,0 +1,41 @@
+import { prisma } from "@/lib/prisma";
+import { handler, ok, requirePerm, ApiError } from "@/lib/api";
+import { dispatchOrder } from "@/lib/dispatch";
+import { audit } from "@/lib/audit";
+
+export const PATCH = handler(
+  async (_req: Request, { params }: { params: { id: string } }) => {
+    const user = await requirePerm("dispatch.write");
+    const doRec = await prisma.dispatchOrder.findUnique({
+      where: { id: params.id },
+      include: { items: true },
+    });
+    if (!doRec) throw new ApiError("NOT_FOUND", "ไม่พบใบส่งของ", 404);
+    if (doRec.status !== "DRAFT")
+      throw new ApiError("VALIDATION", "ส่งได้เฉพาะสถานะร่าง");
+    // scope: hub ส่งได้จากศูนย์ตัวเอง · manager ส่งได้เฉพาะใบที่ไปสาขาในโซน
+    if (user.scopeOutlets) {
+      const hubIn = user.scopeOutlets.includes(doRec.fromHubId);
+      const destIn = user.scopeOutlets.includes(doRec.toOutletId);
+      if (user.roleName === "HUB_PRODUCTION" && !hubIn)
+        throw new ApiError("OUT_OF_SCOPE", "ส่งได้เฉพาะจากศูนย์ผลิตของคุณ", 403);
+      if (user.roleName === "NETWORK_MANAGER" && !destIn)
+        throw new ApiError("OUT_OF_SCOPE", "ส่งได้เฉพาะใบที่ไปสาขาในโซนของคุณ", 403);
+      if (
+        user.roleName !== "HUB_PRODUCTION" &&
+        user.roleName !== "NETWORK_MANAGER" &&
+        !hubIn &&
+        !destIn
+      )
+        throw new ApiError("OUT_OF_SCOPE", "ไม่มีสิทธิ์ส่งของใบนี้", 403);
+    }
+    await prisma.$transaction((tx) => dispatchOrder(tx, doRec, user.id));
+    await audit({
+      userId: user.id,
+      action: "DISPATCH",
+      entity: "dispatchOrder",
+      entityId: doRec.code,
+    });
+    return ok({ status: "DISPATCHED", hubStockOut: true });
+  },
+);

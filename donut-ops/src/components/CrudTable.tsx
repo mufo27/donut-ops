@@ -1,0 +1,266 @@
+"use client";
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Plus, Pencil, Trash2 } from "lucide-react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { api } from "@/lib/client";
+import { toast } from "sonner";
+import { usePagination, Pager } from "@/components/Pager";
+
+export type Field = {
+  name: string;
+  label: string;
+  type?: "text" | "number" | "select" | "textarea";
+  options?: { value: string; label: string }[];
+  required?: boolean;
+};
+export type Col = {
+  header: string;
+  cell: (r: any) => React.ReactNode;
+  className?: string;
+};
+
+export default function CrudTable({
+  apiBase,
+  columns,
+  fields,
+  canWrite = true,
+  canDelete = true,
+  title,
+  addLabel = "เพิ่ม",
+}: {
+  apiBase: string;
+  columns: Col[];
+  fields: Field[];
+  canWrite?: boolean;
+  canDelete?: boolean;
+  title?: string;
+  addLabel?: string;
+}) {
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<any>(null);
+  const [form, setForm] = useState<Record<string, any>>({});
+  const { data, isLoading } = useQuery({
+    queryKey: [apiBase],
+    queryFn: () => api("/" + apiBase),
+  });
+  const pg = usePagination((data ?? []) as any[], 10);
+
+  const invalidate = () => {
+    qc.invalidateQueries({ queryKey: [apiBase] });
+    qc.invalidateQueries({ queryKey: ["summary"] });
+  };
+  const save = useMutation({
+    mutationFn: (v: any) =>
+      editing
+        ? api(`/${apiBase}/${editing.id}`, {
+            method: "PUT",
+            body: JSON.stringify(v),
+          })
+        : api(`/${apiBase}`, { method: "POST", body: JSON.stringify(v) }),
+    onSuccess: () => {
+      toast.success("บันทึกแล้ว");
+      setOpen(false);
+      invalidate();
+    },
+    onError: (e: any) => toast.error(e.message),
+  });
+  const del = useMutation({
+    mutationFn: (id: string) => api(`/${apiBase}/${id}`, { method: "DELETE" }),
+    onSuccess: () => {
+      toast.success("ลบแล้ว");
+      invalidate();
+    },
+    onError: (e: any) => toast.error(e.message),
+  });
+
+  function openModal(rec?: any) {
+    setEditing(rec ?? null);
+    const v: any = {};
+    if (rec) for (const f of fields) v[f.name] = rec[f.name] ?? "";
+    setForm(v);
+    setOpen(true);
+  }
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    save.mutate(form);
+  }
+
+  const renderField = (f: Field) => {
+    if (f.type === "select")
+      return (
+        <Select
+          value={form[f.name] ?? ""}
+          onValueChange={(v) => setForm({ ...form, [f.name]: v })}
+        >
+          <SelectTrigger>
+            <SelectValue placeholder="เลือก..." />
+          </SelectTrigger>
+          <SelectContent>
+            {(f.options ?? []).map((o) => (
+              <SelectItem key={o.value} value={o.value}>
+                {o.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      );
+    if (f.type === "textarea")
+      return (
+        <Input
+          value={form[f.name] ?? ""}
+          onChange={(e) => setForm({ ...form, [f.name]: e.target.value })}
+        />
+      );
+    return (
+      <Input
+        type={f.type === "number" ? "number" : "text"}
+        value={form[f.name] ?? ""}
+        onChange={(e) =>
+          setForm({
+            ...form,
+            [f.name]:
+              f.type === "number" ? Number(e.target.value) : e.target.value,
+          })
+        }
+      />
+    );
+  };
+
+  return (
+    <Card className="overflow-hidden">
+      <div className="flex items-center justify-between border-b px-5 py-3.5">
+        <div className="text-sm font-semibold">{title}</div>
+        {canWrite && (
+          <Button size="sm" onClick={() => openModal()}>
+            <Plus /> {addLabel}
+          </Button>
+        )}
+      </div>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            {columns.map((c, i) => (
+              <TableHead key={i} className={c.className}>
+                {c.header}
+              </TableHead>
+            ))}
+            {(canWrite || canDelete) && <TableHead className="w-24" />}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {isLoading && (
+            <TableRow>
+              <TableCell
+                colSpan={columns.length + 1}
+                className="text-center text-muted-foreground py-8"
+              >
+                กำลังโหลด…
+              </TableCell>
+            </TableRow>
+          )}
+          {pg.slice.map((r: any, idx: number) => (
+            <TableRow key={r.id ?? idx}>
+              {columns.map((c, i) => (
+                <TableCell key={i} className={c.className}>
+                  {c.cell(r)}
+                </TableCell>
+              ))}
+              {(canWrite || canDelete) && (
+                <TableCell>
+                  <div className="flex gap-1">
+                    {canWrite && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7"
+                        onClick={() => openModal(r)}
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                    )}
+                    {canDelete && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7 text-destructive"
+                        onClick={() => del.mutate(r.id)}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    )}
+                  </div>
+                </TableCell>
+              )}
+            </TableRow>
+          ))}
+          {!isLoading && (data ?? []).length === 0 && (
+            <TableRow>
+              <TableCell
+                colSpan={columns.length + 1}
+                className="text-center text-muted-foreground py-8"
+              >
+                ยังไม่มีข้อมูล
+              </TableCell>
+            </TableRow>
+          )}
+        </TableBody>
+      </Table>
+      <Pager page={pg.page} pages={pg.pages} total={pg.total} onPage={pg.setPage} />
+
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{editing ? "แก้ไข" : addLabel}</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={submit} className="space-y-4">
+            {fields.map((f) => (
+              <div key={f.name} className="space-y-1.5">
+                <Label>{f.label}</Label>
+                {renderField(f)}
+              </div>
+            ))}
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setOpen(false)}
+              >
+                ยกเลิก
+              </Button>
+              <Button type="submit" disabled={save.isPending}>
+                {save.isPending ? "กำลังบันทึก…" : "บันทึก"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </Card>
+  );
+}
