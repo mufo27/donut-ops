@@ -35,6 +35,7 @@ import { hasPerm } from "@/lib/rbac";
 import { bath, dt, fmt } from "@/lib/utils";
 import { toast } from "sonner";
 import { usePagination, Pager } from "@/components/Pager";
+import { SearchInput, useSearch } from "@/components/Search";
 
 const REASONS = [
   "หมดอายุ",
@@ -77,7 +78,8 @@ export default function WastePage() {
   });
 
   const rows = (list ?? []) as any[];
-  const pg = usePagination(rows, 12);
+  const search = useSearch(rows);
+  const pg = usePagination(search.rows, 12, search.q);
   const totalCost = rows.reduce((s, r) => s + r.cost, 0);
 
   const create = useMutation({
@@ -140,6 +142,17 @@ export default function WastePage() {
       </Card>
 
       <Card>
+        <div className="flex items-center justify-between gap-3 border-b px-5 py-3">
+          <div className="text-sm font-semibold">ประวัติของเสีย</div>
+          {rows.length > 0 && (
+            <SearchInput
+              value={search.q}
+              onChange={search.setQ}
+              placeholder="ค้นหาสาขา/รายการ/เหตุผล…"
+              className="w-60"
+            />
+          )}
+        </div>
         <Table>
           <TableHeader>
             <TableRow>
@@ -184,6 +197,16 @@ export default function WastePage() {
                 >
                   <Trash2 className="mx-auto mb-2 h-6 w-6 opacity-40" />
                   ยังไม่มีบันทึกของเสีย
+                </TableCell>
+              </TableRow>
+            )}
+            {rows.length > 0 && search.rows.length === 0 && (
+              <TableRow>
+                <TableCell
+                  colSpan={8}
+                  className="text-center text-muted-foreground py-10"
+                >
+                  ไม่พบข้อมูลที่ตรงกับคำว่า “{search.q}”
                 </TableCell>
               </TableRow>
             )}

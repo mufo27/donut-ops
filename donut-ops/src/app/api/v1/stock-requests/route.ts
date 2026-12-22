@@ -9,6 +9,8 @@ export const GET = handler(async (req: Request) => {
   const user = await requirePerm("stockrequest.read");
   const url = new URL(req.url);
   const status = url.searchParams.get("status") || undefined;
+  const outletId = url.searchParams.get("outletId") || undefined;
+  if (outletId) assertScope(user, outletId);
   const rows = await prisma.stockRequest.findMany({
     where: status ? { status: status as any } : {},
     include: {
@@ -22,13 +24,18 @@ export const GET = handler(async (req: Request) => {
     take: 200,
   });
   // scope: เห็นคำขอของสาขาที่ตัวเองดูแล หรือคำขอที่ส่งเข้า hub ที่ตัวเองดูแล
-  const scoped = user.scopeOutlets
+  let scoped = user.scopeOutlets
     ? rows.filter(
       (r) =>
         user.scopeOutlets!.includes(r.outletId) ||
         user.scopeOutlets!.includes(r.hubId),
     )
     : rows;
+  // location: เฉพาะคำขอของสาขาที่เลือก หรือที่ส่งเข้าศูนย์ฯ ที่เลือก
+  if (outletId)
+    scoped = scoped.filter(
+      (r) => r.outletId === outletId || r.hubId === outletId,
+    );
   const doIds = scoped.map((r) => r.convertedDoId).filter(Boolean) as string[];
   const doCodes: Record<string, string> = {};
   if (doIds.length) {

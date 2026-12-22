@@ -26,6 +26,7 @@ import { toast } from "sonner";
 import { useSession } from "next-auth/react";
 import { usePagination, Pager } from "@/components/Pager";
 import { useConfirm } from "@/components/confirm";
+import { SearchInput, useSearch } from "@/components/Search";
 
 const ST: Record<string, { v: any; t: string }> = {
   PENDING: { v: "warning", t: "รอดำเนินการ" },
@@ -53,7 +54,8 @@ export default function StockRequestsPage() {
 
   const { data: list } = useQuery({
     queryKey: ["stock-requests", outlet],
-    queryFn: () => api("/stock-requests"),
+    queryFn: () =>
+      api(`/stock-requests${outlet ? `?outletId=${outlet}` : ""}`),
   });
   const { data: products } = useQuery({ queryKey: ["products"], queryFn: () => api("/products") });
   const { data: hubStock } = useQuery({ queryKey: ["hub-stock"], queryFn: () => api("/stock"), enabled: isHub });
@@ -65,14 +67,15 @@ export default function StockRequestsPage() {
   const rows = (list ?? []) as any[];
   const shown = tab === "PENDING" ? rows.filter((r) => r.status === "PENDING") : rows;
   const pendingCount = rows.filter((r) => r.status === "PENDING").length;
-  const pg = usePagination(shown, 10);
+  const search = useSearch(shown);
+  const pg = usePagination(search.rows, 10, search.q);
 
   const create = useMutation({
     mutationFn: () => api("/stock-requests", {
       method: "POST",
       body: JSON.stringify({ outletId: outlet ?? undefined, needByDate: form.needByDate || undefined, items: form.items.filter((i: any) => i.productId && i.qty > 0) }),
     }),
-    onSuccess: () => { toast.success("ส่งใบสั่งสินค้าแล้ว"); setOpen(false); setForm({ items: [] }); qc.invalidateQueries({ queryKey: ["stock-requests"] }); },
+    onSuccess: () => { toast.success("ส่งใบสั่งสินค้าถึงศูนย์กระจายสินค้าแล้ว", { description: "รอศูนย์อนุมัติเป็นใบส่งสินค้า" }); setOpen(false); setForm({ items: [] }); qc.invalidateQueries({ queryKey: ["stock-requests"] }); },
     onError: (e: any) => toast.error(e.message),
   });
   const act = useMutation({
@@ -124,11 +127,21 @@ export default function StockRequestsPage() {
       </div>
 
       {/* tabs */}
-      <div className="flex items-center gap-1">
-        <Button size="sm" variant={tab === "PENDING" ? "default" : "ghost"} onClick={() => setTab("PENDING")}>
-          รอดำเนินการ {pendingCount > 0 && <Badge variant="secondary" className="ml-1.5">{pendingCount}</Badge>}
-        </Button>
-        <Button size="sm" variant={tab === "ALL" ? "default" : "ghost"} onClick={() => setTab("ALL")}>ทั้งหมด</Button>
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div className="flex items-center gap-1">
+          <Button size="sm" variant={tab === "PENDING" ? "default" : "ghost"} onClick={() => setTab("PENDING")}>
+            รอดำเนินการ {pendingCount > 0 && <Badge variant="secondary" className="ml-1.5">{pendingCount}</Badge>}
+          </Button>
+          <Button size="sm" variant={tab === "ALL" ? "default" : "ghost"} onClick={() => setTab("ALL")}>ทั้งหมด</Button>
+        </div>
+        {rows.length > 0 && (
+          <SearchInput
+            value={search.q}
+            onChange={search.setQ}
+            placeholder="ค้นหาเลขที่ / สาขา / ผู้สั่ง…"
+            className="w-60"
+          />
+        )}
       </div>
 
       <Card>
@@ -225,6 +238,13 @@ export default function StockRequestsPage() {
                 <TableCell colSpan={colCount} className="text-center text-muted-foreground py-10">
                   <ClipboardList className="mx-auto mb-2 h-6 w-6 opacity-40" />
                   {tab === "PENDING" ? "ไม่มีใบสั่งสินค้ารอดำเนินการ" : "ยังไม่มีใบสั่งสินค้า"}
+                </TableCell>
+              </TableRow>
+            )}
+            {shown.length > 0 && search.rows.length === 0 && (
+              <TableRow>
+                <TableCell colSpan={colCount} className="text-center text-muted-foreground py-10">
+                  ไม่พบใบสั่งสินค้าที่ตรงกับคำว่า “{search.q}”
                 </TableCell>
               </TableRow>
             )}

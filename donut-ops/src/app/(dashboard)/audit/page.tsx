@@ -22,6 +22,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/client";
 import { dt } from "@/lib/utils";
 import { usePagination, Pager } from "@/components/Pager";
+import { SearchInput, useSearch } from "@/components/Search";
 
 const actionVariant: Record<string, any> = {
   CREATE: "success",
@@ -39,8 +40,10 @@ export default function AuditPage() {
     queryFn: () => api("/audit-logs"),
   });
   const all = (data ?? []) as any[];
-  const rows = entity ? all.filter((r) => r.entity === entity) : all;
-  const pg = usePagination(rows, 15);
+  const base = entity ? all.filter((r) => r.entity === entity) : all;
+  const search = useSearch(base);
+  const rows = search.rows;
+  const pg = usePagination(rows, 15, search.q);
   const entities = [
     ...new Set(all.map((r) => r.entity).filter(Boolean)),
   ] as string[];
@@ -56,6 +59,13 @@ export default function AuditPage() {
             Audit log — ใครทำอะไร เมื่อไร (ตรวจสอบ/trace)
           </p>
         </div>
+        <div className="flex items-center gap-2 flex-wrap">
+          <SearchInput
+            value={search.q}
+            onChange={search.setQ}
+            placeholder="ค้นหาผู้ใช้/การกระทำ/รหัส…"
+            className="w-60"
+          />
         <Select value={entity} onValueChange={setEntity}>
           <SelectTrigger className="w-44">
             <SelectValue placeholder="ทุกโมดูล" />
@@ -69,6 +79,7 @@ export default function AuditPage() {
             ))}
           </SelectContent>
         </Select>
+        </div>
       </div>
       <Card>
         <Table>
@@ -101,13 +112,23 @@ export default function AuditPage() {
                 </TableCell>
               </TableRow>
             ))}
-            {!isLoading && rows.length === 0 && (
+            {!isLoading && base.length === 0 && (
               <TableRow>
                 <TableCell
                   colSpan={5}
                   className="text-center text-muted-foreground py-8"
                 >
                   ยังไม่มีกิจกรรม
+                </TableCell>
+              </TableRow>
+            )}
+            {!isLoading && base.length > 0 && rows.length === 0 && (
+              <TableRow>
+                <TableCell
+                  colSpan={5}
+                  className="text-center text-muted-foreground py-8"
+                >
+                  ไม่พบข้อมูลที่ตรงกับคำว่า “{search.q}”
                 </TableCell>
               </TableRow>
             )}

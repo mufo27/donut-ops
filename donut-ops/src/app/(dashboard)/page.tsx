@@ -199,7 +199,7 @@ function RoleDashboard({ role }: { role: string }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ outletId: outlet ?? undefined }),
       });
-      if (!res.ok) throw new Error("ส่งออกล้มเหลว");
+      if (!res.ok) throw new Error("ส่งออกรายงานไม่สำเร็จ กรุณาลองใหม่อีกครั้ง");
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -207,7 +207,9 @@ function RoleDashboard({ role }: { role: string }) {
       a.download = `donutops-report-${Date.now()}.xlsx`;
       a.click();
       URL.revokeObjectURL(url);
-      toast.success("ดาวน์โหลดไฟล์ Excel แล้ว");
+      toast.success("ดาวน์โหลดไฟล์ Excel เรียบร้อยแล้ว", {
+        description: "เปิดไฟล์ได้จากโฟลเดอร์ดาวน์โหลดของคุณ",
+      });
     } catch (e: any) {
       toast.error(e.message);
     }
@@ -220,23 +222,23 @@ function RoleDashboard({ role }: { role: string }) {
     enabled: canReport,
   });
   const { data: net } = useQuery({
-    queryKey: ["network"],
-    queryFn: () => api("/reports/network"),
+    queryKey: ["network", outlet],
+    queryFn: () => api(`/reports/network${outlet ? `?outletId=${outlet}` : ""}`),
     enabled: canReport,
   });
   const { data: dispatch } = useQuery({
-    queryKey: ["dispatch"],
-    queryFn: () => api("/dispatch"),
+    queryKey: ["dispatch", outlet],
+    queryFn: () => api(`/dispatch${outlet ? `?outletId=${outlet}` : ""}`),
     enabled: canDispatch,
   });
   const { data: expiring } = useQuery({
-    queryKey: ["expiring"],
-    queryFn: () => api("/stock/expiring"),
+    queryKey: ["expiring", outlet],
+    queryFn: () => api(`/stock/expiring${outlet ? `?outletId=${outlet}` : ""}`),
     enabled: canStock,
   });
   const { data: po } = useQuery({
-    queryKey: ["po"],
-    queryFn: () => api("/purchase-orders"),
+    queryKey: ["po", outlet],
+    queryFn: () => api(`/purchase-orders${outlet ? `?outletId=${outlet}` : ""}`),
     enabled: canPurchase,
   });
   const { data: unread } = useQuery({
@@ -246,7 +248,7 @@ function RoleDashboard({ role }: { role: string }) {
   });
   const { data: srList } = useQuery({
     queryKey: ["stock-requests", outlet],
-    queryFn: () => api("/stock-requests"),
+    queryFn: () => api(`/stock-requests${outlet ? `?outletId=${outlet}` : ""}`),
     enabled: canSR,
   });
   const { data: forecast } = useQuery({
@@ -291,8 +293,12 @@ function RoleDashboard({ role }: { role: string }) {
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
             {role.replace("_", " ")} ·{" "}
-            {branches.length ? `${branches.length} สาขา` : "สาขาของคุณ"} ·
-            อัปเดตเรียลไทม์
+            {outlet
+              ? `กำลังดู: ${branches[0]?.name ?? "สาขาที่เลือก"}`
+              : branches.length
+                ? `${branches.length} สาขา (ทั้งเครือข่าย)`
+                : "สาขาของคุณ"}{" "}
+            · อัปเดตเรียลไทม์
           </p>
         </div>
         {role === "CASHIER" && (

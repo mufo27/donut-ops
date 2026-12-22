@@ -37,6 +37,7 @@ import { bath, dt, fmt } from "@/lib/utils";
 import { toast } from "sonner";
 import { usePagination, Pager } from "@/components/Pager";
 import { useConfirm } from "@/components/confirm";
+import { SearchInput, useSearch } from "@/components/Search";
 
 const ST: Record<string, { v: any; t: string }> = {
   DRAFT: { v: "muted", t: "ร่าง" },
@@ -83,7 +84,8 @@ export default function ReceivingPage() {
     (mine?.outlets ?? []).find((o: any) => o.type === "DISTRIBUTION_CENTER")?.id;
 
   const rows = (pos ?? []) as any[];
-  const pg = usePagination(rows, 10);
+  const search = useSearch(rows);
+  const pg = usePagination(search.rows, 10, search.q);
 
   const invalidate = () => {
     qc.invalidateQueries({ queryKey: ["po"] });
@@ -94,7 +96,7 @@ export default function ReceivingPage() {
   const approve = useMutation({
     mutationFn: (id: string) =>
       api(`/purchase-orders/${id}/approve`, { method: "PATCH" }),
-    onSuccess: () => { toast.success("อนุมัติใบสั่งซื้อแล้ว"); invalidate(); },
+    onSuccess: () => { toast.success("อนุมัติใบสั่งซื้อเรียบร้อย", { description: "สถานะเป็น “อนุมัติแล้ว รอรับ” พร้อมรับเข้าคลัง" }); invalidate(); },
     onError: (e: any) => toast.error(e.message),
   });
   const cancel = useMutation({
@@ -133,7 +135,9 @@ export default function ReceivingPage() {
         }),
       }),
     onSuccess: () => {
-      toast.success("รับเข้าคลังเป็นล็อตแล้ว");
+      toast.success("รับเข้าคลังเรียบร้อย", {
+        description: "สร้างล็อตสินค้าพร้อมวันหมดอายุแล้ว",
+      });
       setRecvFor(null);
       invalidate();
     },
@@ -180,6 +184,17 @@ export default function ReceivingPage() {
       </div>
 
       <Card>
+        <div className="flex items-center justify-between gap-3 border-b px-5 py-3">
+          <div className="text-sm font-semibold">ใบสั่งซื้อ (PO)</div>
+          {rows.length > 0 && (
+            <SearchInput
+              value={search.q}
+              onChange={search.setQ}
+              placeholder="ค้นหาเลขที่/ซัพพลายเออร์/คลัง…"
+              className="w-60"
+            />
+          )}
+        </div>
         <Table>
           <TableHeader>
             <TableRow>
@@ -237,6 +252,13 @@ export default function ReceivingPage() {
               <TableRow>
                 <TableCell colSpan={7} className="text-center text-muted-foreground py-8">
                   ยังไม่มีใบสั่งซื้อ
+                </TableCell>
+              </TableRow>
+            )}
+            {rows.length > 0 && search.rows.length === 0 && (
+              <TableRow>
+                <TableCell colSpan={7} className="text-center text-muted-foreground py-8">
+                  ไม่พบข้อมูลที่ตรงกับคำว่า “{search.q}”
                 </TableCell>
               </TableRow>
             )}

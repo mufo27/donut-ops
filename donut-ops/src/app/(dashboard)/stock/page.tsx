@@ -35,6 +35,7 @@ import { hasPerm } from "@/lib/rbac";
 import { fmt, dt } from "@/lib/utils";
 import { toast } from "sonner";
 import { usePagination, Pager } from "@/components/Pager";
+import { SearchInput, useSearch } from "@/components/Search";
 
 const MV: Record<string, { v: any; t: string }> = {
   IN: { v: "success", t: "รับเข้า" },
@@ -75,9 +76,12 @@ export default function StockPage() {
       api(`/stock/lots?outletId=${adj.outletId}&productId=${adj.productId}&includeZero=1`),
     enabled: !!adj,
   });
-  const pgLevels = usePagination((levels ?? []) as any[], 12);
-  const pgLots = usePagination((lots ?? []) as any[], 12);
-  const pgMoves = usePagination((moves ?? []) as any[], 15);
+  const sLevels = useSearch((levels ?? []) as any[]);
+  const sLots = useSearch((lots ?? []) as any[]);
+  const sMoves = useSearch((moves ?? []) as any[]);
+  const pgLevels = usePagination(sLevels.rows, 12, sLevels.q);
+  const pgLots = usePagination(sLots.rows, 12, sLots.q);
+  const pgMoves = usePagination(sMoves.rows, 15, sMoves.q);
 
   const save = useMutation({
     mutationFn: () =>
@@ -93,7 +97,9 @@ export default function StockPage() {
         }),
       }),
     onSuccess: () => {
-      toast.success("ปรับสต๊อกแล้ว");
+      toast.success("ปรับสต๊อกเรียบร้อย", {
+        description: "จำนวนคงเหลือและประวัติการเคลื่อนไหวถูกอัปเดตแล้ว",
+      });
       setAdj(null);
       qc.invalidateQueries({ queryKey: ["stock"] });
       qc.invalidateQueries({ queryKey: ["lots"] });
@@ -118,8 +124,9 @@ export default function StockPage() {
         </TabsList>
         <TabsContent value="levels">
           <Card>
-            <div className="flex items-center gap-3 border-b px-5 py-3">
+            <div className="flex items-center justify-between gap-3 border-b px-5 py-3">
               <div className="text-sm font-semibold">ระดับสต๊อกปัจจุบัน</div>
+              <SearchInput value={sLevels.q} onChange={sLevels.setQ} placeholder="ค้นหาสาขา/รายการ…" className="w-52" />
             </div>
             <Table>
               <TableHeader>
@@ -176,6 +183,18 @@ export default function StockPage() {
                     </TableCell>
                   </TableRow>
                 )}
+                {!isLoading &&
+                  (levels ?? []).length > 0 &&
+                  sLevels.rows.length === 0 && (
+                    <TableRow>
+                      <TableCell
+                        colSpan={canAdjust ? 6 : 5}
+                        className="text-center text-muted-foreground py-8"
+                      >
+                        ไม่พบข้อมูลที่ตรงกับคำว่า “{sLevels.q}”
+                      </TableCell>
+                    </TableRow>
+                  )}
               </TableBody>
             </Table>
             <Pager page={pgLevels.page} pages={pgLevels.pages} total={pgLevels.total} onPage={pgLevels.setPage} />
@@ -183,8 +202,9 @@ export default function StockPage() {
         </TabsContent>
         <TabsContent value="lots">
           <Card>
-            <div className="flex items-center gap-3 border-b px-5 py-3">
+            <div className="flex items-center justify-between gap-3 border-b px-5 py-3">
               <div className="text-sm font-semibold">ล็อตสินค้า (เรียงหมดอายุเก่าสุดก่อน)</div>
+              <SearchInput value={sLots.q} onChange={sLots.setQ} placeholder="ค้นหารายการ/ล็อต…" className="w-52" />
             </div>
             <Table>
               <TableHeader>
@@ -231,6 +251,13 @@ export default function StockPage() {
                     </TableCell>
                   </TableRow>
                 )}
+                {(lots ?? []).length > 0 && sLots.rows.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={7} className="text-center text-muted-foreground py-8">
+                      ไม่พบข้อมูลที่ตรงกับคำว่า “{sLots.q}”
+                    </TableCell>
+                  </TableRow>
+                )}
               </TableBody>
             </Table>
             <Pager page={pgLots.page} pages={pgLots.pages} total={pgLots.total} onPage={pgLots.setPage} />
@@ -238,6 +265,10 @@ export default function StockPage() {
         </TabsContent>
         <TabsContent value="moves">
           <Card>
+            <div className="flex items-center justify-between gap-3 border-b px-5 py-3">
+              <div className="text-sm font-semibold">ประวัติการเคลื่อนไหวสต๊อก</div>
+              <SearchInput value={sMoves.q} onChange={sMoves.setQ} placeholder="ค้นหาสาขา/รายการ/เอกสาร…" className="w-56" />
+            </div>
             <Table>
               <TableHeader>
                 <TableRow>
@@ -276,6 +307,16 @@ export default function StockPage() {
                     </TableCell>
                   </TableRow>
                 ))}
+                {(moves ?? []).length > 0 && sMoves.rows.length === 0 && (
+                  <TableRow>
+                    <TableCell
+                      colSpan={8}
+                      className="text-center text-muted-foreground py-8"
+                    >
+                      ไม่พบข้อมูลที่ตรงกับคำว่า “{sMoves.q}”
+                    </TableCell>
+                  </TableRow>
+                )}
               </TableBody>
             </Table>
             <Pager page={pgMoves.page} pages={pgMoves.pages} total={pgMoves.total} onPage={pgMoves.setPage} />

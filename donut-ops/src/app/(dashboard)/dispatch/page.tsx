@@ -42,10 +42,12 @@ import { useSession } from "next-auth/react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/client";
 import { hasPerm } from "@/lib/rbac";
+import { useOutlet } from "@/hooks/useOutlet";
 import { dt, fmt } from "@/lib/utils";
 import { toast } from "sonner";
 import { usePagination, Pager } from "@/components/Pager";
 import { useConfirm } from "@/components/confirm";
+import { SearchInput, useSearch } from "@/components/Search";
 
 const ST: Record<string, { v: any; t: string }> = {
   DRAFT: { v: "muted", t: "ร่าง" },
@@ -62,6 +64,7 @@ const TABS = [
 
 export default function DispatchPage() {
   const router = useRouter();
+  const outlet = useOutlet();
   const { data: session } = useSession();
   const perms = (session?.user as any)?.permissions ?? [];
   const scope = (session?.user as any)?.scopeOutlets as string[] | null;
@@ -78,8 +81,8 @@ export default function DispatchPage() {
   const [recvItems, setRecvItems] = useState<any[]>([]);
 
   const { data: list } = useQuery({
-    queryKey: ["dispatch"],
-    queryFn: () => api("/dispatch"),
+    queryKey: ["dispatch", outlet],
+    queryFn: () => api(`/dispatch${outlet ? `?outletId=${outlet}` : ""}`),
   });
   const { data: hubs } = useQuery({
     queryKey: ["hubs"],
@@ -142,7 +145,8 @@ export default function DispatchPage() {
 
   const rows = (list ?? []) as any[];
   const shown = tab === "ALL" ? rows : rows.filter((r) => r.status === tab);
-  const pg = usePagination(shown, 10);
+  const search = useSearch(shown);
+  const pg = usePagination(search.rows, 10, search.q);
   const count = (k: string) =>
     k === "ALL" ? rows.length : rows.filter((r) => r.status === k).length;
 
@@ -168,7 +172,9 @@ export default function DispatchPage() {
         }),
       }),
     onSuccess: () => {
-      toast.success("สร้างใบส่งสินค้าแล้ว");
+      toast.success("สร้างใบส่งสินค้า (ร่าง) เรียบร้อยแล้ว", {
+        description: "กด “ส่งสินค้า” เพื่อตัดสต๊อกและส่งให้สาขา",
+      });
       setOpen(false);
       setForm({ items: [] });
       qc.invalidateQueries({ queryKey: ["dispatch"] });
@@ -262,22 +268,32 @@ export default function DispatchPage() {
       </div>
 
       {/* tabs */}
-      <div className="flex items-center gap-1 flex-wrap">
-        {TABS.map((t) => (
-          <Button
-            key={t.key}
-            size="sm"
-            variant={tab === t.key ? "default" : "ghost"}
-            onClick={() => setTab(t.key)}
-          >
-            {t.label}
-            {count(t.key) > 0 && (
-              <Badge variant="secondary" className="ml-1.5">
-                {count(t.key)}
-              </Badge>
-            )}
-          </Button>
-        ))}
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div className="flex items-center gap-1 flex-wrap">
+          {TABS.map((t) => (
+            <Button
+              key={t.key}
+              size="sm"
+              variant={tab === t.key ? "default" : "ghost"}
+              onClick={() => setTab(t.key)}
+            >
+              {t.label}
+              {count(t.key) > 0 && (
+                <Badge variant="secondary" className="ml-1.5">
+                  {count(t.key)}
+                </Badge>
+              )}
+            </Button>
+          ))}
+        </div>
+        {rows.length > 0 && (
+          <SearchInput
+            value={search.q}
+            onChange={search.setQ}
+            placeholder="ค้นหาเลขที่ DO / สาขา / ผู้สร้าง…"
+            className="w-60"
+          />
+        )}
       </div>
 
       <Card>
@@ -440,6 +456,16 @@ export default function DispatchPage() {
                 >
                   <Truck className="mx-auto mb-2 h-6 w-6 opacity-40" />
                   ไม่มีใบส่งสินค้าในสถานะนี้
+                </TableCell>
+              </TableRow>
+            )}
+            {shown.length > 0 && search.rows.length === 0 && (
+              <TableRow>
+                <TableCell
+                  colSpan={8}
+                  className="text-center text-muted-foreground py-10"
+                >
+                  ไม่พบใบส่งสินค้าที่ตรงกับคำว่า “{search.q}”
                 </TableCell>
               </TableRow>
             )}

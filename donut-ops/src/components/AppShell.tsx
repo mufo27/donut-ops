@@ -355,7 +355,9 @@ export default function AppShell({
                 <DropdownMenuItem
                   onClick={() => {
                     setOutlet(null);
-                    toast.success("แสดงภาพรวมทั้งเครือข่าย");
+                    toast.success("ดูภาพรวมทั้งเครือข่าย", {
+                      description: "ทุกหน้าจะแสดงข้อมูลของทุกสาขารวมกัน",
+                    });
                   }}
                 >
                   <Globe />
@@ -373,7 +375,9 @@ export default function AppShell({
                   key={o.id}
                   onClick={() => {
                     setOutlet(o.id);
-                    toast.success("สลับเป็น " + o.name);
+                    toast.success(`เปลี่ยนเป็น “${o.name}” แล้ว`, {
+                      description: "แดชบอร์ดและข้อมูลทุกหน้าจะแสดงตามสาขานี้",
+                    });
                   }}
                 >
                   {o.type === "DISTRIBUTION_CENTER" ? <Warehouse /> : <Store />}

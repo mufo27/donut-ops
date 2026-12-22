@@ -38,6 +38,7 @@ import { fmt } from "@/lib/utils";
 import { toast } from "sonner";
 import { usePagination, Pager } from "@/components/Pager";
 import { useConfirm } from "@/components/confirm";
+import { SearchInput, useSearch } from "@/components/Search";
 
 export default function ReplenishmentPage() {
   const outlet = useOutlet();
@@ -76,9 +77,11 @@ export default function ReplenishmentPage() {
   });
 
   const sug = (suggestions ?? []) as any[];
-  const pgSug = usePagination(sug, 12);
+  const sSug = useSearch(sug);
+  const pgSug = usePagination(sSug.rows, 12, sSug.q);
   const ruleRows = (rules ?? []) as any[];
-  const pgRules = usePagination(ruleRows, 12);
+  const sRules = useSearch(ruleRows);
+  const pgRules = usePagination(sRules.rows, 12, sRules.q);
 
   const generate = useMutation({
     mutationFn: () => {
@@ -171,8 +174,13 @@ export default function ReplenishmentPage() {
         </TabsList>
         <TabsContent value="suggest">
           <Card>
-            <div className="border-b px-5 py-3 text-sm font-semibold">
-              คำแนะนำเติมสต๊อก {targetOutlet ? "" : "· เลือกสาขาก่อน"}
+            <div className="flex items-center justify-between gap-3 border-b px-5 py-3">
+              <div className="text-sm font-semibold">
+                คำแนะนำเติมสต๊อก {targetOutlet ? "" : "· เลือกสาขาก่อน"}
+              </div>
+              {sug.length > 0 && (
+                <SearchInput value={sSug.q} onChange={sSug.setQ} placeholder="ค้นหาสินค้า…" className="w-52" />
+              )}
             </div>
             <Table>
               <TableHeader>
@@ -230,6 +238,13 @@ export default function ReplenishmentPage() {
                     </TableCell>
                   </TableRow>
                 )}
+                {sug.length > 0 && sSug.rows.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={canWrite ? 8 : 7} className="text-center text-muted-foreground py-8">
+                      ไม่พบข้อมูลที่ตรงกับคำว่า “{sSug.q}”
+                    </TableCell>
+                  </TableRow>
+                )}
               </TableBody>
             </Table>
             <Pager page={pgSug.page} pages={pgSug.pages} total={pgSug.total} onPage={pgSug.setPage} />
@@ -237,6 +252,12 @@ export default function ReplenishmentPage() {
         </TabsContent>
         <TabsContent value="rules">
           <Card>
+            <div className="flex items-center justify-between gap-3 border-b px-5 py-3">
+              <div className="text-sm font-semibold">กฎ min/max</div>
+              {ruleRows.length > 0 && (
+                <SearchInput value={sRules.q} onChange={sRules.setQ} placeholder="ค้นหาสาขา/สินค้า…" className="w-52" />
+              )}
+            </div>
             <Table>
               <TableHeader>
                 <TableRow>
@@ -279,6 +300,13 @@ export default function ReplenishmentPage() {
                   <TableRow>
                     <TableCell colSpan={canWrite ? 6 : 5} className="text-center text-muted-foreground py-8">
                       ยังไม่มีกฎ
+                    </TableCell>
+                  </TableRow>
+                )}
+                {ruleRows.length > 0 && sRules.rows.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={canWrite ? 6 : 5} className="text-center text-muted-foreground py-8">
+                      ไม่พบข้อมูลที่ตรงกับคำว่า “{sRules.q}”
                     </TableCell>
                   </TableRow>
                 )}

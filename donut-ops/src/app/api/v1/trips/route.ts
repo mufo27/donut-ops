@@ -8,8 +8,14 @@ export const GET = handler(async (req: Request) => {
   const user = await requirePerm("trip.read");
   const url = new URL(req.url);
   const status = url.searchParams.get("status") || undefined;
+  const outletId = url.searchParams.get("outletId") || undefined;
   const where: any = { ...(status ? { status } : {}) };
   if (user.scopeOutlets) where.dcId = { in: user.scopeOutlets };
+  // location: แสดงเฉพาะรอบส่งของศูนย์กระจายสินค้าที่เลือก
+  if (outletId) {
+    assertScope(user, outletId);
+    where.dcId = outletId;
+  }
   const rows = await prisma.deliveryTrip.findMany({
     where,
     include: {

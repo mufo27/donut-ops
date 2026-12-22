@@ -2,12 +2,14 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { handler, ok, requirePerm, num, ApiError } from "@/lib/api";
 import { audit } from "@/lib/audit";
-import { outletFilter } from "@/lib/scope";
+import { outletFilter, assertScope } from "@/lib/scope";
 
 export const GET = handler(async (req: Request) => {
   const user = await requirePerm("dispatch.read");
   const url = new URL(req.url);
   const status = url.searchParams.get("status") || undefined;
+  const outletId = url.searchParams.get("outletId") || undefined;
+  if (outletId) assertScope(user, outletId);
   const rows = await prisma.dispatchOrder.findMany({
     where: status ? { status: status as any } : {},
     include: {
@@ -23,15 +25,20 @@ export const GET = handler(async (req: Request) => {
     take: 200,
   });
   // scope: scoped roles only see DO involving their outlets
-  const scoped = user.scopeOutlets
+  let filtered = user.scopeOutlets
     ? rows.filter(
       (r) =>
         user.scopeOutlets!.includes(r.fromHubId) ||
         user.scopeOutlets!.includes(r.toOutletId),
     )
     : rows;
+  // location: เฉพาะใบที่เกี่ยวกับสาขา/ศูนย์ที่เลือก (ต้นทางหรือปลายทาง)
+  if (outletId)
+    filtered = filtered.filter(
+      (r) => r.fromHubId === outletId || r.toOutletId === outletId,
+    );
   return ok(
-    scoped.map((r) => ({
+    filtered.map((r) => ({
       id: r.id,
       code: r.code,
       fromHub: r.fromHub?.name,

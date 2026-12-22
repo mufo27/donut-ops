@@ -36,6 +36,7 @@ import { hasPerm } from "@/lib/rbac";
 import { bath, fmt } from "@/lib/utils";
 import { toast } from "sonner";
 import { usePagination, Pager } from "@/components/Pager";
+import { SearchInput, useSearch } from "@/components/Search";
 
 const CATEGORIES = [
   "ค่าเช่า",
@@ -68,7 +69,8 @@ export default function ExpensesPage() {
   });
 
   const rows = (list ?? []) as any[];
-  const pg = usePagination(rows, 12);
+  const search = useSearch(rows);
+  const pg = usePagination(search.rows, 12, search.q);
   const total = rows.reduce((s, r) => s + r.amount, 0);
 
   const create = useMutation({
@@ -100,7 +102,7 @@ export default function ExpensesPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ outletId: outlet ?? undefined }),
       });
-      if (!res.ok) throw new Error("ส่งออกล้มเหลว");
+      if (!res.ok) throw new Error("ส่งออกรายงานไม่สำเร็จ กรุณาลองใหม่อีกครั้ง");
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -108,7 +110,9 @@ export default function ExpensesPage() {
       a.download = `donutops-report-${Date.now()}.xlsx`;
       a.click();
       URL.revokeObjectURL(url);
-      toast.success("ดาวน์โหลดไฟล์ Excel แล้ว");
+      toast.success("ดาวน์โหลดไฟล์ Excel เรียบร้อยแล้ว", {
+        description: "เปิดไฟล์ได้จากโฟลเดอร์ดาวน์โหลดของคุณ",
+      });
     } catch (e: any) {
       toast.error(e.message);
     }
@@ -157,6 +161,17 @@ export default function ExpensesPage() {
       </Card>
 
       <Card>
+        <div className="flex items-center justify-between gap-3 border-b px-5 py-3">
+          <div className="text-sm font-semibold">รายการรายจ่าย</div>
+          {rows.length > 0 && (
+            <SearchInput
+              value={search.q}
+              onChange={search.setQ}
+              placeholder="ค้นหาสาขา/หมวด/หมายเหตุ…"
+              className="w-60"
+            />
+          )}
+        </div>
         <Table>
           <TableHeader>
             <TableRow>
@@ -197,6 +212,16 @@ export default function ExpensesPage() {
                 >
                   <Receipt className="mx-auto mb-2 h-6 w-6 opacity-40" />
                   ยังไม่มีรายจ่าย
+                </TableCell>
+              </TableRow>
+            )}
+            {rows.length > 0 && search.rows.length === 0 && (
+              <TableRow>
+                <TableCell
+                  colSpan={6}
+                  className="text-center text-muted-foreground py-10"
+                >
+                  ไม่พบข้อมูลที่ตรงกับคำว่า “{search.q}”
                 </TableCell>
               </TableRow>
             )}

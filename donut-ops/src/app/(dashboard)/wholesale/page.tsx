@@ -27,6 +27,7 @@ import { hasPerm } from "@/lib/rbac";
 import { bath, dt, fmt } from "@/lib/utils";
 import { toast } from "sonner";
 import { usePagination, Pager } from "@/components/Pager";
+import { SearchInput, useSearch } from "@/components/Search";
 
 export default function WholesalePage() {
   const outlet = useOutlet();
@@ -55,7 +56,8 @@ export default function WholesalePage() {
   });
 
   const rows = (orders ?? []) as any[];
-  const pg = usePagination(rows, 10);
+  const search = useSearch(rows);
+  const pg = usePagination(search.rows, 10, search.q);
 
   const create = useMutation({
     mutationFn: () =>
@@ -85,8 +87,18 @@ export default function WholesalePage() {
 
   const listCard = (
     <Card className={canWrite ? "lg:col-span-7" : ""}>
-      <div className="border-b px-5 py-3.5 font-semibold text-sm">
-        ใบสั่งขายส่ง {canWrite ? "ล่าสุด" : "(อ่านอย่างเดียว — มุมลูกหนี้/รายได้)"}
+      <div className="flex items-center justify-between gap-3 border-b px-5 py-3.5">
+        <div className="font-semibold text-sm">
+          ใบสั่งขายส่ง {canWrite ? "ล่าสุด" : "(อ่านอย่างเดียว — มุมลูกหนี้/รายได้)"}
+        </div>
+        {rows.length > 0 && (
+          <SearchInput
+            value={search.q}
+            onChange={search.setQ}
+            placeholder="ค้นหาเลขที่/ลูกค้า/สาขา…"
+            className="w-56"
+          />
+        )}
       </div>
       <Table>
         <TableHeader>
@@ -166,6 +178,16 @@ export default function WholesalePage() {
               >
                 <CircleDot className="mx-auto mb-2 h-6 w-6 opacity-40" />
                 ยังไม่มีใบสั่งขายส่ง
+              </TableCell>
+            </TableRow>
+          )}
+          {rows.length > 0 && search.rows.length === 0 && (
+            <TableRow>
+              <TableCell
+                colSpan={7}
+                className="text-center text-muted-foreground py-10"
+              >
+                ไม่พบข้อมูลที่ตรงกับคำว่า “{search.q}”
               </TableCell>
             </TableRow>
           )}

@@ -30,6 +30,7 @@ import { fmt } from "@/lib/utils";
 import { toast } from "sonner";
 import { usePagination, Pager } from "@/components/Pager";
 import { useConfirm } from "@/components/confirm";
+import { SearchInput, useSearch } from "@/components/Search";
 
 const ST: Record<string, { v: any; t: string }> = {
   PLANNED: { v: "muted", t: "วางแผน" },
@@ -56,12 +57,12 @@ export default function TripsPage() {
   });
 
   const { data: trips } = useQuery({
-    queryKey: ["trips"],
-    queryFn: () => api("/trips"),
+    queryKey: ["trips", outlet],
+    queryFn: () => api(`/trips${outlet ? `?outletId=${outlet}` : ""}`),
   });
   const { data: dos } = useQuery({
-    queryKey: ["dispatch"],
-    queryFn: () => api("/dispatch"),
+    queryKey: ["dispatch", outlet],
+    queryFn: () => api(`/dispatch${outlet ? `?outletId=${outlet}` : ""}`),
     enabled: canWrite,
   });
   const { data: mine } = useQuery({
@@ -73,7 +74,8 @@ export default function TripsPage() {
     (mine?.outlets ?? []).find((o: any) => o.type === "DISTRIBUTION_CENTER")?.id;
 
   const rows = (trips ?? []) as any[];
-  const pg = usePagination(rows, 10);
+  const search = useSearch(rows);
+  const pg = usePagination(search.rows, 10, search.q);
   const draftDos = ((dos ?? []) as any[]).filter(
     (d) => d.status === "DRAFT" && !d.trip && (!dcId || d.fromHubId === dcId),
   );
@@ -98,7 +100,9 @@ export default function TripsPage() {
         }),
       }),
     onSuccess: () => {
-      toast.success("สร้างรอบส่งแล้ว");
+      toast.success("สร้างรอบส่งเรียบร้อย", {
+        description: "ผูกใบส่งสินค้าเข้ากับรอบนี้แล้ว พร้อมกดออกรอบ",
+      });
       setCreateOpen(false);
       setForm({ routeName: "", scheduledDate: new Date().toISOString().slice(0, 10), driverName: "", dispatchIds: [] });
       invalidate();
@@ -116,12 +120,12 @@ export default function TripsPage() {
   });
   const complete = useMutation({
     mutationFn: (id: string) => api(`/trips/${id}/complete`, { method: "POST" }),
-    onSuccess: () => { toast.success("จบรอบส่งแล้ว"); setDetail(null); invalidate(); },
+    onSuccess: () => { toast.success("จบรอบส่งเรียบร้อย", { description: "รอบนี้ถูกปิดและแก้ไขไม่ได้แล้ว" }); setDetail(null); invalidate(); },
     onError: (e: any) => toast.error(e.message),
   });
   const cancel = useMutation({
     mutationFn: (id: string) => api(`/trips/${id}/cancel`, { method: "PATCH" }),
-    onSuccess: () => { toast.success("ยกเลิกรอบแล้ว"); setDetail(null); invalidate(); },
+    onSuccess: () => { toast.success("ยกเลิกรอบส่งเรียบร้อย", { description: "รอบและใบส่งที่ผูกไว้ถูกยกเลิกแล้ว" }); setDetail(null); invalidate(); },
     onError: (e: any) => toast.error(e.message),
   });
 
@@ -149,6 +153,17 @@ export default function TripsPage() {
       </div>
 
       <Card>
+        <div className="flex items-center justify-between gap-3 border-b px-5 py-3">
+          <div className="text-sm font-semibold">รอบส่งทั้งหมด</div>
+          {rows.length > 0 && (
+            <SearchInput
+              value={search.q}
+              onChange={search.setQ}
+              placeholder="ค้นหารหัสรอบ/สายทาง/คนขับ…"
+              className="w-60"
+            />
+          )}
+        </div>
         <Table>
           <TableHeader>
             <TableRow>
@@ -179,6 +194,13 @@ export default function TripsPage() {
               <TableRow>
                 <TableCell colSpan={8} className="text-center text-muted-foreground py-8">
                   ยังไม่มีรอบส่ง
+                </TableCell>
+              </TableRow>
+            )}
+            {rows.length > 0 && search.rows.length === 0 && (
+              <TableRow>
+                <TableCell colSpan={8} className="text-center text-muted-foreground py-8">
+                  ไม่พบข้อมูลที่ตรงกับคำว่า “{search.q}”
                 </TableCell>
               </TableRow>
             )}

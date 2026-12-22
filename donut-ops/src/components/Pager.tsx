@@ -4,10 +4,14 @@ import { Button } from "@/components/ui/button";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 // client-side pagination: ใช้กับตารางทุกหน้า (ข้อมูลโหลดครบแล้วแบ่งแสดง)
-export function usePagination<T>(rows: T[], pageSize = 10) {
+// resetKey เปลี่ยนเมื่อไหร่ (เช่น คำค้นในช่องค้นหา) → เด้งกลับหน้า 1
+export function usePagination<T>(rows: T[], pageSize = 10, resetKey?: unknown) {
   const [page, setPage] = useState(1);
   const total = rows.length;
   const pages = Math.max(1, Math.ceil(total / pageSize));
+  useEffect(() => {
+    setPage(1);
+  }, [resetKey]);
   // ถ้าข้อมูลหด/กรองแล้วหน้าปัจจุบันเกิน → เด้งกลับหน้าสุดท้าย
   useEffect(() => {
     if (page > pages) setPage(pages);

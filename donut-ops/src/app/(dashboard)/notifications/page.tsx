@@ -17,6 +17,7 @@ import { toast } from "sonner";
 import { useState } from "react";
 import { usePagination, Pager } from "@/components/Pager";
 import { useConfirm } from "@/components/confirm";
+import { SearchInput, useSearch } from "@/components/Search";
 
 const META: Record<string, { icon: any; label: string; v: any }> = {
   LOW_STOCK: { icon: Boxes, label: "ใกล้หมด", v: "warning" },
@@ -35,8 +36,10 @@ export default function NotificationsPage() {
     queryFn: () => api("/notifications"),
   });
   const all = (data ?? []) as any[];
-  const rows = onlyUnread ? all.filter((n) => !n.read) : all;
-  const pg = usePagination(rows, 15);
+  const base = onlyUnread ? all.filter((n) => !n.read) : all;
+  const search = useSearch(base, (n: any) => `${n.title} ${n.body}`);
+  const rows = search.rows;
+  const pg = usePagination(rows, 15, search.q);
   const unreadCount = all.filter((n) => !n.read).length;
   const readAll = useMutation({
     mutationFn: () =>
@@ -65,7 +68,13 @@ export default function NotificationsPage() {
             ระบบเตือนอัตโนมัติ (สต๊อก/หมดอายุ/ส่งสินค้าค้าง)
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex items-center gap-2">
+          <SearchInput
+            value={search.q}
+            onChange={search.setQ}
+            placeholder="ค้นหาการแจ้งเตือน…"
+            className="w-52"
+          />
           <Button
             variant={onlyUnread ? "default" : "outline"}
             onClick={() => setOnlyUnread(!onlyUnread)}
@@ -91,10 +100,16 @@ export default function NotificationsPage() {
               กำลังโหลด…
             </p>
           )}
-          {!isLoading && rows.length === 0 && (
+          {!isLoading && base.length === 0 && (
             <div className="p-12 text-center text-muted-foreground">
               <Bell className="h-6 w-6 mx-auto mb-2 opacity-50" />
               ไม่มีการแจ้งเตือน
+            </div>
+          )}
+          {!isLoading && base.length > 0 && rows.length === 0 && (
+            <div className="p-12 text-center text-muted-foreground">
+              <Bell className="h-6 w-6 mx-auto mb-2 opacity-50" />
+              ไม่พบการแจ้งเตือนที่ตรงกับคำว่า “{search.q}”
             </div>
           )}
           <div className="divide-y">

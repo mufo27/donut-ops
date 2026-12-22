@@ -32,6 +32,7 @@ import { api } from "@/lib/client";
 import { toast } from "sonner";
 import { usePagination, Pager } from "@/components/Pager";
 import { useConfirm } from "@/components/confirm";
+import { SearchInput, useSearch } from "@/components/Search";
 
 export type Field = {
   name: string;
@@ -72,7 +73,9 @@ export default function CrudTable({
     queryKey: [apiBase],
     queryFn: () => api("/" + apiBase),
   });
-  const pg = usePagination((data ?? []) as any[], 10);
+  const search = useSearch((data ?? []) as any[]);
+  const pg = usePagination(search.rows, 10, search.q);
+  const totalRows = (data ?? []).length;
 
   const invalidate = () => {
     qc.invalidateQueries({ queryKey: [apiBase] });
@@ -87,19 +90,25 @@ export default function CrudTable({
           })
         : api(`/${apiBase}`, { method: "POST", body: JSON.stringify(v) }),
     onSuccess: () => {
-      toast.success("บันทึกแล้ว");
+      toast.success(
+        editing
+          ? `แก้ไข${title ?? "ข้อมูล"}เรียบร้อย`
+          : `เพิ่ม${title ?? "ข้อมูล"}ใหม่เรียบร้อย`,
+      );
       setOpen(false);
       invalidate();
     },
-    onError: (e: any) => toast.error(e.message),
+    onError: (e: any) =>
+      toast.error(`บันทึกไม่สำเร็จ — ${e.message || "กรุณาลองใหม่หรือตรวจสอบข้อมูลที่กรอก"}`),
   });
   const del = useMutation({
     mutationFn: (id: string) => api(`/${apiBase}/${id}`, { method: "DELETE" }),
     onSuccess: () => {
-      toast.success("ลบแล้ว");
+      toast.success("ลบข้อมูลเรียบร้อย");
       invalidate();
     },
-    onError: (e: any) => toast.error(e.message),
+    onError: (e: any) =>
+      toast.error(`ลบไม่สำเร็จ — ${e.message || "รายการนี้กำลังถูกใช้งานอยู่ กรุณาตรวจสอบก่อนลบ"}`),
   });
 
   function openModal(rec?: any) {
@@ -157,13 +166,23 @@ export default function CrudTable({
 
   return (
     <Card className="overflow-hidden">
-      <div className="flex items-center justify-between border-b px-5 py-3.5">
+      <div className="flex items-center justify-between gap-3 border-b px-5 py-3.5">
         <div className="text-sm font-semibold">{title}</div>
-        {canWrite && (
-          <Button size="sm" onClick={() => openModal()}>
-            <Plus /> {addLabel}
-          </Button>
-        )}
+        <div className="flex items-center gap-2">
+          {totalRows > 0 && (
+            <SearchInput
+              value={search.q}
+              onChange={search.setQ}
+              placeholder="ค้นหาในตาราง…"
+              className="w-44 sm:w-56"
+            />
+          )}
+          {canWrite && (
+            <Button size="sm" onClick={() => openModal()}>
+              <Plus /> {addLabel}
+            </Button>
+          )}
+        </div>
       </div>
       <Table>
         <TableHeader>
@@ -233,13 +252,23 @@ export default function CrudTable({
               )}
             </TableRow>
           ))}
-          {!isLoading && (data ?? []).length === 0 && (
+          {!isLoading && totalRows === 0 && (
             <TableRow>
               <TableCell
                 colSpan={columns.length + 1}
                 className="text-center text-muted-foreground py-8"
               >
                 ยังไม่มีข้อมูล
+              </TableCell>
+            </TableRow>
+          )}
+          {!isLoading && totalRows > 0 && search.rows.length === 0 && (
+            <TableRow>
+              <TableCell
+                colSpan={columns.length + 1}
+                className="text-center text-muted-foreground py-8"
+              >
+                ไม่พบข้อมูลที่ตรงกับคำว่า “{search.q}”
               </TableCell>
             </TableRow>
           )}
