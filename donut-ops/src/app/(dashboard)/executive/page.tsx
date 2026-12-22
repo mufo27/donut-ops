@@ -486,7 +486,7 @@ export default function ExecutivePage() {
                 {d?.alerts?.expiring?.length ?? 0}
               </div>
               <div className="text-xs text-muted-foreground">
-                วัตถุดิบใกล้หมดอายุ
+                สินค้าใกล้หมดอายุ
               </div>
             </div>
           </CardContent>

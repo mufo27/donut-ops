@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { handler, ok, requirePerm, ApiError, num } from "@/lib/api";
-import { changeStock } from "@/lib/stock";
+import { restoreAllocations, addLot, type LotAllocation } from "@/lib/stock";
+import { assertScope } from "@/lib/scope";
 import { audit } from "@/lib/audit";
 
 export const POST = handler(
@@ -8,28 +9,50 @@ export const POST = handler(
     const user = await requirePerm("sales.void");
     const order = await prisma.saleOrder.findUnique({
       where: { id: params.id },
-      include: { items: true },
+      include: { items: { include: { product: true } } },
     });
     if (!order) throw new ApiError("NOT_FOUND", "ไม่พบออเดอร์", 404);
-    if (order.status === "VOID") throw new ApiError("VALIDATION", "ยกเลิกแล้ว");
+    assertScope(user, order.outletId);
+    if (order.status === "VOID")
+      throw new ApiError("IDEMPOTENT_CONFLICT", "ยกเลิกแล้ว ยกเลิกซ้ำไม่ได้", 409);
     await prisma.$transaction(async (tx) => {
       for (const it of order.items) {
-        await changeStock(
-          tx,
-          {
-            outletId: order.outletId,
-            itemType: "PRODUCT",
-            productId: it.productId,
-          },
-          num(it.qty),
-          {
-            type: "ADJUST",
-            refType: "VOID",
-            refId: order.code,
-            userId: user.id,
-            note: "ยกเลิกขาย คืนสต๊อก",
-          },
-        );
+        const mv = {
+          type: "IN" as const,
+          refType: "VOID",
+          refId: order.code,
+          userId: user.id,
+          note: "ยกเลิกขาย คืนสต๊อก",
+        };
+        const allocations: LotAllocation[] = Array.isArray(it.lotAllocations)
+          ? (it.lotAllocations as any)
+          : [];
+        if (allocations.length) {
+          // คืนเข้า lot เดิมที่ตัดไป
+          await restoreAllocations(
+            tx,
+            { outletId: order.outletId, productId: it.productId },
+            allocations,
+            mv,
+          );
+        } else {
+          // บิลเก่าไม่มี allocation (เช่น ประวัติใน seed) → คืนเป็น lot ปรับปรุง
+          const shelf = it.product?.shelfLifeDays ?? 30;
+          await addLot(
+            tx,
+            {
+              outletId: order.outletId,
+              productId: it.productId,
+              lotCode: `VOID-${order.code}`,
+              expiryDate: new Date(Date.now() + shelf * 86400000),
+              qty: num(it.qty),
+              unitCost: num(it.product?.costPrice),
+              sourceType: "ADJUST",
+              sourceId: order.id,
+            },
+            mv,
+          );
+        }
       }
       await tx.saleOrder.update({
         where: { id: order.id },

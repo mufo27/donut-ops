@@ -16,6 +16,7 @@ export const GET = handler(async (req: Request) => {
       creator: { select: { name: true } },
       dispatcher: { select: { name: true } },
       receiver: { select: { name: true } },
+      trip: { select: { id: true, code: true, routeName: true, status: true } },
       items: { include: { product: { select: { name: true, sku: true } } } },
     },
     orderBy: { createdAt: "desc" },
@@ -38,6 +39,9 @@ export const GET = handler(async (req: Request) => {
       toOutletId: r.toOutletId,
       fromHubId: r.fromHubId,
       status: r.status,
+      trip: r.trip
+        ? { id: r.trip.id, code: r.trip.code, routeName: r.trip.routeName, status: r.trip.status }
+        : null,
       note: r.note,
       itemCount: r.items.length,
       qty: r.items.reduce((s, i) => s + num(i.qty), 0),
@@ -62,6 +66,7 @@ export const GET = handler(async (req: Request) => {
 const schema = z.object({
   fromHubId: z.string(),
   toOutletId: z.string(),
+  tripId: z.string().optional(),
   note: z.string().optional(),
   items: z
     .array(
@@ -77,17 +82,25 @@ export const POST = handler(async (req: Request) => {
   if (user.scopeOutlets) {
     const hubIn = user.scopeOutlets.includes(body.fromHubId);
     const destIn = user.scopeOutlets.includes(body.toOutletId);
-    if (user.roleName === "HUB_PRODUCTION" && !hubIn)
-      throw new ApiError("OUT_OF_SCOPE", "ส่งได้เฉพาะจากศูนย์ผลิตของคุณ", 403);
+    if (user.roleName === "DC_STAFF" && !hubIn)
+      throw new ApiError("OUT_OF_SCOPE", "ส่งได้เฉพาะจากศูนย์กระจายสินค้าของคุณ", 403);
     if (user.roleName === "NETWORK_MANAGER" && !destIn)
       throw new ApiError("OUT_OF_SCOPE", "ส่งได้เฉพาะสาขาในโซนที่คุณดูแล", 403);
     if (
-      user.roleName !== "HUB_PRODUCTION" &&
+      user.roleName !== "DC_STAFF" &&
       user.roleName !== "NETWORK_MANAGER" &&
       !hubIn &&
       !destIn
     )
       throw new ApiError("OUT_OF_SCOPE", "ไม่มีสิทธิ์ส่งสินค้าระหว่างสาขานี้", 403);
+  }
+  if (body.tripId) {
+    const trip = await prisma.deliveryTrip.findUnique({ where: { id: body.tripId } });
+    if (!trip) throw new ApiError("NOT_FOUND", "ไม่พบรอบส่ง", 404);
+    if (trip.dcId !== body.fromHubId)
+      throw new ApiError("VALIDATION", "รอบส่งต้องเป็นของ DC ต้นทางเดียวกัน", 422);
+    if (trip.status !== "PLANNED")
+      throw new ApiError("VALIDATION", "ผูกใบส่งได้เฉพาะรอบที่ยังไม่ออก (PLANNED)", 422);
   }
   const seq = (await prisma.dispatchOrder.count()) + 1;
   const doRec = await prisma.dispatchOrder.create({
@@ -95,6 +108,7 @@ export const POST = handler(async (req: Request) => {
       code: `DO-${String(seq).padStart(5, "0")}`,
       fromHubId: body.fromHubId,
       toOutletId: body.toOutletId,
+      tripId: body.tripId ?? null,
       note: body.note,
       createdBy: user.id,
       items: { create: body.items },

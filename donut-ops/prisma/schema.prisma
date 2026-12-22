@@ -2,7 +2,6 @@ generator client {
   provider = "prisma-client-js"
   // native = ตอน dev (Windows) และตอน build บน Vercel
   // rhel-openssl-3.0.x = AWS Lambda/RHEL ที่ Vercel ใช้รัน function (กัน engine ไม่ตรง arch)
-  // ถ้าตั้ง Vercel Project เป็น ARM64 ให้เปลี่ยนเป็น "linux-arm64-openssl-3.0.x"
   binaryTargets = ["native", "rhel-openssl-3.0.x"]
 }
 
@@ -16,12 +15,7 @@ enum OutletType {
   KIOSK
   SHOP
   EXTRA
-  PRODUCTION_HUB
-}
-
-enum ItemType {
-  INGREDIENT
-  PRODUCT
+  DISTRIBUTION_CENTER
 }
 
 enum MovementType {
@@ -29,7 +23,6 @@ enum MovementType {
   OUT
   ADJUST
   WASTE
-  PRODUCE_IN
   TRANSFER_OUT
   TRANSFER_IN
 }
@@ -53,6 +46,24 @@ enum StockRequestStatus {
   CONVERTED
   REJECTED
   CANCELLED
+}
+
+enum StockRequestSource {
+  MANUAL
+  AUTO
+}
+
+enum TripStatus {
+  PLANNED
+  DEPARTED
+  COMPLETED
+  CANCELLED
+}
+
+enum LotSource {
+  PO
+  TRANSFER
+  ADJUST
 }
 
 enum SaleType {
@@ -101,6 +112,7 @@ enum NotifType {
   DO_PENDING
   PO_PENDING
   FORECAST
+  REPLENISH
 }
 
 enum Severity {
@@ -119,9 +131,7 @@ enum ForecastMethod {
 }
 
 enum ImportType {
-  INGREDIENT
   PRODUCT
-  RECIPE
 }
 
 enum ImportStatus {
@@ -184,13 +194,13 @@ model User {
   auditLogs    AuditLog[]
   notifications Notification[]
   notifReads    NotificationRead[]
-  batches      ProductionBatch[] @relation("ProducedBy")
   pos          PurchaseOrder[]   @relation("POCreatedBy")
   dispatches   DispatchOrder[]   @relation("DOCreatedBy")
   dispatchedDOs DispatchOrder[]  @relation("DODispatchedBy")
   receivedDOs  DispatchOrder[]   @relation("DOReceivedBy")
   stockRequests StockRequest[]   @relation("SRCreatedBy")
   handledRequests StockRequest[] @relation("SRHandledBy")
+  trips        DeliveryTrip[]    @relation("TripCreatedBy")
   expenses     Expense[]
   wasteLogs    WasteLog[]
 
@@ -218,7 +228,7 @@ model Outlet {
   province     String?
   region       String?
   address      String?
-  hubId        String?
+  hubId        String? // DC ที่สาขานี้รับสินค้าจาก (DC เอง = null)
   hub          Outlet?    @relation("HubSpoke", fields: [hubId], references: [id])
   spokes       Outlet[]   @relation("HubSpoke")
   franchiseeId String?
@@ -226,14 +236,16 @@ model Outlet {
   active       Boolean    @default(true)
   users        User[]
   stocks       Stock[]
+  lots         StockLot[]
   movements    StockMovement[]
   pos          PurchaseOrder[]
-  batches      ProductionBatch[]
   sales        SaleOrder[]
   dispatchFrom DispatchOrder[] @relation("DispatchFrom")
   dispatchTo   DispatchOrder[] @relation("DispatchTo")
+  trips        DeliveryTrip[]  @relation("TripDC")
   stockRequestsFrom StockRequest[] @relation("SRFrom")
   stockRequestsToHub StockRequest[] @relation("SRToHub")
+  replenishmentRules ReplenishmentRule[]
   wastes       WasteLog[]
   expenses     Expense[]
   forecasts    ForecastLog[]
@@ -241,10 +253,8 @@ model Outlet {
 
 // ===== Master =====
 model Unit {
-  id          String          @id @default(cuid())
-  name        String          @unique
-  ingredients Ingredient[]    @relation("IngredientUnit")
-  recipeItems RecipeItem[]
+  id   String @id @default(cuid())
+  name String @unique
 }
 
 model Category {
@@ -254,110 +264,116 @@ model Category {
 }
 
 model Supplier {
-  id       String          @id @default(cuid())
+  id       String   @id @default(cuid())
   name     String
   contact  String?
   phone    String?
   email    String?
-  leadDays Int             @default(2)
+  leadDays Int      @default(2)
+  active   Boolean  @default(true)
   orders   PurchaseOrder[]
+  products SupplierProduct[]
 }
 
-model Ingredient {
-  id            String     @id @default(cuid())
-  name          String
-  unitId        String
-  unit          Unit       @relation("IngredientUnit", fields: [unitId], references: [id])
-  costPerUnit   Decimal    @db.Decimal(14, 3)
-  reorderQty    Decimal    @default(0) @db.Decimal(14, 3)
-  shelfLifeDays Int        @default(30)
-  active        Boolean    @default(true)
-  recipeItems   RecipeItem[]
-  stocks        Stock[]    @relation("IngredientStock")
-  movements     StockMovement[] @relation("IngredientMovement")
-  poItems       PurchaseOrderItem[]
-  batchMaterials BatchMaterial[]
-  wastes        WasteLog[] @relation("IngredientWaste")
-  forecasts     ForecastLog[] @relation("IngredientForecast")
+// ราคาซื้อต่อสินค้า (ซัพพลายเออร์รายนี้ขายสินค้านี้ราคาเท่าไร)
+model SupplierProduct {
+  id         String   @id @default(cuid())
+  supplierId String
+  productId  String
+  unitCost   Decimal  @db.Decimal(14, 3)
+  packSize   Int? // ชิ้น/ลัง ที่ซัพพลายเออร์ส่ง (null = ใช้ product.packSize)
+  active     Boolean  @default(true)
+  supplier   Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  @@unique([supplierId, productId])
 }
 
 model Product {
   id             String    @id @default(cuid())
   sku            String    @unique
+  barcode        String?   @unique
   name           String
   categoryId     String
   category       Category  @relation(fields: [categoryId], references: [id])
+  costPrice      Decimal   @default(0) @db.Decimal(14, 3) // ราคาทุนอ้างอิง (COGS จริงใช้ unitCost ของ lot)
   retailPrice    Decimal   @db.Decimal(14, 2)
   wholesalePrice Decimal   @db.Decimal(14, 2)
+  packSize       Int       @default(1) // ชิ้น/แพ็คที่จัดส่ง
+  shelfLifeDays  Int       @default(30)
   image          String?
   active         Boolean   @default(true)
-  recipe         RecipeItem[]
-  stocks         Stock[]   @relation("ProductStock")
-  movements      StockMovement[] @relation("ProductMovement")
-  batches        ProductionBatch[]
+  supplierProducts SupplierProduct[]
+  stocks         Stock[]
+  lots           StockLot[]
+  movements      StockMovement[]
   dispatchItems  DispatchOrderItem[]
   stockRequestItems StockRequestItem[]
   saleItems      SaleOrderItem[]
-  wastes         WasteLog[] @relation("ProductWaste")
-  forecasts      ForecastLog[] @relation("ProductForecast")
+  poItems        PurchaseOrderItem[]
+  replenishmentRules ReplenishmentRule[]
+  wastes         WasteLog[]
+  forecasts      ForecastLog[]
 }
 
-model RecipeItem {
-  id           String     @id @default(cuid())
-  productId    String
-  ingredientId String
-  quantity     Decimal    @db.Decimal(14, 3)
-  unitId       String
-  product      Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
-  ingredient   Ingredient @relation(fields: [ingredientId], references: [id])
-  unit         Unit       @relation(fields: [unitId], references: [id])
-  @@unique([productId, ingredientId])
-}
-
-// ===== Stock =====
+// ===== Stock (lot-level) =====
+// ยอดรวมต่อ outlet×สินค้า — invariant: qty = ผลรวม StockLot.qty เสมอ (อัปเดตคู่กันใน tx เดียว)
 model Stock {
-  id           String     @id @default(cuid())
-  outletId     String
-  itemType     ItemType
-  qty          Decimal    @default(0) @db.Decimal(14, 3)
-  expiryDate   DateTime?
-  updatedAt    DateTime   @updatedAt
-  outlet       Outlet     @relation(fields: [outletId], references: [id])
-  ingredientId String?
-  productId    String?
-  ingredient   Ingredient? @relation("IngredientStock", fields: [ingredientId], references: [id])
-  product      Product?    @relation("ProductStock", fields: [productId], references: [id])
-  @@index([outletId, itemType, ingredientId])
-  @@index([outletId, itemType, productId])
+  id        String   @id @default(cuid())
+  outletId  String
+  productId String
+  qty       Decimal  @default(0) @db.Decimal(14, 3)
+  updatedAt DateTime @updatedAt
+  outlet    Outlet   @relation(fields: [outletId], references: [id])
+  product   Product  @relation(fields: [productId], references: [id])
+  @@unique([outletId, productId])
+  @@index([outletId])
+}
+
+// ล็อตสินค้า: เลขล็อต + วันหมดอายุ + ต้นทุนต่อหน่วย (หัวใจ FEFO)
+model StockLot {
+  id         String    @id @default(cuid())
+  outletId   String
+  productId  String
+  lotCode    String
+  expiryDate DateTime
+  qty        Decimal   @default(0) @db.Decimal(14, 3)
+  unitCost   Decimal   @default(0) @db.Decimal(14, 3)
+  sourceType LotSource @default(PO)
+  sourceId   String? // PO id / DO id ที่ทำให้เกิด lot นี้
+  receivedAt DateTime  @default(now())
+  outlet     Outlet    @relation(fields: [outletId], references: [id])
+  product    Product   @relation(fields: [productId], references: [id])
+  movements  StockMovement[]
+  wastes     WasteLog[]
+  @@unique([outletId, productId, lotCode])
+  @@index([outletId, productId, expiryDate])
 }
 
 model StockMovement {
-  id           String       @id @default(cuid())
-  outletId     String
-  itemType     ItemType
-  qty          Decimal      @db.Decimal(14, 3)
-  type         MovementType
-  refType      String?
-  refId        String?
-  note         String?
-  expiryDate   DateTime?
-  userId       String
-  user         User         @relation(fields: [userId], references: [id])
-  outlet       Outlet       @relation(fields: [outletId], references: [id])
-  ingredientId String?
-  productId    String?
-  ingredient   Ingredient?  @relation("IngredientMovement", fields: [ingredientId], references: [id])
-  product      Product?     @relation("ProductMovement", fields: [productId], references: [id])
-  createdAt    DateTime     @default(now())
-  @@index([outletId, itemType, createdAt])
+  id        String       @id @default(cuid())
+  outletId  String
+  productId String
+  lotId     String?
+  type      MovementType
+  qty       Decimal      @db.Decimal(14, 3)
+  refType   String?
+  refId     String?
+  note      String?
+  userId    String
+  createdAt DateTime     @default(now())
+  user      User         @relation(fields: [userId], references: [id])
+  outlet    Outlet       @relation(fields: [outletId], references: [id])
+  product   Product      @relation(fields: [productId], references: [id])
+  lot       StockLot?    @relation(fields: [lotId], references: [id])
+  @@index([outletId, productId, createdAt])
 }
 
-// ===== Purchase (hub) =====
+// ===== Purchase (DC ซื้อสินค้าสำเร็จ) =====
 model PurchaseOrder {
   id         String   @id @default(cuid())
   code       String   @unique
   supplierId String
-  outletId   String
+  outletId   String // DC
   status     POStatus @default(DRAFT)
   totalCost  Decimal  @default(0) @db.Decimal(14, 2)
   createdBy  String
@@ -371,89 +387,51 @@ model PurchaseOrder {
 }
 
 model PurchaseOrderItem {
-  id           String   @id @default(cuid())
-  poId         String
-  ingredientId String
-  qty          Decimal  @db.Decimal(14, 3)
-  unitCost     Decimal  @db.Decimal(14, 3)
-  po           PurchaseOrder @relation(fields: [poId], references: [id], onDelete: Cascade)
-  ingredient   Ingredient @relation(fields: [ingredientId], references: [id])
-}
-
-// ===== Production (hub) =====
-model ProductionBatch {
-  id          String   @id @default(cuid())
-  code        String   @unique
-  outletId    String
+  id          String    @id @default(cuid())
+  poId        String
   productId   String
-  qtyProduced Decimal  @db.Decimal(14, 3)
-  costTotal   Decimal  @db.Decimal(14, 2)
-  producedBy  String
-  createdAt   DateTime @default(now())
-  outlet      Outlet   @relation(fields: [outletId], references: [id])
-  producer    User     @relation("ProducedBy", fields: [producedBy], references: [id])
-  product     Product  @relation(fields: [productId], references: [id])
-  materials   BatchMaterial[]
+  qty         Decimal   @db.Decimal(14, 3)
+  unitCost    Decimal   @db.Decimal(14, 3)
+  lotCode     String? // กรอกตอนรับเข้า
+  expiryDate  DateTime? // กรอกตอนรับเข้า
+  qtyReceived Decimal?  @db.Decimal(14, 3)
+  po          PurchaseOrder @relation(fields: [poId], references: [id], onDelete: Cascade)
+  product     Product   @relation(fields: [productId], references: [id])
 }
 
-model BatchMaterial {
-  id           String   @id @default(cuid())
-  batchId      String
-  ingredientId String
-  qtyUsed      Decimal  @db.Decimal(14, 3)
-  batch        ProductionBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
-  ingredient   Ingredient @relation(fields: [ingredientId], references: [id])
+// ===== Replenishment (กฎเติมสต๊อก min/max ต่อสาขา×สินค้า) =====
+model ReplenishmentRule {
+  id        String   @id @default(cuid())
+  outletId  String
+  productId String
+  minQty    Decimal  @db.Decimal(14, 3)
+  maxQty    Decimal  @db.Decimal(14, 3)
+  active    Boolean  @default(true)
+  createdBy String
+  updatedAt DateTime @updatedAt
+  outlet    Outlet   @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  @@unique([outletId, productId])
 }
 
-// ===== Dispatch (hub -> outlet) =====
-model DispatchOrder {
-  id          String         @id @default(cuid())
-  code        String         @unique
-  fromHubId   String
-  toOutletId  String
-  status      DispatchStatus @default(DRAFT)
-  note        String?
-  createdBy   String
-  dispatchedBy String?
-  dispatchedAt DateTime?
-  receivedAt  DateTime?
-  receivedBy  String?
-  createdAt   DateTime       @default(now())
-  fromHub     Outlet         @relation("DispatchFrom", fields: [fromHubId], references: [id])
-  toOutlet    Outlet         @relation("DispatchTo", fields: [toOutletId], references: [id])
-  creator     User           @relation("DOCreatedBy", fields: [createdBy], references: [id])
-  dispatcher  User?          @relation("DODispatchedBy", fields: [dispatchedBy], references: [id])
-  receiver    User?          @relation("DOReceivedBy", fields: [receivedBy], references: [id])
-  items       DispatchOrderItem[]
-}
-
-model DispatchOrderItem {
-  id           String   @id @default(cuid())
-  dispatchId   String
-  productId    String
-  qty          Decimal  @db.Decimal(14, 3)
-  qtyReceived  Decimal? @db.Decimal(14, 3)
-  dispatch     DispatchOrder @relation(fields: [dispatchId], references: [id], onDelete: Cascade)
-  product      Product  @relation(fields: [productId], references: [id])
-}
-
-// ===== Stock Request (สาขาขอสินค้าจาก hub) =====
+// ===== Stock Request (สาขาขอสินค้าจาก DC) =====
 model StockRequest {
   id            String              @id @default(cuid())
   code          String              @unique
-  outletId      String              // สาขาที่ขอ
-  hubId         String              // ศูนย์ผลิตที่ต้องส่ง
+  outletId      String // สาขาที่ขอ
+  hubId         String // DC ที่ต้องส่ง
   status        StockRequestStatus  @default(PENDING)
+  source        StockRequestSource  @default(MANUAL)
   needByDate    DateTime?
   note          String?
-  createdBy     String
+  createdBy     String? // null = ระบบร่าง (AUTO)
   createdAt     DateTime            @default(now())
   handledAt     DateTime?
   handledBy     String?
-  convertedDoId String?             // DO ที่แปลงแล้ว
+  convertedDoId String? // DO ที่แปลงแล้ว
   outlet        Outlet              @relation("SRFrom", fields: [outletId], references: [id])
   hub           Outlet              @relation("SRToHub", fields: [hubId], references: [id])
-  creator       User                @relation("SRCreatedBy", fields: [createdBy], references: [id])
+  creator       User?               @relation("SRCreatedBy", fields: [createdBy], references: [id])
   handler       User?               @relation("SRHandledBy", fields: [handledBy], references: [id])
   items         StockRequestItem[]
   @@index([status, createdAt])
@@ -467,6 +445,61 @@ model StockRequestItem {
   qtyApproved Decimal? @db.Decimal(14, 3)
   request     StockRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
   product     Product  @relation(fields: [productId], references: [id])
+}
+
+// ===== Delivery Trip (รอบส่ง DC — 1 เที่ยว หลาย DO) =====
+model DeliveryTrip {
+  id           String     @id @default(cuid())
+  code         String     @unique
+  dcId         String
+  routeName    String // สายทาง เช่น "สายอุดรเมือง"
+  scheduledDate DateTime
+  driverName   String?
+  note         String?
+  status       TripStatus @default(PLANNED)
+  createdBy    String
+  departedAt   DateTime?
+  completedAt  DateTime?
+  createdAt    DateTime   @default(now())
+  dc           Outlet     @relation("TripDC", fields: [dcId], references: [id])
+  creator      User       @relation("TripCreatedBy", fields: [createdBy], references: [id])
+  dispatches   DispatchOrder[]
+  @@index([status, scheduledDate])
+}
+
+// ===== Dispatch (DC -> outlet) =====
+model DispatchOrder {
+  id           String         @id @default(cuid())
+  code         String         @unique
+  fromHubId    String
+  toOutletId   String
+  tripId       String?
+  status       DispatchStatus @default(DRAFT)
+  note         String?
+  createdBy    String
+  dispatchedBy String?
+  dispatchedAt DateTime?
+  receivedAt   DateTime?
+  receivedBy   String?
+  createdAt    DateTime       @default(now())
+  fromHub      Outlet         @relation("DispatchFrom", fields: [fromHubId], references: [id])
+  toOutlet     Outlet         @relation("DispatchTo", fields: [toOutletId], references: [id])
+  trip         DeliveryTrip?  @relation(fields: [tripId], references: [id])
+  creator      User           @relation("DOCreatedBy", fields: [createdBy], references: [id])
+  dispatcher   User?          @relation("DODispatchedBy", fields: [dispatchedBy], references: [id])
+  receiver     User?          @relation("DOReceivedBy", fields: [receivedBy], references: [id])
+  items        DispatchOrderItem[]
+}
+
+model DispatchOrderItem {
+  id             String   @id @default(cuid())
+  dispatchId     String
+  productId      String
+  qty            Decimal  @db.Decimal(14, 3)
+  qtyReceived    Decimal? @db.Decimal(14, 3)
+  lotAllocations Json? // [{lotId, lotCode, expiryDate, qty, unitCost}] ผล FEFO ตอนส่ง
+  dispatch       DispatchOrder @relation(fields: [dispatchId], references: [id], onDelete: Cascade)
+  product        Product   @relation(fields: [productId], references: [id])
 }
 
 // ===== Sales =====
@@ -501,14 +534,15 @@ model SaleOrder {
 }
 
 model SaleOrderItem {
-  id        String    @id @default(cuid())
-  orderId   String
-  productId String
-  qty       Decimal   @db.Decimal(14, 3)
-  unitPrice Decimal   @db.Decimal(14, 2)
-  lineTotal Decimal   @db.Decimal(14, 2)
-  order     SaleOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  product   Product   @relation(fields: [productId], references: [id])
+  id             String   @id @default(cuid())
+  orderId        String
+  productId      String
+  qty            Decimal  @db.Decimal(14, 3)
+  unitPrice      Decimal  @db.Decimal(14, 2)
+  lineTotal      Decimal  @db.Decimal(14, 2)
+  lotAllocations Json? // [{lotId, lotCode, qty}] สำหรับ VOID คืน lot เดิม
+  order          SaleOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product        Product   @relation(fields: [productId], references: [id])
 }
 
 // ===== Promotion =====
@@ -529,20 +563,19 @@ model Promotion {
 
 // ===== Waste / Expense =====
 model WasteLog {
-  id         String   @id @default(cuid())
-  outletId   String
-  itemType   ItemType
-  qty        Decimal  @db.Decimal(14, 3)
-  reason     String?
-  cost       Decimal  @db.Decimal(14, 2)
-  userId     String
-  createdAt  DateTime @default(now())
-  outlet     Outlet   @relation(fields: [outletId], references: [id])
-  ingredientId String?
-  productId    String?
-  ingredient Ingredient? @relation("IngredientWaste", fields: [ingredientId], references: [id])
-  product    Product?    @relation("ProductWaste", fields: [productId], references: [id])
-  user       User        @relation(fields: [userId], references: [id])
+  id        String   @id @default(cuid())
+  outletId  String
+  productId String
+  lotId     String?
+  qty       Decimal  @db.Decimal(14, 3)
+  reason    String?
+  cost      Decimal  @db.Decimal(14, 2)
+  userId    String
+  createdAt DateTime @default(now())
+  outlet    Outlet   @relation(fields: [outletId], references: [id])
+  product   Product  @relation(fields: [productId], references: [id])
+  lot       StockLot? @relation(fields: [lotId], references: [id])
+  user      User     @relation(fields: [userId], references: [id])
 }
 
 model Expense {
@@ -603,10 +636,8 @@ model NotificationRead {
 
 model ForecastLog {
   id           String         @id @default(cuid())
-  itemType     ItemType
   outletId     String?
   productId    String?
-  ingredientId String?
   suggestedQty Decimal        @db.Decimal(14, 3)
   method       ForecastMethod @default(MOVING_AVG)
   basisDays    Int            @default(7)
@@ -615,9 +646,8 @@ model ForecastLog {
   forecastDate DateTime
   generatedAt  DateTime       @default(now())
   outlet       Outlet?        @relation(fields: [outletId], references: [id])
-  product      Product?       @relation("ProductForecast", fields: [productId], references: [id])
-  ingredient   Ingredient?    @relation("IngredientForecast", fields: [ingredientId], references: [id])
-  @@index([itemType, forecastDate])
+  product      Product?       @relation(fields: [productId], references: [id])
+  @@index([forecastDate])
 }
 
 model ImportJob {

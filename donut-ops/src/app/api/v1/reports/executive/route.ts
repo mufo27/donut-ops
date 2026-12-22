@@ -183,38 +183,38 @@ export const GET = handler(async (req: Request) => {
     }))
     .sort((a, b) => b.margin - a.margin);
 
-  // alerts
-  const stockRows = await prisma.stock.findMany({
-    where: { itemType: "INGREDIENT", ...ofilter },
-    include: { ingredient: { include: { unit: true } } },
+  // alerts (lot-level)
+  const lotRows = await prisma.stockLot.findMany({
+    where: { qty: { gt: 0 }, ...ofilter },
+    include: { product: { select: { name: true } } },
   });
   const lim = Date.now() + 5 * 86400000;
-  const expiring = stockRows
-    .filter(
-      (s) =>
-        s.ingredient &&
-        s.expiryDate &&
-        s.expiryDate.getTime() <= lim &&
-        num(s.qty) > 0,
-    )
-    .map((s) => ({
-      name: s.ingredient!.name,
-      qty: num(s.qty),
-      daysLeft: Math.ceil((s.expiryDate!.getTime() - Date.now()) / 86400000),
+  const expiring = lotRows
+    .filter((l) => l.expiryDate.getTime() <= lim)
+    .map((l) => ({
+      name: l.product.name,
+      lotCode: l.lotCode,
+      qty: num(l.qty),
+      daysLeft: Math.ceil((l.expiryDate.getTime() - Date.now()) / 86400000),
     }))
     .sort((a, b) => a.daysLeft - b.daysLeft)
     .slice(0, 8);
-  const lowStock = stockRows
+  const ruleRows = await prisma.replenishmentRule.findMany({
+    where: { active: true, ...ofilter },
+    include: { product: { select: { name: true } } },
+  });
+  const stockRows = await prisma.stock.findMany({ where: ofilter });
+  const stockMap = new Map(
+    stockRows.map((s) => [`${s.outletId}:${s.productId}`, num(s.qty)]),
+  );
+  const lowStock = ruleRows
     .filter(
-      (s) =>
-        s.ingredient &&
-        num(s.qty) <= num(s.ingredient.reorderQty) &&
-        num(s.qty) >= 0,
+      (r) => (stockMap.get(`${r.outletId}:${r.productId}`) ?? 0) <= num(r.minQty),
     )
-    .map((s) => ({
-      name: s.ingredient!.name,
-      qty: num(s.qty),
-      reorder: num(s.ingredient!.reorderQty),
+    .map((r) => ({
+      name: r.product.name,
+      qty: stockMap.get(`${r.outletId}:${r.productId}`) ?? 0,
+      reorder: num(r.minQty),
     }));
   const [pendingPO, pendingDO] = await Promise.all([
     prisma.purchaseOrder.count({
@@ -248,7 +248,7 @@ export const GET = handler(async (req: Request) => {
   if (wasteBranch && wasteBranch.wastePct > 6)
     insights.push({
       level: "warn",
-      text: `“${wasteBranch.name}” มี waste ${wasteBranch.wastePct}% สูงกว่าเกณฑ์ — เสี่ยงผลิตเกิน/เก็บไม่หมด`,
+      text: `“${wasteBranch.name}” มี waste ${wasteBranch.wastePct}% สูงกว่าเกณฑ์ — เสี่ยงสั่งเกิน/เก็บไม่หมด`,
     });
   const lowMargin = products
     .filter((p) => p.qty >= 20)
@@ -256,7 +256,7 @@ export const GET = handler(async (req: Request) => {
   if (lowMargin && lowMargin.marginPct < 35)
     insights.push({
       level: "warn",
-      text: `เมนู “${lowMargin.name}” margin ต่ำ (${lowMargin.marginPct}%) — ทบทวนราคา/สูตร`,
+      text: `เมนู “${lowMargin.name}” margin ต่ำ (${lowMargin.marginPct}%) — ทบทวนราคา/ต้นทุน`,
     });
   if (wholesale && revenue && wholesale / revenue > 0.4)
     insights.push({
@@ -266,7 +266,7 @@ export const GET = handler(async (req: Request) => {
   if (expiring.length)
     insights.push({
       level: "warn",
-      text: `วัตถุดิบใกล้หมดอายุ ${expiring.length} รายการ (${expiring[0].name} เหลือ ${expiring[0].daysLeft} วัน) — เร่งใช้/ลดผลิต`,
+      text: `สินค้าใกล้หมดอายุ ${expiring.length} รายการ (${expiring[0].name} เหลือ ${expiring[0].daysLeft} วัน) — เร่งใช้/ลดการสั่ง`,
     });
   if (growthPct !== null)
     insights.push({

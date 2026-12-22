@@ -13,7 +13,10 @@ import {
   ChevronDown,
   LogOut,
   Store,
-  Factory,
+  Warehouse,
+  PackageCheck,
+  CalendarClock,
+  RefreshCw,
   CircleDot,
   Menu,
   X,
@@ -24,6 +27,7 @@ import {
   ClipboardList,
   Trash2,
   Receipt,
+  Code2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -65,7 +69,7 @@ const NAV: NavItem[] = [
     roles: [
       "HQ_ADMIN",
       "NETWORK_MANAGER",
-      "HUB_PRODUCTION",
+      "DC_STAFF",
       "STORE_MANAGER",
       "CASHIER",
       "ACCOUNTANT",
@@ -98,7 +102,7 @@ const NAV: NavItem[] = [
     roles: [
       "HQ_ADMIN",
       "NETWORK_MANAGER",
-      "HUB_PRODUCTION",
+      "DC_STAFF",
       "STORE_MANAGER",
       "CASHIER",
     ],
@@ -110,7 +114,7 @@ const NAV: NavItem[] = [
     perm: "stockrequest.read",
     section: "ปฏิบัติการ",
     ops: true,
-    roles: ["HQ_ADMIN", "NETWORK_MANAGER", "HUB_PRODUCTION", "STORE_MANAGER"],
+    roles: ["HQ_ADMIN", "NETWORK_MANAGER", "DC_STAFF", "STORE_MANAGER"],
   },
   {
     key: "/wholesale",
@@ -122,13 +126,31 @@ const NAV: NavItem[] = [
     roles: ["HQ_ADMIN", "STORE_MANAGER", "ACCOUNTANT"],
   },
   {
-    key: "/production",
-    label: "การผลิต",
-    icon: Factory,
-    perm: "production.read",
+    key: "/receiving",
+    label: "รับเข้าสินค้า",
+    icon: PackageCheck,
+    perm: "purchase.read",
     section: "ปฏิบัติการ",
     ops: true,
-    roles: ["HQ_ADMIN", "HUB_PRODUCTION"],
+    roles: ["HQ_ADMIN", "DC_STAFF", "NETWORK_MANAGER", "ACCOUNTANT"],
+  },
+  {
+    key: "/trips",
+    label: "รอบส่ง",
+    icon: CalendarClock,
+    perm: "trip.read",
+    section: "ปฏิบัติการ",
+    ops: true,
+    roles: ["HQ_ADMIN", "NETWORK_MANAGER", "DC_STAFF", "STORE_MANAGER"],
+  },
+  {
+    key: "/replenishment",
+    label: "เติมสต๊อก",
+    icon: RefreshCw,
+    perm: "replenishment.read",
+    section: "ปฏิบัติการ",
+    ops: true,
+    roles: ["HQ_ADMIN", "NETWORK_MANAGER", "DC_STAFF", "STORE_MANAGER"],
   },
   {
     key: "/stock",
@@ -140,7 +162,7 @@ const NAV: NavItem[] = [
     roles: [
       "HQ_ADMIN",
       "NETWORK_MANAGER",
-      "HUB_PRODUCTION",
+      "DC_STAFF",
       "STORE_MANAGER",
       "CASHIER",
       "ACCOUNTANT",
@@ -148,7 +170,7 @@ const NAV: NavItem[] = [
   },
   {
     key: "/waste",
-    label: "สินค้า (Waste)",
+    label: "ของเสีย (Waste)",
     icon: Trash2,
     perm: "waste.read",
     section: "ปฏิบัติการ",
@@ -156,7 +178,7 @@ const NAV: NavItem[] = [
     roles: [
       "HQ_ADMIN",
       "NETWORK_MANAGER",
-      "HUB_PRODUCTION",
+      "DC_STAFF",
       "STORE_MANAGER",
       "CASHIER",
     ],
@@ -167,7 +189,7 @@ const NAV: NavItem[] = [
     icon: Database,
     perm: "master.read",
     section: "ข้อมูล & ระบบ",
-    roles: ["HQ_ADMIN", "HUB_PRODUCTION"],
+    roles: ["HQ_ADMIN", "DC_STAFF"],
   },
   {
     key: "/promotions",
@@ -199,6 +221,14 @@ const NAV: NavItem[] = [
     icon: Bell,
     perm: "notification.read",
     section: "ข้อมูล & ระบบ",
+  },
+  {
+    key: "/api-docs",
+    label: "API Docs (Swagger)",
+    icon: Code2,
+    perm: "admin.view",
+    section: "ข้อมูล & ระบบ",
+    roles: ["HQ_ADMIN"],
   },
   {
     key: "/settings",
@@ -308,8 +338,8 @@ export default function AppShell({
                   </span>
                   <span className="block truncate text-[11px] text-muted-foreground">
                     {curOutlet
-                      ? curOutlet.type === "PRODUCTION_HUB"
-                        ? "ศูนย์ผลิต"
+                      ? curOutlet.type === "DISTRIBUTION_CENTER"
+                        ? "ศูนย์กระจายสินค้า"
                         : "Food & Beverage"
                       : "ภาพรวมทั้งระบบ"}{" "}
                     · เลือกสาขา
@@ -319,7 +349,7 @@ export default function AppShell({
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-56">
-              <DropdownMenuLabel>เลือกสาขา / ศูนย์ผลิต</DropdownMenuLabel>
+              <DropdownMenuLabel>เลือกสาขา / ศูนย์กระจายสินค้า</DropdownMenuLabel>
               <DropdownMenuSeparator />
               {isGlobal && (
                 <DropdownMenuItem
@@ -346,7 +376,7 @@ export default function AppShell({
                     toast.success("สลับเป็น " + o.name);
                   }}
                 >
-                  {o.type === "PRODUCTION_HUB" ? <Factory /> : <Store />}
+                  {o.type === "DISTRIBUTION_CENTER" ? <Warehouse /> : <Store />}
                   <span className="truncate">{o.name}</span>
                   {o.id === current && (
                     <span className="ml-auto text-xs text-muted-foreground">

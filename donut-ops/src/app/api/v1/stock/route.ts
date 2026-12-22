@@ -5,34 +5,55 @@ import { outletFilter } from "@/lib/scope";
 export const GET = handler(async (req: Request) => {
   const user = await requirePerm("stock.read");
   const url = new URL(req.url);
-  const itemType = (url.searchParams.get("itemType") as any) || undefined;
   const filter = outletFilter(
     user,
     url.searchParams.get("outletId") || undefined,
   );
   const rows = await prisma.stock.findMany({
-    where: { ...filter, ...(itemType ? { itemType } : {}) },
+    where: filter,
     include: {
-      ingredient: { include: { unit: true } },
       product: true,
       outlet: { select: { name: true } },
     },
     orderBy: { updatedAt: "desc" },
   });
-  const data = rows.map((r) => ({
-    id: r.id,
-    outletId: r.outletId,
-    outlet: r.outlet?.name,
-    itemType: r.itemType,
-    ingredientId: r.ingredientId,
-    productId: r.productId,
-    name: r.ingredient?.name ?? r.product?.name,
-    unit: r.ingredient?.unit?.name ?? "ชิ้น",
-    qty: num(r.qty),
-    reorder: r.ingredient ? num(r.ingredient.reorderQty) : null,
-    cost: r.ingredient ? num(r.ingredient.costPerUnit) : null,
-    expiryDate: r.expiryDate ? r.expiryDate.toISOString().slice(0, 10) : null,
-    low: r.ingredient ? num(r.qty) <= num(r.ingredient.reorderQty) : false,
-  }));
+  // กฎ min/max ต่อสาขา×สินค้า ใช้ธง "ต่ำกว่าจุดเติม"
+  const rules = await prisma.replenishmentRule.findMany({
+    where: { active: true },
+    select: { outletId: true, productId: true, minQty: true },
+  });
+  const ruleMap = new Map(
+    rules.map((r) => [`${r.outletId}:${r.productId}`, num(r.minQty)]),
+  );
+  // วันหมดอายุที่ใกล้ที่สุดของ lot ที่ยังมีของ
+  const lots = await prisma.stockLot.findMany({
+    where: { qty: { gt: 0 }, ...filter },
+    select: { outletId: true, productId: true, expiryDate: true },
+    orderBy: { expiryDate: "asc" },
+  });
+  const expiryMap = new Map<string, Date>();
+  for (const l of lots) {
+    const k = `${l.outletId}:${l.productId}`;
+    if (!expiryMap.has(k)) expiryMap.set(k, l.expiryDate);
+  }
+  const data = rows.map((r) => {
+    const k = `${r.outletId}:${r.productId}`;
+    const min = ruleMap.get(k);
+    const exp = expiryMap.get(k);
+    return {
+      id: r.id,
+      outletId: r.outletId,
+      outlet: r.outlet?.name,
+      productId: r.productId,
+      name: r.product?.name,
+      sku: r.product?.sku,
+      unit: "ชิ้น",
+      qty: num(r.qty),
+      reorder: min ?? null,
+      cost: r.product ? num(r.product.costPrice) : null,
+      expiryDate: exp ? exp.toISOString().slice(0, 10) : null,
+      low: min !== undefined ? num(r.qty) <= min : false,
+    };
+  });
   return ok(data);
 });

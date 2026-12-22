@@ -40,8 +40,7 @@ const MV: Record<string, { v: any; t: string }> = {
   IN: { v: "success", t: "รับเข้า" },
   OUT: { v: "destructive", t: "จ่ายออก" },
   ADJUST: { v: "secondary", t: "ปรับ" },
-  WASTE: { v: "warning", t: "สินค้า" },
-  PRODUCE_IN: { v: "success", t: "ผลิตเข้า" },
+  WASTE: { v: "warning", t: "สินค้าเสีย" },
   TRANSFER_OUT: { v: "muted", t: "ส่งออก" },
   TRANSFER_IN: { v: "muted", t: "รับโอน" },
 };
@@ -54,22 +53,30 @@ export default function StockPage() {
     (session?.user as any)?.permissions,
     "stock.adjust",
   );
-  const [type, setType] = useState("");
   const [adj, setAdj] = useState<any>(null);
-  const [form, setForm] = useState<any>({ mode: "set", value: 0, reason: "" });
+  const [form, setForm] = useState<any>({ lotId: "", mode: "set", value: 0, reason: "" });
   const { data: levels, isLoading } = useQuery({
-    queryKey: ["stock", outlet, type],
-    queryFn: () =>
-      api(
-        `/stock?${type ? `itemType=${type}&` : ""}${outlet ? `outletId=${outlet}` : ""}`,
-      ),
+    queryKey: ["stock", outlet],
+    queryFn: () => api(`/stock${outlet ? `?outletId=${outlet}` : ""}`),
+  });
+  const { data: lots } = useQuery({
+    queryKey: ["lots", outlet],
+    queryFn: () => api(`/stock/lots${outlet ? `?outletId=${outlet}` : ""}`),
   });
   const { data: moves } = useQuery({
     queryKey: ["moves", outlet],
     queryFn: () =>
       api(`/stock/movements${outlet ? `?outletId=${outlet}` : ""}`),
   });
+  // lot ของรายการที่กำลังปรับ (เลือก lot ที่จะแก้)
+  const { data: adjLots } = useQuery({
+    queryKey: ["adj-lots", adj?.outletId, adj?.productId],
+    queryFn: () =>
+      api(`/stock/lots?outletId=${adj.outletId}&productId=${adj.productId}&includeZero=1`),
+    enabled: !!adj,
+  });
   const pgLevels = usePagination((levels ?? []) as any[], 12);
+  const pgLots = usePagination((lots ?? []) as any[], 12);
   const pgMoves = usePagination((moves ?? []) as any[], 15);
 
   const save = useMutation({
@@ -78,16 +85,18 @@ export default function StockPage() {
         method: "POST",
         body: JSON.stringify({
           outletId: adj.outletId,
-          itemType: adj.itemType,
-          ingredientId: adj.ingredientId,
           productId: adj.productId,
-          ...form,
+          lotId: form.lotId,
+          mode: form.mode,
+          value: form.value,
+          reason: form.reason,
         }),
       }),
     onSuccess: () => {
       toast.success("ปรับสต๊อกแล้ว");
       setAdj(null);
       qc.invalidateQueries({ queryKey: ["stock"] });
+      qc.invalidateQueries({ queryKey: ["lots"] });
       qc.invalidateQueries({ queryKey: ["moves"] });
     },
     onError: (e: any) => toast.error(e.message),
@@ -98,38 +107,28 @@ export default function StockPage() {
       <div>
         <h1 className="text-xl font-semibold tracking-tight">สต๊อก</h1>
         <p className="text-sm text-muted-foreground mt-1">
-          ระดับคงเหลือแยกตามสาขา · ประวัติ movement
+          คงเหลือแยกสาขา · รายล็อต (หมดอายุก่อนออกก่อน) · ประวัติ movement
         </p>
       </div>
       <Tabs defaultValue="levels">
         <TabsList>
           <TabsTrigger value="levels">ระดับสต๊อก</TabsTrigger>
+          <TabsTrigger value="lots">รายล็อต</TabsTrigger>
           <TabsTrigger value="moves">ประวัติ</TabsTrigger>
         </TabsList>
         <TabsContent value="levels">
           <Card>
             <div className="flex items-center gap-3 border-b px-5 py-3">
               <div className="text-sm font-semibold">ระดับสต๊อกปัจจุบัน</div>
-              <Select value={type} onValueChange={setType}>
-                <SelectTrigger className="w-40 ml-auto">
-                  <SelectValue placeholder="ทุกชนิด" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="">ทุกชนิด</SelectItem>
-                  <SelectItem value="INGREDIENT">วัตถุดิบ</SelectItem>
-                  <SelectItem value="PRODUCT">สินค้า</SelectItem>
-                </SelectContent>
-              </Select>
             </div>
             <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>สาขา</TableHead>
                   <TableHead>รายการ</TableHead>
-                  <TableHead>ชนิด</TableHead>
                   <TableHead className="text-right">คงเหลือ</TableHead>
-                  <TableHead className="text-right">จุดสั่งซื้อ</TableHead>
-                  <TableHead>หมดอายุ</TableHead>
+                  <TableHead className="text-right">จุดเติม (min)</TableHead>
+                  <TableHead>หมดอายุใกล้สุด</TableHead>
                   {canAdjust && <TableHead className="text-right" />}
                 </TableRow>
               </TableHeader>
@@ -140,11 +139,6 @@ export default function StockPage() {
                       {r.outlet}
                     </TableCell>
                     <TableCell className="font-medium">{r.name}</TableCell>
-                    <TableCell>
-                      <Badge variant="muted">
-                        {r.itemType === "INGREDIENT" ? "วัตถุดิบ" : "สินค้า"}
-                      </Badge>
-                    </TableCell>
                     <TableCell
                       className={`text-right num ${r.low ? "text-destructive font-semibold" : ""}`}
                     >
@@ -163,7 +157,7 @@ export default function StockPage() {
                           variant="outline"
                           onClick={() => {
                             setAdj(r);
-                            setForm({ mode: "set", value: r.qty, reason: "" });
+                            setForm({ lotId: "", mode: "set", value: 0, reason: "" });
                           }}
                         >
                           ปรับ
@@ -175,7 +169,7 @@ export default function StockPage() {
                 {!isLoading && (levels ?? []).length === 0 && (
                   <TableRow>
                     <TableCell
-                      colSpan={canAdjust ? 7 : 6}
+                      colSpan={canAdjust ? 6 : 5}
                       className="text-center text-muted-foreground py-8"
                     >
                       ไม่มีข้อมูล
@@ -187,6 +181,61 @@ export default function StockPage() {
             <Pager page={pgLevels.page} pages={pgLevels.pages} total={pgLevels.total} onPage={pgLevels.setPage} />
           </Card>
         </TabsContent>
+        <TabsContent value="lots">
+          <Card>
+            <div className="flex items-center gap-3 border-b px-5 py-3">
+              <div className="text-sm font-semibold">ล็อตสินค้า (เรียงหมดอายุเก่าสุดก่อน)</div>
+            </div>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>สาขา</TableHead>
+                  <TableHead>รายการ</TableHead>
+                  <TableHead>เลขล็อต</TableHead>
+                  <TableHead>หมดอายุ</TableHead>
+                  <TableHead className="text-right">อายุคงเหลือ</TableHead>
+                  <TableHead className="text-right">คงเหลือ</TableHead>
+                  <TableHead className="text-right">ทุน/หน่วย</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {pgLots.slice.map((l: any) => (
+                  <TableRow key={l.id}>
+                    <TableCell className="text-muted-foreground">{l.outlet}</TableCell>
+                    <TableCell className="font-medium">{l.name}</TableCell>
+                    <TableCell className="font-mono text-xs">{l.lotCode}</TableCell>
+                    <TableCell className="text-muted-foreground">{l.expiryDate}</TableCell>
+                    <TableCell className="text-right">
+                      <Badge
+                        variant={
+                          l.expired || l.daysLeft < 3
+                            ? "destructive"
+                            : l.daysLeft < 7
+                              ? "warning"
+                              : "muted"
+                        }
+                      >
+                        {l.expired ? "หมดอายุแล้ว" : `${l.daysLeft} วัน`}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-right num">{fmt(l.qty, 0)}</TableCell>
+                    <TableCell className="text-right num text-muted-foreground">
+                      {fmt(l.unitCost, 2)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+                {(lots ?? []).length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={7} className="text-center text-muted-foreground py-8">
+                      ไม่มีล็อต
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+            <Pager page={pgLots.page} pages={pgLots.pages} total={pgLots.total} onPage={pgLots.setPage} />
+          </Card>
+        </TabsContent>
         <TabsContent value="moves">
           <Card>
             <Table>
@@ -195,6 +244,7 @@ export default function StockPage() {
                   <TableHead>เวลา</TableHead>
                   <TableHead>สาขา</TableHead>
                   <TableHead>รายการ</TableHead>
+                  <TableHead>ล็อต</TableHead>
                   <TableHead>ประเภท</TableHead>
                   <TableHead className="text-right">จำนวน</TableHead>
                   <TableHead>อ้างอิงเอกสาร</TableHead>
@@ -209,6 +259,9 @@ export default function StockPage() {
                     </TableCell>
                     <TableCell>{m.outlet}</TableCell>
                     <TableCell className="font-medium">{m.name}</TableCell>
+                    <TableCell className="font-mono text-xs text-muted-foreground">
+                      {m.lotCode ?? "—"}
+                    </TableCell>
                     <TableCell>
                       <Badge variant={MV[m.type]?.v}>{MV[m.type]?.t}</Badge>
                     </TableCell>
@@ -236,6 +289,27 @@ export default function StockPage() {
             <DialogTitle>ปรับสต๊อก: {adj?.name}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
+            <div>
+              <label className="text-sm font-medium">ล็อตที่ปรับ</label>
+              <Select
+                value={form.lotId}
+                onValueChange={(v) => {
+                  const l = (adjLots ?? []).find((x: any) => x.id === v);
+                  setForm({ ...form, lotId: v, value: form.mode === "set" ? (l?.qty ?? 0) : form.value });
+                }}
+              >
+                <SelectTrigger className="mt-1">
+                  <SelectValue placeholder="เลือกล็อต" />
+                </SelectTrigger>
+                <SelectContent>
+                  {(adjLots ?? []).map((l: any) => (
+                    <SelectItem key={l.id} value={l.id}>
+                      {l.lotCode} · หมดอายุ {l.expiryDate} · เหลือ {fmt(l.qty, 0)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
             <div>
               <label className="text-sm font-medium">วิธี</label>
               <Select
@@ -275,7 +349,10 @@ export default function StockPage() {
             <Button variant="ghost" onClick={() => setAdj(null)}>
               ยกเลิก
             </Button>
-            <Button onClick={() => save.mutate()} disabled={save.isPending}>
+            <Button
+              onClick={() => save.mutate()}
+              disabled={save.isPending || !form.lotId}
+            >
               บันทึก
             </Button>
           </DialogFooter>

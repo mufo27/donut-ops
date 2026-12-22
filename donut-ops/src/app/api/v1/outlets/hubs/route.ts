@@ -4,7 +4,7 @@ import { handler, ok, requireAuth } from "@/lib/api";
 export const GET = handler(async () => {
   await requireAuth();
   const data = await prisma.outlet.findMany({
-    where: { type: "PRODUCTION_HUB", active: true },
+    where: { type: "DISTRIBUTION_CENTER", active: true },
     orderBy: { code: "asc" },
   });
   return ok(data);

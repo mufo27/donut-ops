@@ -17,7 +17,7 @@ const GROUPS = [
       { role: "ผู้ดูแลระบบ", place: "ทั้งเครือข่าย", name: "ณัฐพล ศรีอุดม", email: "admin@donutops.test" },
       { role: "ผู้บริหาร", place: "ทั้งเครือข่าย", name: "อานนท์ กิตติวรกุล", email: "exec@donutops.test" },
       { role: "ฝ่ายบัญชี", place: "ทั้งเครือข่าย", name: "สุนิสา แสงจันทร์", email: "account@donutops.test" },
-      { role: "ฝ่ายผลิต", place: "ศูนย์ผลิตอุดรธานี", name: "สมโภชน์ ขันติโย", email: "produce@donutops.test" },
+      { role: "เจ้าหน้าที่ DC", place: "ศูนย์กระจายอุดรธานี", name: "สมโภชน์ ขันติโย", email: "produce@donutops.test" },
     ],
   },
   {
@@ -85,7 +85,7 @@ export default function LoginPage() {
                 DonutOps
               </h1>
               <p className="text-xs text-muted-foreground mt-1">
-                ระบบบริหารเครือข่ายสาขาและศูนย์ผลิต
+                ระบบศูนย์กระจายสินค้าและเครือข่ายสาขา
               </p>
             </div>
           </div>

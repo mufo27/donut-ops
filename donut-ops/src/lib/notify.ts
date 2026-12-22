@@ -57,72 +57,83 @@ export async function notify(opts: {
   return created;
 }
 
-// บทบาทที่ควรเห็นแจ้งเตือนระดับ "วัตถุดิบคงคลัง" ของแต่ละประเภทสาขา
+// บทบาทที่ควรเห็นแจ้งเตือนสต๊อกของ DC vs สาขา
 function stockAlertRoles(outletType?: OutletType) {
-  return outletType === "PRODUCTION_HUB"
-    ? ["HUB_PRODUCTION", "HQ_ADMIN"]
+  return outletType === "DISTRIBUTION_CENTER"
+    ? ["DC_STAFF", "HQ_ADMIN"]
     : ["STORE_MANAGER", "NETWORK_MANAGER", "HQ_ADMIN"];
 }
 
 export async function scanStockAlerts(withinDays = 3) {
-  const stocks = await prisma.stock.findMany({
-    where: { itemType: "INGREDIENT" },
+  // ใกล้หมดอายุ: สแกนราย lot
+  const lim = Date.now() + withinDays * 86400000;
+  const lots = await prisma.stockLot.findMany({
+    where: { qty: { gt: 0 }, expiryDate: { lte: new Date(lim) } },
     include: {
-      ingredient: { include: { unit: true } },
+      product: { select: { name: true } },
       outlet: { select: { name: true, type: true } },
     },
   });
-  const lim = Date.now() + withinDays * 86400000;
-  let low = 0,
-    exp = 0;
-  for (const s of stocks) {
-    if (!s.ingredient) continue;
-    const roles = stockAlertRoles(s.outlet?.type);
-    if (num(s.qty) > 0 && num(s.qty) <= num(s.ingredient.reorderQty)) {
+  let exp = 0;
+  for (const l of lots) {
+    await notify({
+      outletId: l.outletId,
+      roles: stockAlertRoles(l.outlet?.type),
+      type: NotifType.EXPIRING,
+      severity: Severity.CRITICAL,
+      title: `สินค้าใกล้หมดอายุ: ${l.product.name}`,
+      body: `${l.outlet?.name ?? ""} ล็อต ${l.lotCode} หมดอายุ ${l.expiryDate.toISOString().slice(0, 10)} คงเหลือ ${num(l.qty)}`,
+      refType: "LOT",
+      refId: "exp:" + l.id,
+    });
+    exp++;
+  }
+  // ต่ำกว่า min: เทียบกฎเติมสต๊อกต่อสาขา×สินค้า
+  const rules = await prisma.replenishmentRule.findMany({
+    where: { active: true },
+    include: {
+      product: { select: { name: true } },
+      outlet: { select: { name: true, type: true } },
+    },
+  });
+  let low = 0;
+  for (const r of rules) {
+    const s = await prisma.stock.findUnique({
+      where: { outletId_productId: { outletId: r.outletId, productId: r.productId } },
+    });
+    const qty = num(s?.qty);
+    if (qty <= num(r.minQty)) {
       await notify({
-        outletId: s.outletId,
-        roles,
+        outletId: r.outletId,
+        roles: stockAlertRoles(r.outlet?.type),
         type: NotifType.LOW_STOCK,
         severity: Severity.WARN,
-        title: `วัตถุดิบใกล้หมด: ${s.ingredient.name}`,
-        body: `${s.outlet?.name ?? ""} เหลือ ${num(s.qty)} ${s.ingredient.unit?.name} (จุดสั่งซื้อ ${num(s.ingredient.reorderQty)})`,
-        refType: "INGREDIENT",
-        refId: s.ingredientId + ":" + s.outletId,
+        title: `สินค้าต่ำกว่าจุดเติม: ${r.product.name}`,
+        body: `${r.outlet?.name ?? ""} เหลือ ${qty} (min ${num(r.minQty)})`,
+        refType: "PRODUCT",
+        refId: r.productId + ":" + r.outletId,
       });
       low++;
-    }
-    if (s.expiryDate && s.expiryDate.getTime() <= lim && num(s.qty) > 0) {
-      await notify({
-        outletId: s.outletId,
-        roles,
-        type: NotifType.EXPIRING,
-        severity: Severity.CRITICAL,
-        title: `วัตถุดิบใกล้หมดอายุ: ${s.ingredient.name}`,
-        body: `หมดอายุ ${s.expiryDate.toISOString().slice(0, 10)} คงเหลือ ${num(s.qty)}`,
-        refType: "INGREDIENT",
-        refId: "exp:" + s.ingredientId + ":" + s.outletId,
-      });
-      exp++;
     }
   }
   return { low, expiring: exp };
 }
 
-// ร้านสร้างใบสั่งสินค้า → ศูนย์ผลิตต้องอนุมัติ
+// ร้านสร้างใบขอสินค้า (หรือระบบร่าง AUTO) → DC ต้องอนุมัติ
 export async function notifyStockRequestCreated(srNo: string, outletName: string, hubId: string, totalQty: number) {
   await notify({
     outletId: hubId,
-    roles: ["HUB_PRODUCTION", "HQ_ADMIN"],
+    roles: ["DC_STAFF", "HQ_ADMIN"],
     type: NotifType.PO_PENDING,
     severity: Severity.WARN,
-    title: `ใบสั่งสินค้ารออนุมัติ: ${srNo}`,
-    body: `${outletName} สั่ง ${totalQty} ชิ้น`,
+    title: `ใบขอสินค้ารออนุมัติ: ${srNo}`,
+    body: `${outletName} ขอ ${totalQty} ชิ้น`,
     refType: "STOCK_REQUEST",
     refId: srNo,
   });
 }
 
-// ศูนย์ผลิตส่งสินค้าแล้ว → ร้านต้องตรวจรับ
+// DC ส่งสินค้าแล้ว → ร้านต้องตรวจรับ
 export async function notifyDispatched(doNo: string, toOutletId: string, itemQty: number) {
   await notify({
     outletId: toOutletId,
@@ -130,7 +141,7 @@ export async function notifyDispatched(doNo: string, toOutletId: string, itemQty
     type: NotifType.DO_PENDING,
     severity: Severity.INFO,
     title: `รอตรวจรับ: ${doNo}`,
-    body: `ศูนย์ผลิตส่งสินค้ามา ${itemQty} ชิ้น กรุณาตรวจรับ`,
+    body: `ศูนย์กระจายสินค้าส่งมา ${itemQty} ชิ้น กรุณาตรวจรับ`,
     refType: "DO",
     refId: doNo,
   });

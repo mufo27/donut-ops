@@ -20,19 +20,22 @@ export const GET = handler(async () => {
     roles,
     outlets,
     franchisees,
-    ingredients,
     products,
     suppliers,
     categories,
     units,
-    productsNoRecipe,
-    ingredientsNoReorder,
+    productsNoCost,
     spokesNoHub,
     negativeStock,
+    negativeLots,
+    expiredLots,
     poDraft,
     poApproved,
     doDispatched,
     doDraft,
+    srPending,
+    tripsPlanned,
+    tripsDeparted,
     importTotal,
     importFailed,
     lastImport,
@@ -47,24 +50,27 @@ export const GET = handler(async () => {
     }),
     prisma.outlet.count({ where: { active: true } }),
     prisma.franchisee.count(),
-    prisma.ingredient.count({ where: { active: true } }),
     prisma.product.count({ where: { active: true } }),
     prisma.supplier.count(),
     prisma.category.count(),
     prisma.unit.count(),
     prisma.product.findMany({
-      where: { active: true, recipe: { none: {} } },
+      where: { active: true, costPrice: 0 },
       select: { name: true, sku: true },
     }),
-    prisma.ingredient.count({ where: { active: true, reorderQty: 0 } }),
     prisma.outlet.count({
-      where: { active: true, type: { not: "PRODUCTION_HUB" }, hubId: null },
+      where: { active: true, type: { not: "DISTRIBUTION_CENTER" }, hubId: null },
     }),
     prisma.stock.count({ where: { qty: { lt: 0 } } }),
+    prisma.stockLot.count({ where: { qty: { lt: 0 } } }),
+    prisma.stockLot.count({ where: { qty: { gt: 0 }, expiryDate: { lte: new Date() } } }),
     prisma.purchaseOrder.count({ where: { status: "DRAFT" } }),
     prisma.purchaseOrder.count({ where: { status: "APPROVED" } }),
     prisma.dispatchOrder.count({ where: { status: "DISPATCHED" } }),
     prisma.dispatchOrder.count({ where: { status: "DRAFT" } }),
+    prisma.stockRequest.count({ where: { status: "PENDING" } }),
+    prisma.deliveryTrip.count({ where: { status: "PLANNED" } }),
+    prisma.deliveryTrip.count({ where: { status: "DEPARTED" } }),
     prisma.importJob.count(),
     prisma.importJob.count({
       where: { status: { in: ["FAILED", "PARTIAL"] } },
@@ -89,7 +95,21 @@ export const GET = handler(async () => {
     }),
   ]);
 
-  // ผู้ใช้ที่บทบาทต้องผูกสาขา แต่ยังไม่มี
+  // invariant: Stock.qty ต้องเท่ากับผลรวม lot ต่อ outlet×สินค้า
+  const [stocks, lotSums] = await Promise.all([
+    prisma.stock.findMany({ select: { outletId: true, productId: true, qty: true } }),
+    prisma.stockLot.groupBy({
+      by: ["outletId", "productId"],
+      _sum: { qty: true },
+    }),
+  ]);
+  const sumMap = new Map(
+    lotSums.map((s) => [`${s.outletId}:${s.productId}`, num(s._sum.qty)]),
+  );
+  const mismatch = stocks.filter(
+    (s) => Math.abs(num(s.qty) - (sumMap.get(`${s.outletId}:${s.productId}`) ?? 0)) > 0.001,
+  );
+
   const activeByRole = await prisma.user.groupBy({
     by: ["roleId"],
     where: { deletedAt: null, status: "ACTIVE" },
@@ -104,35 +124,41 @@ export const GET = handler(async () => {
       deletedAt: null,
       status: "ACTIVE",
       outletId: null,
-      role: { name: { in: ["CASHIER", "STORE_MANAGER", "HUB_PRODUCTION"] } },
+      role: { name: { in: ["CASHIER", "STORE_MANAGER", "DC_STAFF"] } },
     },
   });
 
   const issues = [
     {
-      key: "no_recipe",
-      label: "สินค้าที่ยังไม่มีสูตร (BOM)",
-      count: productsNoRecipe.length,
-      level: productsNoRecipe.length ? "warn" : "ok",
-      sample: productsNoRecipe.slice(0, 3).map((p) => p.name),
-    },
-    {
-      key: "no_reorder",
-      label: "วัตถุดิบที่ไม่ได้ตั้งจุดสั่งซื้อ",
-      count: ingredientsNoReorder,
-      level: ingredientsNoReorder ? "info" : "ok",
-    },
-    {
-      key: "no_hub",
-      label: "สาขาที่ยังไม่ผูกศูนย์ผลิต (hub)",
-      count: spokesNoHub,
-      level: spokesNoHub ? "warn" : "ok",
+      key: "lot_mismatch",
+      label: "ยอดรวมสต๊อกไม่ตรงผลรวมล็อต (Stock ≠ Σ lot)",
+      count: mismatch.length,
+      level: mismatch.length ? "bad" : "ok",
     },
     {
       key: "neg_stock",
-      label: "สต๊อกติดลบ (ข้อมูลผิดปกติ)",
-      count: negativeStock,
-      level: negativeStock ? "bad" : "ok",
+      label: "สต๊อก/ล็อตติดลบ (ข้อมูลผิดปกติ)",
+      count: negativeStock + negativeLots,
+      level: negativeStock + negativeLots ? "bad" : "ok",
+    },
+    {
+      key: "expired_lots",
+      label: "ล็อตหมดอายุที่ยังมีของค้าง (ควรถูกตัดเป็น waste)",
+      count: expiredLots,
+      level: expiredLots ? "warn" : "ok",
+    },
+    {
+      key: "no_cost",
+      label: "สินค้าที่ยังไม่ตั้งราคาทุน",
+      count: productsNoCost.length,
+      level: productsNoCost.length ? "warn" : "ok",
+      sample: productsNoCost.slice(0, 3).map((p) => p.name),
+    },
+    {
+      key: "no_hub",
+      label: "สาขาที่ยังไม่ผูกศูนย์กระจายสินค้า (DC)",
+      count: spokesNoHub,
+      level: spokesNoHub ? "warn" : "ok",
     },
     {
       key: "user_no_outlet",
@@ -142,13 +168,13 @@ export const GET = handler(async () => {
     },
   ];
 
-  const totalMaster = ingredients + products + suppliers + categories + units;
+  const totalMaster = products + suppliers + categories + units;
 
   return ok({
     health: {
       dbOk,
       env: process.env.NODE_ENV || "development",
-      version: "DonutOps v2",
+      version: "DonutOps v3",
       uptimeSec: Math.floor((Date.now() - startedAt) / 1000),
       user: user.name,
     },
@@ -162,7 +188,6 @@ export const GET = handler(async () => {
       suppliers,
       categories,
       units,
-      ingredients,
       products,
       totalMaster,
     },
@@ -172,7 +197,10 @@ export const GET = handler(async () => {
       poApproved,
       doDispatched,
       doDraft,
-      pendingTotal: poDraft + poApproved + doDispatched,
+      srPending,
+      tripsPlanned,
+      tripsDeparted,
+      pendingTotal: poDraft + poApproved + doDispatched + srPending,
       importTotal,
       importFailed,
       lastImport,
@@ -197,4 +225,3 @@ export const GET = handler(async () => {
 
 // Vercel: route นี้ aggregate ข้อมูลหลายพันแถว ให้มีเวลาสูงสุด 60 วินาที
 export const maxDuration = 60;
-

@@ -3,7 +3,6 @@ import { useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import {
   Table,
   TableBody,
@@ -39,7 +38,7 @@ import { usePagination, Pager } from "@/components/Pager";
 
 const REASONS = [
   "หมดอายุ",
-  "ผลิตเกินความต้องการ",
+  "สั่งเกินความต้องการ",
   "เสียหายระหว่างขนส่ง",
   "คุณภาพไม่ผ่าน",
   "อื่นๆ",
@@ -52,7 +51,7 @@ export default function WastePage() {
   const perms = (session?.user as any)?.permissions ?? [];
   const canWrite = hasPerm(perms, "waste.write");
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState<any>({ itemType: "PRODUCT" });
+  const [form, setForm] = useState<any>({});
 
   const { data: list } = useQuery({
     queryKey: ["waste", outlet],
@@ -63,15 +62,18 @@ export default function WastePage() {
     queryFn: () => api("/products"),
     enabled: canWrite,
   });
-  const { data: ingredients } = useQuery({
-    queryKey: ["ingredients"],
-    queryFn: () => api("/ingredients"),
-    enabled: canWrite,
-  });
   const { data: mine } = useQuery({
     queryKey: ["outlets-mine"],
     queryFn: () => api<{ global: boolean; outlets: any[] }>("/outlets/mine"),
     enabled: canWrite,
+  });
+  // lot ของสินค้า+สาขาที่เลือก (ไม่เลือก lot = ระบบหักแบบ FEFO)
+  const wasteOutlet = form.outletId || outlet;
+  const { data: lotOptions } = useQuery({
+    queryKey: ["waste-lots", wasteOutlet, form.productId],
+    queryFn: () =>
+      api(`/stock/lots?outletId=${wasteOutlet}&productId=${form.productId}`),
+    enabled: canWrite && !!form.productId && !!wasteOutlet,
   });
 
   const rows = (list ?? []) as any[];
@@ -83,52 +85,44 @@ export default function WastePage() {
       api("/waste", {
         method: "POST",
         body: JSON.stringify({
-          outletId: form.outletId || outlet,
-          itemType: form.itemType,
-          productId: form.itemType === "PRODUCT" ? form.itemId : undefined,
-          ingredientId:
-            form.itemType === "INGREDIENT" ? form.itemId : undefined,
+          outletId: wasteOutlet,
+          productId: form.productId,
+          lotId: form.lotId || undefined,
           qty: Number(form.qty),
           reason: form.reason || undefined,
         }),
       }),
     onSuccess: (r: any) => {
-      toast.success(`บันทึกสินค้าแล้ว — มูลค่าความเสียหาย ${bath(r.cost)}`);
+      toast.success(`บันทึกของเสียแล้ว — มูลค่าความเสียหาย ${bath(r.cost)}`);
       setOpen(false);
-      setForm({ itemType: "PRODUCT" });
+      setForm({});
       qc.invalidateQueries({ queryKey: ["waste"] });
       qc.invalidateQueries({ queryKey: ["stock"] });
+      qc.invalidateQueries({ queryKey: ["lots"] });
       qc.invalidateQueries({ queryKey: ["summary"] });
     },
     onError: (e: any) => toast.error(e.message),
   });
-
-  const itemOptions =
-    form.itemType === "PRODUCT" ? (products ?? []) : (ingredients ?? []);
 
   return (
     <div className="space-y-5">
       <div className="flex items-end justify-between gap-4 flex-wrap">
         <div>
           <h1 className="text-xl font-semibold tracking-tight flex items-center gap-2">
-            <Trash2 className="h-5 w-5" /> สินค้า (Waste)
+            <Trash2 className="h-5 w-5" /> ของเสีย (Waste)
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
-            บันทึกสินค้า/หมดอายุ — ตัดสต๊อกอัตโนมัติ และเข้า KPI Waste rate
-            (หัวใจของ “สดใหม่ ไม่ค้างคืน”)
+            บันทึกสินค้าเสีย/หมดอายุ — ตัดสต๊อกตามล็อตอัตโนมัติ คิดมูลค่าจากต้นทุนล็อตจริง
           </p>
         </div>
         {canWrite && (
           <Button
             onClick={() => {
-              setForm({
-                itemType: "PRODUCT",
-                outletId: outlet ?? mine?.outlets?.[0]?.id,
-              });
+              setForm({ outletId: outlet ?? mine?.outlets?.[0]?.id });
               setOpen(true);
             }}
           >
-            <Plus /> บันทึกสินค้า
+            <Plus /> บันทึกของเสีย
           </Button>
         )}
       </div>
@@ -152,7 +146,7 @@ export default function WastePage() {
               <TableHead>เวลา</TableHead>
               <TableHead>สาขา</TableHead>
               <TableHead>รายการ</TableHead>
-              <TableHead>ประเภท</TableHead>
+              <TableHead>ล็อต</TableHead>
               <TableHead className="text-right">จำนวน</TableHead>
               <TableHead className="text-right">มูลค่าเสียหาย</TableHead>
               <TableHead>เหตุผล</TableHead>
@@ -167,10 +161,8 @@ export default function WastePage() {
                 </TableCell>
                 <TableCell>{r.outlet}</TableCell>
                 <TableCell className="font-medium">{r.name}</TableCell>
-                <TableCell>
-                  <Badge variant="muted">
-                    {r.itemType === "PRODUCT" ? "สินค้า" : "วัตถุดิบ"}
-                  </Badge>
+                <TableCell className="font-mono text-xs text-muted-foreground">
+                  {r.lotCode ?? "หลายล็อต"}
                 </TableCell>
                 <TableCell className="text-right num">{fmt(r.qty)}</TableCell>
                 <TableCell className="text-right num text-destructive">
@@ -191,7 +183,7 @@ export default function WastePage() {
                   className="text-center text-muted-foreground py-10"
                 >
                   <Trash2 className="mx-auto mb-2 h-6 w-6 opacity-40" />
-                  ยังไม่มีบันทึกสินค้า
+                  ยังไม่มีบันทึกของเสีย
                 </TableCell>
               </TableRow>
             )}
@@ -208,9 +200,9 @@ export default function WastePage() {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>บันทึกสินค้า</DialogTitle>
+            <DialogTitle>บันทึกของเสีย</DialogTitle>
             <DialogDescription>
-              เลือกสินค้า/วัตถุดิบที่เสีย — ระบบตัดสต๊อกและคิดมูลค่าเสียหายให้อัตโนมัติ
+              เลือกสินค้าที่เสีย — ไม่เลือกล็อต ระบบจะหักจากล็อตหมดอายุก่อน (FEFO) ให้อัตโนมัติ
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
@@ -219,7 +211,7 @@ export default function WastePage() {
                 <label className="text-sm font-medium">สาขา</label>
                 <Select
                   value={form.outletId ?? ""}
-                  onValueChange={(v) => setForm({ ...form, outletId: v })}
+                  onValueChange={(v) => setForm({ ...form, outletId: v, lotId: undefined })}
                 >
                   <SelectTrigger className="mt-1">
                     <SelectValue placeholder="เลือกสาขา" />
@@ -234,21 +226,43 @@ export default function WastePage() {
                 </Select>
               </div>
             )}
+            <div>
+              <label className="text-sm font-medium">สินค้า</label>
+              <Select
+                value={form.productId ?? ""}
+                onValueChange={(v) => setForm({ ...form, productId: v, lotId: undefined })}
+              >
+                <SelectTrigger className="mt-1">
+                  <SelectValue placeholder="เลือกสินค้า" />
+                </SelectTrigger>
+                <SelectContent>
+                  {(products ?? []).map((p: any) => (
+                    <SelectItem key={p.id} value={p.id}>
+                      {p.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="text-sm font-medium">ประเภท</label>
+                <label className="text-sm font-medium">ล็อต (ไม่บังคับ)</label>
                 <Select
-                  value={form.itemType}
+                  value={form.lotId ?? "auto"}
                   onValueChange={(v) =>
-                    setForm({ ...form, itemType: v, itemId: undefined })
+                    setForm({ ...form, lotId: v === "auto" ? undefined : v })
                   }
                 >
                   <SelectTrigger className="mt-1">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="PRODUCT">สินค้า (โดนัท)</SelectItem>
-                    <SelectItem value="INGREDIENT">วัตถุดิบ</SelectItem>
+                    <SelectItem value="auto">อัตโนมัติ (FEFO)</SelectItem>
+                    {(lotOptions ?? []).map((l: any) => (
+                      <SelectItem key={l.id} value={l.id}>
+                        {l.lotCode} · เหลือ {fmt(l.qty, 0)}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
@@ -261,24 +275,6 @@ export default function WastePage() {
                   onChange={(e) => setForm({ ...form, qty: e.target.value })}
                 />
               </div>
-            </div>
-            <div>
-              <label className="text-sm font-medium">รายการ</label>
-              <Select
-                value={form.itemId ?? ""}
-                onValueChange={(v) => setForm({ ...form, itemId: v })}
-              >
-                <SelectTrigger className="mt-1">
-                  <SelectValue placeholder="เลือกรายการ" />
-                </SelectTrigger>
-                <SelectContent>
-                  {itemOptions.map((p: any) => (
-                    <SelectItem key={p.id} value={p.id}>
-                      {p.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
             </div>
             <div>
               <label className="text-sm font-medium">เหตุผล</label>
@@ -307,9 +303,9 @@ export default function WastePage() {
               onClick={() => create.mutate()}
               disabled={
                 create.isPending ||
-                !form.itemId ||
+                !form.productId ||
                 !(Number(form.qty) > 0) ||
-                !(form.outletId || outlet)
+                !wasteOutlet
               }
             >
               บันทึก

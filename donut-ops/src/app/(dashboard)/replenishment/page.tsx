@@ -1,0 +1,321 @@
+"use client";
+import { useState } from "react";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Plus, RefreshCw, Send } from "lucide-react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useSession } from "next-auth/react";
+import { api } from "@/lib/client";
+import { useOutlet } from "@/hooks/useOutlet";
+import { hasPerm } from "@/lib/rbac";
+import { fmt } from "@/lib/utils";
+import { toast } from "sonner";
+import { usePagination, Pager } from "@/components/Pager";
+
+export default function ReplenishmentPage() {
+  const outlet = useOutlet();
+  const qc = useQueryClient();
+  const { data: session } = useSession();
+  const perms = (session?.user as any)?.permissions ?? [];
+  const canWrite = hasPerm(perms, "replenishment.write");
+
+  const [selected, setSelected] = useState<string[]>([]);
+  const [ruleOpen, setRuleOpen] = useState(false);
+  const [ruleForm, setRuleForm] = useState<any>({ productId: "", minQty: 10, maxQty: 50 });
+
+  const { data: mine } = useQuery({
+    queryKey: ["outlets-mine"],
+    queryFn: () => api<{ global: boolean; outlets: any[] }>("/outlets/mine"),
+  });
+  const targetOutlet =
+    outlet ??
+    (mine?.outlets ?? []).find((o: any) => o.type !== "DISTRIBUTION_CENTER")?.id;
+
+  const { data: suggestions } = useQuery({
+    queryKey: ["replenish-suggest", targetOutlet],
+    queryFn: () => api(`/replenishment/suggest?outletId=${targetOutlet}`),
+    enabled: !!targetOutlet,
+  });
+  const { data: rules } = useQuery({
+    queryKey: ["replenish-rules", outlet],
+    queryFn: () =>
+      api(`/replenishment/rules${outlet ? `?outletId=${outlet}` : ""}`),
+  });
+  const { data: products } = useQuery({
+    queryKey: ["products"],
+    queryFn: () => api("/products"),
+    enabled: canWrite,
+  });
+
+  const sug = (suggestions ?? []) as any[];
+  const pgSug = usePagination(sug, 12);
+  const ruleRows = (rules ?? []) as any[];
+  const pgRules = usePagination(ruleRows, 12);
+
+  const generate = useMutation({
+    mutationFn: () => {
+      const items = sug
+        .filter((s) => selected.includes(s.productId) && s.suggestedQty > 0)
+        .map((s) => ({ productId: s.productId, qty: s.suggestedQty }));
+      return api("/replenishment/generate", {
+        method: "POST",
+        body: JSON.stringify({ outletId: targetOutlet, items }),
+      });
+    },
+    onSuccess: (r: any) => {
+      toast.success(`ร่างใบขอสินค้า ${r.code} แล้ว (ที่มา: ระบบเสนอ) — รอ DC อนุมัติ`);
+      setSelected([]);
+      qc.invalidateQueries({ queryKey: ["replenish-suggest"] });
+      qc.invalidateQueries({ queryKey: ["stock-requests"] });
+    },
+    onError: (e: any) => toast.error(e.message),
+  });
+
+  const saveRule = useMutation({
+    mutationFn: () =>
+      api("/replenishment/rules", {
+        method: "POST",
+        body: JSON.stringify({
+          outletId: targetOutlet,
+          productId: ruleForm.productId,
+          minQty: Number(ruleForm.minQty),
+          maxQty: Number(ruleForm.maxQty),
+        }),
+      }),
+    onSuccess: () => {
+      toast.success("บันทึกกฎเติมสต๊อกแล้ว");
+      setRuleOpen(false);
+      setRuleForm({ productId: "", minQty: 10, maxQty: 50 });
+      qc.invalidateQueries({ queryKey: ["replenish-rules"] });
+      qc.invalidateQueries({ queryKey: ["replenish-suggest"] });
+    },
+    onError: (e: any) => toast.error(e.message),
+  });
+
+  const delRule = useMutation({
+    mutationFn: (id: string) =>
+      api(`/replenishment/rules/${id}`, { method: "DELETE" }),
+    onSuccess: () => {
+      toast.success("ลบกฎแล้ว");
+      qc.invalidateQueries({ queryKey: ["replenish-rules"] });
+      qc.invalidateQueries({ queryKey: ["replenish-suggest"] });
+    },
+    onError: (e: any) => toast.error(e.message),
+  });
+
+  return (
+    <div className="space-y-5">
+      <div className="flex items-end justify-between gap-4 flex-wrap">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight flex items-center gap-2">
+            <RefreshCw className="h-5 w-5" /> เติมสต๊อกอัตโนมัติ
+          </h1>
+          <p className="text-sm text-muted-foreground mt-1">
+            ระบบคำนวณจากกฎ min/max + ยอดขายเฉลี่ย + ของกำลังมา → ร่างใบขอสินค้าให้ในคลิกเดียว
+          </p>
+        </div>
+        {canWrite && (
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => setRuleOpen(true)} disabled={!targetOutlet}>
+              <Plus /> ตั้งกฎ min/max
+            </Button>
+            <Button
+              onClick={() => generate.mutate()}
+              disabled={generate.isPending || !selected.length}
+            >
+              <Send /> ร่างใบขอสินค้า ({selected.length})
+            </Button>
+          </div>
+        )}
+      </div>
+
+      <Tabs defaultValue="suggest">
+        <TabsList>
+          <TabsTrigger value="suggest">คำแนะนำ</TabsTrigger>
+          <TabsTrigger value="rules">กฎ min/max</TabsTrigger>
+        </TabsList>
+        <TabsContent value="suggest">
+          <Card>
+            <div className="border-b px-5 py-3 text-sm font-semibold">
+              คำแนะนำเติมสต๊อก {targetOutlet ? "" : "· เลือกสาขาก่อน"}
+            </div>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  {canWrite && <TableHead className="w-10" />}
+                  <TableHead>สินค้า</TableHead>
+                  <TableHead className="text-right">คงเหลือ</TableHead>
+                  <TableHead className="text-right">กำลังมา</TableHead>
+                  <TableHead className="text-right">min/max</TableHead>
+                  <TableHead className="text-right">ขายเฉลี่ย/วัน</TableHead>
+                  <TableHead className="text-right">แนะนำขอ</TableHead>
+                  <TableHead>สถานะ</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {pgSug.slice.map((s: any) => (
+                  <TableRow key={s.productId}>
+                    {canWrite && (
+                      <TableCell>
+                        <input
+                          type="checkbox"
+                          disabled={s.suggestedQty <= 0}
+                          checked={selected.includes(s.productId)}
+                          onChange={(e) =>
+                            setSelected(
+                              e.target.checked
+                                ? [...selected, s.productId]
+                                : selected.filter((x) => x !== s.productId),
+                            )
+                          }
+                        />
+                      </TableCell>
+                    )}
+                    <TableCell className="font-medium">{s.name}</TableCell>
+                    <TableCell className="text-right num">{fmt(s.onHand, 0)}</TableCell>
+                    <TableCell className="text-right num text-muted-foreground">{fmt(s.inbound, 0)}</TableCell>
+                    <TableCell className="text-right num text-muted-foreground">{fmt(s.min, 0)}/{fmt(s.max, 0)}</TableCell>
+                    <TableCell className="text-right num">{fmt(s.avgDailySales, 1)}</TableCell>
+                    <TableCell className={`text-right num font-semibold ${s.suggestedQty > 0 ? "" : "text-muted-foreground"}`}>
+                      {fmt(s.suggestedQty, 0)}
+                    </TableCell>
+                    <TableCell>
+                      {s.belowMin ? (
+                        <Badge variant="warning">ต่ำกว่า min</Badge>
+                      ) : (
+                        <Badge variant="muted">ปกติ</Badge>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))}
+                {sug.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={canWrite ? 8 : 7} className="text-center text-muted-foreground py-8">
+                      ยังไม่มีกฎเติมสต๊อกของสาขานี้ — ตั้งกฎ min/max ก่อน
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+            <Pager page={pgSug.page} pages={pgSug.pages} total={pgSug.total} onPage={pgSug.setPage} />
+          </Card>
+        </TabsContent>
+        <TabsContent value="rules">
+          <Card>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>สาขา</TableHead>
+                  <TableHead>สินค้า</TableHead>
+                  <TableHead className="text-right">min</TableHead>
+                  <TableHead className="text-right">max</TableHead>
+                  <TableHead>สถานะ</TableHead>
+                  {canWrite && <TableHead className="text-right" />}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {pgRules.slice.map((r: any) => (
+                  <TableRow key={r.id}>
+                    <TableCell className="text-muted-foreground">{r.outlet}</TableCell>
+                    <TableCell className="font-medium">{r.name}</TableCell>
+                    <TableCell className="text-right num">{fmt(r.minQty, 0)}</TableCell>
+                    <TableCell className="text-right num">{fmt(r.maxQty, 0)}</TableCell>
+                    <TableCell>
+                      {r.active ? <Badge variant="success">ใช้งาน</Badge> : <Badge variant="muted">ปิด</Badge>}
+                    </TableCell>
+                    {canWrite && (
+                      <TableCell className="text-right">
+                        <Button size="sm" variant="ghost" onClick={() => delRule.mutate(r.id)}>
+                          ลบ
+                        </Button>
+                      </TableCell>
+                    )}
+                  </TableRow>
+                ))}
+                {ruleRows.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={canWrite ? 6 : 5} className="text-center text-muted-foreground py-8">
+                      ยังไม่มีกฎ
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+            <Pager page={pgRules.page} pages={pgRules.pages} total={pgRules.total} onPage={pgRules.setPage} />
+          </Card>
+        </TabsContent>
+      </Tabs>
+
+      <Dialog open={ruleOpen} onOpenChange={setRuleOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>ตั้งกฎเติมสต๊อก (min/max)</DialogTitle>
+            <DialogDescription>
+              คงเหลือ + ของกำลังมา ต่ำกว่า min = ควรขอเติม · จำนวนแนะนำ = max − คงเหลือ − กำลังมา
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div>
+              <label className="text-sm font-medium">สินค้า</label>
+              <Select value={ruleForm.productId} onValueChange={(v) => setRuleForm({ ...ruleForm, productId: v })}>
+                <SelectTrigger className="mt-1"><SelectValue placeholder="เลือกสินค้า" /></SelectTrigger>
+                <SelectContent>
+                  {((products ?? []) as any[]).map((p) => (
+                    <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="text-sm font-medium">min (จุดเตือน)</label>
+                <Input type="number" className="mt-1" value={ruleForm.minQty}
+                  onChange={(e) => setRuleForm({ ...ruleForm, minQty: e.target.value })} />
+              </div>
+              <div>
+                <label className="text-sm font-medium">max (ระดับเป้าหมาย)</label>
+                <Input type="number" className="mt-1" value={ruleForm.maxQty}
+                  onChange={(e) => setRuleForm({ ...ruleForm, maxQty: e.target.value })} />
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setRuleOpen(false)}>ยกเลิก</Button>
+            <Button
+              onClick={() => saveRule.mutate()}
+              disabled={saveRule.isPending || !ruleForm.productId || !(Number(ruleForm.maxQty) > Number(ruleForm.minQty))}
+            >
+              บันทึกกฎ
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

@@ -1,18 +1,21 @@
 import { prisma } from "@/lib/prisma";
 import { handler, ok, requirePerm, ApiError, num } from "@/lib/api";
+import { assertScope } from "@/lib/scope";
+import { audit } from "@/lib/audit";
 
 export const GET = handler(
   async (_req: Request, { params }: { params: { id: string } }) => {
-    await requirePerm("purchase.read");
+    const user = await requirePerm("purchase.read");
     const po = await prisma.purchaseOrder.findUnique({
       where: { id: params.id },
       include: {
         supplier: true,
         outlet: true,
-        items: { include: { ingredient: { include: { unit: true } } } },
+        items: { include: { product: true } },
       },
     });
     if (!po) throw new ApiError("NOT_FOUND", "ไม่พบใบสั่งซื้อ", 404);
+    assertScope(user, po.outletId);
     return ok({
       ...po,
       totalCost: num(po.totalCost),
@@ -20,6 +23,8 @@ export const GET = handler(
         ...i,
         qty: num(i.qty),
         unitCost: num(i.unitCost),
+        qtyReceived: i.qtyReceived === null ? null : num(i.qtyReceived),
+        expiryDate: i.expiryDate ? i.expiryDate.toISOString().slice(0, 10) : null,
       })),
     });
   },
@@ -27,11 +32,24 @@ export const GET = handler(
 
 export const PATCH = handler(
   async (_req: Request, { params }: { params: { id: string } }) => {
-    await requirePerm("purchase.write");
-    const po = await prisma.purchaseOrder.update({
+    const user = await requirePerm("purchase.write");
+    const po = await prisma.purchaseOrder.findUnique({ where: { id: params.id } });
+    if (!po) throw new ApiError("NOT_FOUND", "ไม่พบใบสั่งซื้อ", 404);
+    assertScope(user, po.outletId);
+    if (po.status === "RECEIVED")
+      throw new ApiError("IDEMPOTENT_CONFLICT", "รับของแล้ว ยกเลิกไม่ได้", 409);
+    if (po.status === "CANCELLED")
+      throw new ApiError("IDEMPOTENT_CONFLICT", "ยกเลิกไปแล้ว", 409);
+    const updated = await prisma.purchaseOrder.update({
       where: { id: params.id },
       data: { status: "CANCELLED" },
     });
-    return ok(po);
+    await audit({
+      userId: user.id,
+      action: "CANCEL",
+      entity: "purchaseOrder",
+      entityId: po.id,
+    });
+    return ok(updated);
   },
 );

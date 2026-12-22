@@ -7,7 +7,7 @@ export const ROLE_RANK = [
   "HQ_ADMIN",
   "EXECUTIVE",
   "NETWORK_MANAGER",
-  "HUB_PRODUCTION",
+  "DC_STAFF",
   "STORE_MANAGER",
   "CASHIER",
   "ACCOUNTANT",
@@ -27,7 +27,7 @@ export const OUTLET_TYPE_TH: Record<string, string> = {
   KIOSK: "คีออส",
   SHOP: "ร้าน",
   EXTRA: "ร้าน (EXTRA)",
-  PRODUCTION_HUB: "ศูนย์ผลิต",
+  DISTRIBUTION_CENTER: "ศูนย์กระจายสินค้า",
 };
 
 export type UserGroup = {
@@ -55,20 +55,20 @@ export function buildGroups(list: any[], provinceOrder: string[] = []): UserGrou
     });
 
   const hub = list
-    .filter((u) => u.outletType === "PRODUCTION_HUB")
+    .filter((u) => u.outletType === "DISTRIBUTION_CENTER")
     .sort(byRank);
   if (hub.length)
     groups.push({
       id: "hub",
-      title: hub[0].outlet ?? "ศูนย์ผลิต",
-      tag: "ผลิตและกระจายสินค้า",
+      title: hub[0].outlet ?? "ศูนย์กระจายสินค้า",
+      tag: "รับและกระจายสินค้า",
       kind: "hub",
       people: hub,
     });
 
   const names: string[] = [];
   for (const u of list) {
-    if (u.outletType === "PRODUCTION_HUB") continue;
+    if (u.outletType === "DISTRIBUTION_CENTER") continue;
     const pv = u.province ?? (u.role === "NETWORK_MANAGER" ? u.region : null);
     if (pv && !names.includes(pv)) names.push(pv);
   }
@@ -85,7 +85,7 @@ export function buildGroups(list: any[], provinceOrder: string[] = []): UserGrou
       .sort(byRank);
     const inProv = list.filter(
       (u) =>
-        u.outletType !== "PRODUCTION_HUB" &&
+        u.outletType !== "DISTRIBUTION_CENTER" &&
         u.role !== "NETWORK_MANAGER" &&
         (u.province ?? null) === pv,
     );

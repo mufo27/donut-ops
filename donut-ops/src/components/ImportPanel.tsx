@@ -19,7 +19,6 @@ import { toast } from "sonner";
 
 export default function ImportPanel() {
   const qc = useQueryClient();
-  const ingRef = useRef<HTMLInputElement>(null);
   const prodRef = useRef<HTMLInputElement>(null);
   const { data: jobs } = useQuery({
     queryKey: ["import-jobs"],
@@ -38,7 +37,6 @@ export default function ImportPanel() {
       if (!res.ok) throw new Error(j?.error?.message || "import ล้มเหลว");
       toast.success(`import: สำเร็จ ${j.data.okRows}/${j.data.totalRows} แถว`);
       qc.invalidateQueries({ queryKey: ["import-jobs"] });
-      qc.invalidateQueries({ queryKey: ["ingredients"] });
       qc.invalidateQueries({ queryKey: ["products"] });
     } catch (e: any) {
       toast.error(e.message);
@@ -58,19 +56,15 @@ export default function ImportPanel() {
   return (
     <div className="space-y-4">
       <div className="grid md:grid-cols-2 gap-4">
-        {[
-          ["ingredients", "Import วัตถุดิบ", ingRef],
-          ["products", "Import สินค้า/เมนู", prodRef],
-        ].map(([type, label, ref]: any) => (
+        {[["products", "Import สินค้า", prodRef]].map(([type, label, ref]: any) => (
           <Card key={type}>
             <CardContent className="p-5">
               <div className="flex items-center gap-2 text-sm font-semibold">
                 <FileSpreadsheet className="h-4 w-4" /> {label}
               </div>
               <p className="text-xs text-muted-foreground mt-1 mb-3">
-                {type === "ingredients"
-                  ? "คอลัมน์: name, unit, costPerUnit, reorderQty, shelfLifeDays"
-                  : "คอลัมน์: sku, name, category, retailPrice, wholesalePrice"}
+                คอลัมน์: sku, barcode, name, category, costPrice, retailPrice,
+                wholesalePrice, packSize, shelfLifeDays
               </p>
               <div className="flex gap-2">
                 <input

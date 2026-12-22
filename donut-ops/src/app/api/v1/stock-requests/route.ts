@@ -93,7 +93,7 @@ export const POST = handler(async (req: Request) => {
 
   const outlet = await prisma.outlet.findUnique({ where: { id: outletId } });
   if (!outlet) throw new ApiError("NOT_FOUND", "ไม่พบสาขา", 404);
-  if (!outlet.hubId) throw new ApiError("VALIDATION", "สาขานี้ยังไม่ได้ผูกศูนย์ผลิต");
+  if (!outlet.hubId) throw new ApiError("VALIDATION", "สาขานี้ยังไม่ได้ผูกศูนย์กระจายสินค้า");
   const hubId = outlet.hubId;
 
   const seq = (await prisma.stockRequest.count()) + 1;

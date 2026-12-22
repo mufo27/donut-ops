@@ -1,16 +1,16 @@
 import { prisma } from "@/lib/prisma";
 import { num } from "@/lib/api";
 
-// outlets served by a hub (type != hub with hubId = hub, plus the hub itself)
-async function servedOutlets(hubId: string): Promise<string[]> {
+// สาขาที่ DC นี้ดูแล (+ ตัว DC เอง เผื่อมีขายส่งที่ DC)
+async function servedOutlets(dcId: string): Promise<string[]> {
   const spokes = await prisma.outlet.findMany({
-    where: { hubId },
+    where: { hubId: dcId },
     select: { id: true },
   });
-  return [...spokes.map((s) => s.id), hubId];
+  return [...spokes.map((s) => s.id), dcId];
 }
 
-async function avgDailySoldByProducts(days: number, outletIds?: string[]) {
+export async function avgDailySoldByProducts(days: number, outletIds?: string[]) {
   const from = new Date(Date.now() - days * 86400000);
   const items = await prisma.saleOrderItem.findMany({
     where: {
@@ -28,91 +28,72 @@ async function avgDailySoldByProducts(days: number, outletIds?: string[]) {
   return map;
 }
 
-export async function productionForecast(
-  hubId: string | undefined,
-  days = 7,
-  buffer = 0.12,
-) {
-  const outletIds = hubId ? await servedOutlets(hubId) : undefined;
+// แนะนำจัดซื้อที่ DC: ยอดขายเฉลี่ย × (leadDays + รอบทบทวน 7 วัน) + safety 12% − คงเหลือ DC − PO ค้าง
+export async function purchaseSuggestion(dcId: string | undefined, days = 7) {
+  const outletIds = dcId ? await servedOutlets(dcId) : undefined;
   const avg = await avgDailySoldByProducts(days, outletIds);
-  // add pending dispatch demand (DRAFT/DISPATCHED not yet sold)
-  const pend = await prisma.dispatchOrderItem.findMany({
-    where: {
-      dispatch: {
-        status: { in: ["DRAFT", "DISPATCHED"] },
-        ...(hubId ? { fromHubId: hubId } : {}),
+
+  const [products, stocks, openPoItems] = await Promise.all([
+    prisma.product.findMany({
+      where: { active: true },
+      include: {
+        supplierProducts: {
+          where: { active: true },
+          include: { supplier: true },
+          orderBy: { unitCost: "asc" },
+        },
       },
-    },
-  });
-  const pendMap: Record<string, number> = {};
-  for (const p of pend)
-    pendMap[p.productId] = (pendMap[p.productId] || 0) + num(p.qty);
-
-  const products = await prisma.product.findMany({ where: { active: true } });
-  const out: any[] = [];
-  for (const p of products) {
-    const base = avg[p.id] || 0;
-    const suggested = Math.ceil(
-      (base + (pendMap[p.id] || 0) / days) * (1 + buffer),
-    );
-    if (suggested <= 0) continue;
-    out.push({
-      productId: p.id,
-      name: p.name,
-      avgDailySold: +base.toFixed(2),
-      pendingDispatch: +(pendMap[p.id] || 0).toFixed(0),
-      suggestedQty: suggested,
-      basisDays: days,
-      reason: `avg ${days} วัน ${base.toFixed(1)} + คำขอส่งค้าง ${(pendMap[p.id] || 0).toFixed(0)}`,
-    });
-  }
-  return out.sort((a, b) => b.suggestedQty - a.suggestedQty);
-}
-
-export async function purchaseSuggestion(hubId: string | undefined, days = 7) {
-  const fc = await productionForecast(hubId, days);
-  const needByIng: Record<string, number> = {};
-  for (const f of fc) {
-    const recipe = await prisma.recipeItem.findMany({
-      where: { productId: f.productId },
-    });
-    for (const r of recipe)
-      needByIng[r.ingredientId] =
-        (needByIng[r.ingredientId] || 0) + f.suggestedQty * num(r.quantity);
-  }
-  const ids = Object.keys(needByIng);
-  if (!ids.length) return [];
-  const [ingredients, stocks] = await Promise.all([
-    prisma.ingredient.findMany({
-      where: { id: { in: ids } },
-      include: { unit: true },
     }),
     prisma.stock.findMany({
       where: {
-        itemType: "INGREDIENT",
-        ingredientId: { in: ids },
-        ...(hubId ? { outletId: hubId } : {}),
+        ...(dcId ? { outletId: dcId } : {}),
+      },
+    }),
+    prisma.purchaseOrderItem.findMany({
+      where: {
+        po: {
+          status: { in: ["DRAFT", "APPROVED"] },
+          ...(dcId ? { outletId: dcId } : {}),
+        },
       },
     }),
   ]);
+
   const stockMap: Record<string, number> = {};
   for (const s of stocks)
-    if (s.ingredientId)
-      stockMap[s.ingredientId] = (stockMap[s.ingredientId] || 0) + num(s.qty);
-  return ingredients
-    .map((ing) => {
-      const need = needByIng[ing.id] || 0;
-      const onHand = stockMap[ing.id] || 0;
-      return {
-        ingredientId: ing.id,
-        name: ing.name,
-        unit: ing.unit.name,
-        need: +need.toFixed(2),
-        onHand: +onHand.toFixed(2),
-        suggestQty: Math.ceil(Math.max(0, need - onHand)),
-        reason: `ต้องผลิตตาม forecast ${days} วัน`,
-      };
-    })
-    .filter((x) => x.suggestQty > 0)
-    .sort((a, b) => b.suggestQty - a.suggestQty);
+    stockMap[s.productId] = (stockMap[s.productId] || 0) + num(s.qty);
+  const poMap: Record<string, number> = {};
+  for (const p of openPoItems)
+    poMap[p.productId] = (poMap[p.productId] || 0) + num(p.qty);
+
+  const reviewDays = 7;
+  const safety = 0.12;
+  const out: any[] = [];
+  for (const p of products) {
+    const base = avg[p.id] || 0;
+    if (base <= 0) continue;
+    const best = p.supplierProducts[0];
+    const leadDays = best?.supplier.leadDays ?? 2;
+    const need = base * (leadDays + reviewDays) * (1 + safety);
+    const onHand = stockMap[p.id] || 0;
+    const openPo = poMap[p.id] || 0;
+    const suggestQty = Math.ceil(Math.max(0, need - onHand - openPo));
+    if (suggestQty <= 0) continue;
+    out.push({
+      productId: p.id,
+      name: p.name,
+      sku: p.sku,
+      avgDailySold: +base.toFixed(2),
+      leadDays,
+      supplierId: best?.supplierId ?? null,
+      supplierName: best?.supplier.name ?? null,
+      unitCost: best ? num(best.unitCost) : num(p.costPrice),
+      onHand: +onHand.toFixed(0),
+      openPo: +openPo.toFixed(0),
+      suggestQty,
+      basisDays: days,
+      reason: `ขายเฉลี่ย ${base.toFixed(1)}/วัน × (${leadDays}+${reviewDays} วัน) + เผื่อ 12% − คงเหลือ − PO ค้าง`,
+    });
+  }
+  return out.sort((a, b) => b.suggestQty - a.suggestQty);
 }

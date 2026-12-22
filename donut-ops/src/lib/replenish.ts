@@ -1,0 +1,94 @@
+import { prisma } from "@/lib/prisma";
+import { num, ApiError } from "@/lib/api";
+import { avgDailySoldByProducts } from "@/lib/forecast";
+
+// คำแนะนำเติมสต๊อกต่อสาขา: suggestedQty = max(0, max − onHand − inbound)
+// inbound = SR(PENDING) + DO(DRAFT/DISPATCHED) ที่ยังไม่ถึงร้าน
+export async function replenishmentSuggestion(outletId: string, days = 7) {
+  const [rules, stocks, srItems, doItems, avg] = await Promise.all([
+    prisma.replenishmentRule.findMany({
+      where: { outletId, active: true },
+      include: { product: { select: { id: true, name: true, sku: true, active: true } } },
+    }),
+    prisma.stock.findMany({ where: { outletId } }),
+    prisma.stockRequestItem.findMany({
+      where: { request: { outletId, status: "PENDING" } },
+    }),
+    prisma.dispatchOrderItem.findMany({
+      where: { dispatch: { toOutletId: outletId, status: { in: ["DRAFT", "DISPATCHED"] } } },
+    }),
+    avgDailySoldByProducts(days, [outletId]),
+  ]);
+
+  const stockMap: Record<string, number> = {};
+  for (const s of stocks) stockMap[s.productId] = num(s.qty);
+  const inboundMap: Record<string, number> = {};
+  for (const it of [...srItems, ...doItems])
+    inboundMap[it.productId] = (inboundMap[it.productId] || 0) + num(it.qty);
+
+  return rules
+    .filter((r) => r.product.active)
+    .map((r) => {
+      const onHand = stockMap[r.productId] || 0;
+      const inbound = inboundMap[r.productId] || 0;
+      const suggestedQty = Math.ceil(
+        Math.max(0, num(r.maxQty) - onHand - inbound),
+      );
+      return {
+        ruleId: r.id,
+        productId: r.productId,
+        name: r.product.name,
+        sku: r.product.sku,
+        onHand,
+        inbound,
+        min: num(r.minQty),
+        max: num(r.maxQty),
+        avgDailySales: +(avg[r.productId] || 0).toFixed(2),
+        belowMin: onHand + inbound < num(r.minQty),
+        suggestedQty,
+      };
+    })
+    .sort((a, b) => b.suggestedQty - a.suggestedQty);
+}
+
+// สร้าง SR(AUTO) จากรายการแนะนำ — ข้ามสินค้าที่มี SR ค้าง (PENDING) อยู่แล้ว กันสั่งซ้ำ
+export async function generateAutoRequest(
+  outletId: string,
+  items: { productId: string; qty: number }[],
+) {
+  const outlet = await prisma.outlet.findUnique({ where: { id: outletId } });
+  if (!outlet || !outlet.hubId)
+    throw new ApiError("VALIDATION", "สาขานี้ยังไม่ได้ผูกศูนย์กระจายสินค้า", 422);
+
+  const pending = await prisma.stockRequestItem.findMany({
+    where: { request: { outletId, status: "PENDING" } },
+    select: { productId: true },
+  });
+  const pendingSet = new Set(pending.map((p) => p.productId));
+  const usable = items.filter((i) => i.qty > 0 && !pendingSet.has(i.productId));
+  if (!usable.length)
+    throw new ApiError(
+      "NOTHING_TO_REPLENISH",
+      "ไม่มีรายการที่ต้องเติม (จำนวนเป็น 0 หรือมีใบขอค้างอยู่แล้ว)",
+      422,
+    );
+
+  const count = await prisma.stockRequest.count();
+  const code = `SR-${String(count + 1).padStart(5, "0")}`;
+  const sr = await prisma.stockRequest.create({
+    data: {
+      code,
+      outletId,
+      hubId: outlet.hubId,
+      status: "PENDING",
+      source: "AUTO",
+      createdBy: null,
+      note: "ระบบร่างจากกฎเติมสต๊อก min/max",
+      items: {
+        create: usable.map((i) => ({ productId: i.productId, qty: i.qty })),
+      },
+    },
+    include: { items: true },
+  });
+  return sr;
+}

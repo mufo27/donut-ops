@@ -12,7 +12,7 @@ export const POST = handler(
     if (rec.status !== "PENDING")
       throw new ApiError("VALIDATION", "ปฏิเสธได้เฉพาะสถานะรอดำเนินการ");
     if (user.scopeOutlets && !user.scopeOutlets.includes(rec.hubId))
-      throw new ApiError("OUT_OF_SCOPE", "ไม่ใช่ใบสั่งสินค้าศูนย์ผลิตของคุณ", 403);
+      throw new ApiError("OUT_OF_SCOPE", "ไม่ใช่ใบสั่งสินค้าศูนย์กระจายสินค้าของคุณ", 403);
     const upd = await prisma.stockRequest.update({
       where: { id: rec.id },
       data: { status: "REJECTED", handledAt: new Date(), handledBy: user.id },

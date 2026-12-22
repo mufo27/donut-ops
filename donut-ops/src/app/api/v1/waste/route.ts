@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { handler, ok, requirePerm, num } from "@/lib/api";
-import { changeStock } from "@/lib/stock";
+import { consumeLot } from "@/lib/stock";
+import { consumeFefo, allocationCost } from "@/lib/fefo";
 import { outletFilter, assertScope } from "@/lib/scope";
 import { audit } from "@/lib/audit";
 
@@ -15,8 +16,8 @@ export const GET = handler(async (req: Request) => {
   const rows = await prisma.wasteLog.findMany({
     where: filter,
     include: {
-      ingredient: true,
       product: true,
+      lot: { select: { lotCode: true } },
       outlet: { select: { name: true } },
       user: { select: { name: true } },
     },
@@ -29,8 +30,8 @@ export const GET = handler(async (req: Request) => {
       createdAt: r.createdAt.toISOString(),
       outletId: r.outletId,
       outlet: r.outlet?.name,
-      name: r.product?.name ?? r.ingredient?.name,
-      itemType: r.itemType,
+      name: r.product?.name,
+      lotCode: r.lot?.lotCode ?? null,
       qty: num(r.qty),
       cost: num(r.cost),
       reason: r.reason,
@@ -41,9 +42,8 @@ export const GET = handler(async (req: Request) => {
 
 const schema = z.object({
   outletId: z.string(),
-  itemType: z.enum(["INGREDIENT", "PRODUCT"]),
-  ingredientId: z.string().optional(),
-  productId: z.string().optional(),
+  productId: z.string(),
+  lotId: z.string().optional(), // ไม่ระบุ = หักแบบ FEFO
   qty: z.coerce.number().positive(),
   reason: z.string().optional(),
 });
@@ -53,42 +53,37 @@ export const POST = handler(async (req: Request) => {
   const body = schema.parse(await req.json());
   assertScope(user, body.outletId);
   let cost = 0;
+  let lotId: string | null = body.lotId ?? null;
   await prisma.$transaction(async (tx) => {
-    if (body.itemType === "INGREDIENT" && body.ingredientId) {
-      const ing = await tx.ingredient.findUnique({
-        where: { id: body.ingredientId },
-      });
-      cost = num(ing?.costPerUnit) * body.qty;
-      await changeStock(
+    const mv = {
+      type: "WASTE" as const,
+      refType: "WASTE",
+      userId: user.id,
+      note: body.reason,
+    };
+    if (body.lotId) {
+      const r = await consumeLot(
         tx,
-        {
-          outletId: body.outletId,
-          itemType: "INGREDIENT",
-          ingredientId: body.ingredientId,
-        },
-        -body.qty,
-        { type: "WASTE", refType: "WASTE", userId: user.id, note: body.reason },
+        { outletId: body.outletId, productId: body.productId, lotId: body.lotId },
+        body.qty,
+        mv,
       );
-    } else if (body.itemType === "PRODUCT" && body.productId) {
-      const p = await tx.product.findUnique({ where: { id: body.productId } });
-      cost = num(p?.retailPrice) * 0.4 * body.qty;
-      await changeStock(
+      cost = r.unitCost * body.qty;
+    } else {
+      const allocations = await consumeFefo(
         tx,
-        {
-          outletId: body.outletId,
-          itemType: "PRODUCT",
-          productId: body.productId,
-        },
-        -body.qty,
-        { type: "WASTE", refType: "WASTE", userId: user.id, note: body.reason },
+        { outletId: body.outletId, productId: body.productId },
+        body.qty,
+        mv,
       );
+      cost = allocationCost(allocations);
+      lotId = allocations.length === 1 ? allocations[0].lotId : null;
     }
     await tx.wasteLog.create({
       data: {
         outletId: body.outletId,
-        itemType: body.itemType,
-        ingredientId: body.ingredientId,
         productId: body.productId,
+        lotId,
         qty: body.qty,
         cost,
         reason: body.reason,

@@ -1,28 +1,30 @@
-# DonutOps — ระบบบริหารเครือข่ายสาขาและศูนย์ผลิต (v2)
+# DonutOps v3 — ระบบศูนย์กระจายสินค้าและเครือข่ายสาขา (DC Model)
 
-> โมเดลธุรกิจอ้างอิงจริง: **บริษัท เดย์ลี่ โดนัท ฟู้ด แอนด์ เบฟเวอเรจ จำกัด (Daily Donuts)** — แฟรนไชส์ โดนัท, ศูนย์ผลิตกลางส่งสาขา (hub-and-spoke), ขายปลีก + ขายส่ง, สดใหม่ไม่ค้างคืน
+> โมเดลธุรกิจ: เครือข่าย Daily Donuts ปรับเป็น **ศูนย์กระจายสินค้า (Distribution Center) แบบ 7-11** — DC ซื้อสินค้าสำเร็จรูปจากซัพพลายเออร์หลายราย รับเข้าเป็น **ล็อต (เลขล็อต + วันหมดอายุ)** กระจายให้สาขาตาม **รอบส่ง** โดยหยิบสินค้าแบบ **FEFO (หมดอายุก่อนออกก่อน)** สาขาขายปลีก/ส่ง · ไม่มีสายการผลิตในระบบ
+> เอกสาร SDLC ชุด v3: `../donut-ops-spec-v3/` (01–06)
 
 ## Live demo
 
-**https://donut-ops-two.vercel.app** — deploy บน Vercel + ฐานข้อมูล Neon (PostgreSQL)
+**https://donut-ops-two.vercel.app** — ปัจจุบันเป็น **v2 (ศูนย์ผลิต)** · v3 ทำงานบน branch `v3-dc` ยังไม่ deploy (รอคำสั่ง)
 
-login ได้ทันทีด้วยบัญชีทดลองด้านล่าง (รหัส `123456`) · ทดสอบบน live ผ่าน **18/18** (login, รายงาน, export Excel, RBAC, data scope, การแจ้งเตือนรายบทบาท)
+## Tech Stack
 
-> หมายเหตุ: Neon แผนฟรีจะ **พัก (suspend) เมื่อไม่ใช้ ~5 นาที** — เข้าครั้งแรกอาจรอ 2–5 วินาทีให้ฐานข้อมูลตื่น
+Next.js 14 (App Router) · TypeScript · Tailwind CSS + shadcn/ui (Clean Minimal mono, Light/Dark) · lucide-react · Prisma · PostgreSQL 16 · NextAuth (RBAC 7 บทบาท + outlet scope บังคับ backend) · TanStack Query · Recharts · Zod · exceljs · swagger-ui-dist · Docker Compose
 
-## Tech Stack (full-stack Next.js)
-
-Next.js 14 (App Router) · TypeScript · **Tailwind CSS + shadcn/ui** (Clean Minimal, Light/Dark) · **lucide-react** icons · Prisma · PostgreSQL 16 · NextAuth (RBAC + outlet scope) · TanStack Query · Recharts · Zod · exceljs · Docker Compose
-
-## วิธีรัน (แนะนำ) — คำสั่งเดียว
+## วิธีรัน — คำสั่งเดียว
 
 ```bash
 docker compose up -d --build
 ```
 
-เปิด http://localhost:3000 (ครั้งแรก ~1–2 นาที: build → sync schema → seed อัตโนมัติ)
+| บริการ | URL | หมายเหตุ |
+| --- | --- | --- |
+| แอป | http://localhost:3000 | ครั้งแรก ~1–2 นาที: build → sync schema → seed อัตโนมัติ |
+| pgAdmin4 | http://localhost:5050 | desktop mode (ไม่ต้อง login) · server "DonutOps Postgres" ลงทะเบียน sẵn — connect ใช้รหัส `donut` |
+| Swagger UI | http://localhost:3000/api-docs | ต้อง login ก่อน · สเปก JSON ที่ `/api/v1/openapi` |
+| Postgres | host port **5433** | user/pass `donut`/`donut` db `donutops` (ไม่ชนโปรเจกต์อื่น) |
 
-- app = พอร์ต **3000** · postgres = host **5433** (ไม่ชนโปรเจกต์อื่น)
+> schema เปลี่ยนจาก v2 มาก — ถ้าเคยรัน v2 ให้ `docker compose down -v` ก่อน up เพื่อล้าง volume เก่า
 
 ## วิธีรันแบบ Dev (hot reload)
 
@@ -33,122 +35,88 @@ npx prisma db push && npx tsx prisma/seed.ts
 npm run dev
 ```
 
-## Deploy ขึ้น Vercel + Neon (Postgres บนคลาวด์)
+## โมดูลหลัก (v3)
 
-> GitHub Pages ใช้ไม่ได้ (โปรเจกต์มี API routes + ฐานข้อมูล ต้องมี server) — GitHub เป็นแค่แหล่งโค้ด แล้วให้ Vercel pull ไป build
+- **รับเข้าสินค้า (DC)** — `/receiving`: สร้าง PO สินค้าสำเร็จ (ราคาซื้อเติมอัตโนมัติจากตารางราคาซัพพลายเออร์) → อนุมัติ → **รับเข้าเป็น lot** (บังคับเลขล็อต + วันหมดอายุอนาคต, รับซ้ำ = 409)
+- **สต๊อก lot-level** — `/stock` 3 แท็บ: ยอดรวม / ราย lot (อายุคงเหลือเป็น pill สี) / ประวัติ movement อ้าง lot · invariant `Stock.qty = ผลรวม lot` ตรวจได้ใน System Console
+- **FEFO ทุกการจ่ายออก** — ส่ง/ขาย/waste ระบบเลือก lot หมดอายุก่อนเสมอ · **บล็อก lot หมดอายุ** (LOT_EXPIRED) · กัน race ด้วย conditional update ใน transaction
+- **ส่งสินค้า (DO)** — DC → สาขา: ส่งแล้วสาขาได้ **lot เดิม อายุเดิม** · ตรวจรับกรอกจำนวนจริง ส่วนต่างเป็น waste ของ DC คิดต้นทุนตาม lot ที่หายจริง
+- **รอบส่ง (Delivery Trip)** — `/trips`: 1 เที่ยว = หลาย DO ตามสายทาง · ออกรอบ = ส่งทุกใบใน transaction เดียว (ใบใดของไม่พอ ทั้งรอบไม่ออก) · จบรอบเมื่อทุกใบตรวจรับแล้ว
+- **สั่งสินค้า (StockRequest)** — ร้านสร้างเอง (MANUAL) หรือ **ระบบร่างให้ (AUTO)** จากกฎเติมสต๊อก → DC อนุมัติเป็น DO / ปฏิเสธ
+- **เติมสต๊อกอัตโนมัติ** — `/replenishment`: กฎ min/max ต่อสาขา×สินค้า · คำแนะนำ = max − คงเหลือ − ของกำลังมา (SR ค้าง + DO ยังไม่รับ) · เลือกรายการแล้วร่าง SR(AUTO) ได้ในคลิกเดียว ไม่สร้างซ้ำของค้าง
+- **ขาย / POS** — ราคาปลีก + โปร "ซื้อ 10 แถม 1" + **scan barcode** · ตัดสต๊อก FEFO · VOID คืนสต๊อกเข้า lot เดิม
+- **ขายส่ง (Wholesale)** — ลูกค้า/ตัวแทน + ราคาส่ง
+- **ของเสีย (Waste)** — ระบุ lot หรือให้ระบบเลือก FEFO · คิดมูลค่าจากต้นทุน lot จริง
+- **พยากรณ์** — ฝังแดชบอร์ด DC: "แนะนำสั่งซื้อ" = ยอดขายเฉลี่ย × (lead time + 7 วัน) + เผื่อ 12% − คงเหลือ − PO ค้าง · แดชบอร์ดร้าน: สินค้าต่ำกว่า min
+- **รายงาน** — summary / network (เพิ่ม lot ใกล้หมดอายุรายสาขา) / executive cockpit / **expiring (มูลค่าของใกล้หมดอายุแยก DC/สาขา)** / export Excel (ชีทสรุป + เครือข่าย + **ล็อตใกล้หมดอายุ**, scope บังคับ)
+- **แดชบอร์ดแยกบทบาท** — HQ_ADMIN = System Console (สุขภาพระบบ + integrity Stock=Σ lot + งานค้าง + audit), EXECUTIVE = cockpit read-only, ที่เหลือ = สรุปงานของตัวเอง
+- **แจ้งเตือนตามบทบาท** — low stock / expiring / SR-DO-PO ค้าง / ระบบร่างใบขอ + LINE mock
+- **ข้อมูลหลัก** — สาขา/แฟรนไชส์ซี/หน่วย/หมวด/ซัพพลายเออร์ + **ราคาซื้อต่อสินค้า** / สินค้า (sku, barcode, ทุน, ปลีก, ส่ง, แพ็ค, อายุเก็บ) / โปรโมชั่น + Import Excel (สินค้า)
+- **จัดการผู้ใช้** — roster จัดกลุ่มตามสถานที่ (ส่วนกลาง → DC → จังหวัด → ร้าน), soft delete + กู้คืน, สถานะทำงาน/ลาออก/เลิกจ้าง, กฎ HQ_ADMIN 1 คน + ผู้จัดการ 1 คน/ร้าน
+- **API Docs (Swagger)** — `/api-docs` (เมนูเฉพาะ HQ_ADMIN) ครอบคลุมทุก endpoint + schema + error codes
+- ทุกตารางมี pagination · ทุกเอกสารระบุผู้สร้าง/อนุมัติ/ส่ง/รับ · ทุก mutation มี audit
 
-**1) สร้างฐานข้อมูลบน Neon** ([console.neon.tech](https://console.neon.tech))
-- New Project → ตั้งชื่อ เช่น `donutops` → region เลือกใกล้ไทย (Singapore)
-- เปิด **Connection Details** → คัดลอก **pooled** connection string (hostname มี `-pooler`)
+## บทบาท (RBAC 7)
 
-**2) สร้าง schema + ข้อมูลตัวอย่างจากเครื่องเรา** (Neon ไม่รัน seed ตอน boot)
-
-```bash
-# Windows PowerShell
-$env:DATABASE_URL="postgresql://USER:PASS@ep-xxxx-pooler.ap-southeast-1.aws.neon.tech/neondb?sslmode=require&pgbouncer=true&connection_limit=1"
-npx prisma db push
-npx tsx prisma/seed.ts
-```
-
-- `sslmode=require` จำเป็น (Neon บังคับ TLS)
-- `pgbouncer=true` จำเป็นตอน seed/migrate ผ่าน connection pool
-- ถ้า seed error เรื่อง prepared statement → สลับไปใช้ **direct** URL ชั่วคราว แล้วกลับมาใช้ pooled ใน Vercel
-
-**3) Import เข้า Vercel** ([vercel.com/new](https://vercel.com/new))
-- เลือก repo `mufo27/donut-ops` → Framework: **Next.js** (ตรวจเจออัตโนมัติ) → Build/Install/Output ใช้ค่า default
-- ตั้ง **Environment Variables** (Production + Preview):
-
-| ชื่อ | ค่า |
+| บทบาท | ขอบเขต |
 | --- | --- |
-| `DATABASE_URL` | pooled URL จากข้อ 2 (ใส่ `?sslmode=require&pgbouncer=true&connection_limit=1`) |
-| `NEXTAUTH_SECRET` | ค่า random 32+ ตัว — `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
-| `NEXTAUTH_URL` | `https://<project>.vercel.app` (ใส่หลัง deploy ครั้งแรกแล้ว re-deploy) |
+| HQ_ADMIN (คนเดียว) | ทั้งเครือข่าย + ตั้งค่าระบบ |
+| EXECUTIVE | cockpit ทั้งเครือข่าย (อ่านอย่างเดียว) |
+| NETWORK_MANAGER | สาขาในจังหวัดที่ดูแล · อนุมัติ PO |
+| DC_STAFF | ศูนย์กระจายสินค้า: ซื้อ/รับเข้า lot/อนุมัติใบขอ/หยิบ FEFO/รอบส่ง |
+| STORE_MANAGER | ร้านที่ตนประจำ (1 คน/ร้าน): ขอสินค้า/ตั้งกฎ min/max/ตรวจรับ/ขายปลีก+ส่ง/waste |
+| CASHIER | POS + ตรวจรับ ล็อก 1 สาขา |
+| ACCOUNTANT | รายงาน + รายจ่ายทั้งเครือข่าย |
 
-- กด **Deploy** — `npm run build` ใน repo already = `prisma generate && next build`
-
-**4) หลัง deploy เสร็จ** → เปิด `NEXTAUTH_URL` แล้ว login ด้วยบัญชีทดลอง (ตารางข้างล่าง)
-
-### ปัญหาที่เจอบ่อย
-
-| อาการ | สาเหตุ / วิธีแก้ |
-| --- | --- |
-| `Can't reach database server` / `P1001` | ใช้ URL ที่ไม่มี `sslmode=require` หรือใช้ hostname ที่ไม่ใช่ pooler จากนอก VPC |
-| `Unknown binary target` ตอน build | Prisma 5.x ใช้ได้แค่ `rhel-openssl-3.0.x` / `linux-arm64-openssl-3.0.x` (ชื่อ `rhel-linux-x64` มีใน Prisma 6 เท่านั้น) |
-| Function ล่ม/timeout ที่หน้ารายงาน | ใส่ `export const maxDuration = 60` ไว้ใน route หนักแล้ว (reports/*, admin/console) — ถ้ายังช้าให้ลดช่วงวันที่ในหน้า |
-| login เด้งกลับหน้า Login ตลอด | `NEXTAUTH_URL` ไม่ตรงโดเมนจริง หรือ `NEXTAUTH_SECRET` เปลี่ยนระหว่าง session (แก้ env แล้ว redeploy) |
-| ข้อมูลหายหลังสร้าง project ใหม่ | ต้องรัน seed เองทุกครั้ง (Vercel ไม่รัน entrypoint ของ Dockerfile) |
-
-**หมายเหตุสำหรับ demo:** Neon แผนฟรีจะ **suspend project เมื่อไม่ใช้ ~5 นาที** → request แรกช้าลง และ **Hobby plan ของ Vercel มีข้อจำกัด bandwidth/ชั่วโมง function** ถ้าเดโมแล้วช้า ให้ redeploy หรืออัปเกรด
+scope บังคับที่ backend ทุก endpoint — ขอข้ามสาขาได้ 403 OUT_OF_SCOPE
 
 ## บัญชีทดลอง (รหัสผ่าน `123456`)
 
-| บทบาท              | อีเมล                                          | ขอบเขตข้อมูล (data scope)                                                          | สลับสาขา       |
-| ------------------ | --------------------------------------------- | -------------------------------------------------------------------------------- | ------------- |
-| HQ_ADMIN (คนเดียว)  | admin@ (ณัฐพล ศรีอุดม)                       | ทุกสาขา + ตั้งค่าระบบ                                                                | ✅ ทุกสาขา     |
-| EXECUTIVE (ผู้บริหาร) | exec@ (อานนท์ กิตติวรกุล)                    | ภาพรวม/รายงานทั้งเครือข่าย (read-only)                                               | ✅ ทุกสาขา     |
-| NETWORK_MANAGER    | manager@ ปิยะพงษ์ (อุดรธานี) / manager2@ จันทร์เพ็ญ (ขอนแก่น) | เฉพาะสาขาในจังหวัดที่ตัวเองดูแล                                                        | ✅ เฉพาะในโซน |
-| HUB_PRODUCTION     | produce@ สมโภชน์ / produce2@ วรชัย             | ศูนย์ผลิต (จัดซื้อ/ผลิต/ส่ง)                                                             | ล็อกที่ hub      |
-| STORE_MANAGER      | sm-ud-01@ วิไล / sm-ud-02@ ประสิทธิ์ / sm-kk-01@ กานดา / sm-kk-02@ ธีรพงษ์ | ผู้จัดการร้าน — สั่งสินค้าจาก hub, รับของ, ขายปลีก/ส่ง, เช็คสต๊อก เฉพาะร้านที่ตนประจำ (1 คน/ร้าน) | ล็อกร้านเดียว    |
-| พนักงาน (CASHIER)   | cashier@ อรุณี / cashier-ud-02@ กมลชนก / cashier-kk-01@ ศิริพร / cashier-kk-02@ บุญมี | POS / ตรวจรับ ของสาขาเดียว (1 บัญชี/ร้าน)                                          | ล็อกสาขาเดียว   |
-| ACCOUNTANT         | account@ สุนิสา                                 | รายงาน + ค่าใช้จ่ายทั้งเครือข่าย                                                        | ✅ ทุกสาขา     |
-| ลาออก (ตัวอย่าง)    | account2@ ทิพวรรณ                              | สถานะ **ลาออก** + วันที่สิ้นสุด → ล็อกอินไม่ได้ แต่ประวัติเดิมยังอ้างอิงได้                  | —             |
-| พักใช้งาน (ตัวอย่าง) | cashier-ud-01-old@ จันทรา                     | **soft delete** → ซ่อนจากตารางผู้ใช้ ไปโผล่แท็บ "พักใช้งาน" กู้คืนได้                | —             |
+| บทบาท | อีเมล |
+| --- | --- |
+| ผู้ดูแลระบบ | admin@donutops.test (ณัฐพล ศรีอุดม) |
+| ผู้บริหาร | exec@donutops.test (อานนท์ กิตติวรกุล) |
+| ฝ่ายบัญชี | account@donutops.test (สุนิสา แสงจันทร์) |
+| เจ้าหน้าที่ DC | produce@donutops.test (สมโภชน์ ขันติโย) / produce2@donutops.test (สายันต์ โสภา) |
+| ผู้จัดการเขต | manager@donutops.test (อุดรธานี) / manager2@donutops.test (ขอนแก่น) |
+| ผู้จัดการร้าน | sm-ud-01@ / sm-ud-02@ / sm-kk-01@ / sm-kk-02@donutops.test |
+| พนักงาน | cashier@ / cashier-ud-02@ / cashier-kk-01@ / cashier-kk-02@donutops.test |
+| ลาออก (ตัวอย่าง) | account2@donutops.test — ล็อกอินไม่ได้ ประวัติยังอ้างอิงได้ |
+| พักใช้งาน (ตัวอย่าง) | cashier-old@donutops.test — soft delete กู้คืนได้ |
 
-> รวม 17 บัญชี = ทำงาน 15 · ลาออก 1 · พักใช้งาน 1 · ทุกบัญชีมีข้อมูลบุคลากร: ชื่อ-สกุล, เบอร์โทร, วุฒิการศึกษา, วันที่เริ่มงาน, วันที่สิ้นสุด
+รวม 17 บัญชี · seed: DC 1 + สาขา 4 (2 จังหวัด) + ซัพพลายเออร์ 5 + สินค้า 24 SKU 5 หมวด + ยอดขาย 60 วัน (2,599 บิล) + lot หลายอายุ + รอบส่ง + กฎ min/max + ใบขอ AUTO ค้าง
 
-> **หลักการ scope:** บังคับที่ backend เสมอ (API กรองตาม `scopeOutlets` — ขอข้ามสาขาได้ 403) ตัวสลับสาขาแสดงเฉพาะสาขาในสิทธิ์ และถ้ามีสาขาเดียวจะล็อกเป็น label ไม่ให้สลับ
+## Deploy ขึ้น Vercel + Neon
 
-## โมดูล (v2 — เครือข่ายสาขาและศูนย์ผลิต hub-and-spoke)
+> ทำเมื่อมีคำสั่งเท่านั้น — ลำดับ: สร้าง Neon project → `prisma db push` + seed ผ่าน direct URL → import repo เข้า Vercel → ตั้ง env
 
-- **แดชบอร์ดแยกตามบทบาท** — HQ_ADMIN = System Console (สุขภาพระบบ/ความครบถ้วนข้อมูล/งานค้าง/audit), บทบาทอื่น = สรุปงานของตัวเอง (ร้าน/โซน/ศูนย์ผลิต/การเงิน)
-- **ภาพรวมผู้บริหาร (Executive Cockpit)** — หน้า `/executive` อ่านอย่างเดียว เปิดมาเห็น "ทุกสาขา (เครือข่าย)" แล้ว drill รายสาขาได้: P&L ย่อ (ขาย−COGS−waste−ค่าใช้จ่าย=กำไรดำเนินงาน), จัดอันดับสาขา + %โตเทียบช่วง, margin รายเมนู, สัดส่วนช่องทาง/หมวด, **Insights แนะนำอัตโนมัติ**, alerts (ใกล้หมด/ขาดสต๊อก/รออนุมัติ), Export
-- **ขาย / POS** — ราคาสินค้าปลีก + **Promotion ซื้อ X แถม Y** คำนวณอัตโนมัติ, ตัดสต๊อก
-- **ขายส่ง (Wholesale)** — ลูกค้า/ตัวแทน + **ราคาส่ง** + ใบสั่งส่ง (ขายโดยร้าน; บัญชีดูเป็นลูกหนี้)
-- **ส่งสินค้า (Dispatch/DO)** — ศูนย์ผลิต → ส่ง (TRANSFER_OUT) → สาขาตรวจรับ (TRANSFER_IN) + จับ variance เป็นสินค้าขนส่ง · รายละเอียดครบ: **ใครสร้าง/ใครส่ง/ใครรับ + รายการสินค้า + ส่วนต่าง** · ตรวจรับกรอกจำนวนจริงรายสินค้า
-- **สั่งสินค้า (StockRequest)** — หน้า `/stock-requests`: ร้านสร้างใบสั่งสินค้า (PENDING) → ศูนย์ผลิตอนุมัติเป็นใบส่งสินค้า  หรือปฏิเสธ → ต่อ flow ส่งสินค้า (ร้านสั่งสินค้าจาก hub เองได้ ตามโมเดลจริง) · แสดงผู้สั่ง/ผู้อนุมัติ/เลข DO ที่แปลง
-- **การผลิต** — batch ที่ hub หักวัตถุดิบตามสูตร (BOM) + แสดงผู้ผลิต
-- **สต๊อก** — แยกสาขา, movement (รวม TRANSFER), ปรับ/stocktake, ใกล้หมดอายุ/ใกล้ขาด
-- **สินค้า (Waste)** — ร้าน/hub บันทึกรายการ + เหตุผล + ผู้บันทึก (เข้า P&L)
-- **รายจ่าย (Expenses)** — บัญชีบันทึกรายจ่ายรายสาขา (ค่าเช่า/ไฟ/แรง/ขนส่ง) + ผู้บันทึก (เข้า P&L)
-- **แดชบอร์ดตามบทบาท** — ร้าน/โซน/ศูนย์ผลิต/การเงิน เห็นสรุปงานของตัวเอง (รวมการ์ดพยากรณ์ "แนะนำผลิตพรุ่งนี้" ที่แดชบอร์ด hub) + **Export Excel** จากแดชบอร์ด
-- **แจ้งเตือนตามบทบาท** — แต่ละบทบาทเห็นเฉพาะรายการที่ถึงตัวเอง (กรองด้วย `roles` + ขอบเขตสาขา) + LINE mock
-- **ข้อมูลหลัก** — สาขา/แฟรนไชส์ซี/หน่วย/หมวด/ซัพพลายเออร์/วัตถุดิบ/สินค้า(2 ราคา)/สูตร/โปรโมชั่น + **Import Excel** — เมนูนี้แสดงเฉพาะ **ผู้ดูแลระบบ** และ **ฝ่ายผลิต** (ฝ่ายผลิตบันทึกวัตถุดิบ/สินค้า/สูตรได้)
-- **จัดการผู้ใช้** — เพิ่ม/แก้ไข/ลบแบบ **soft delete** (พักใช้งาน): บัญชีถูกล็อกอินทันที แต่ข้อมูลอ้างอิงเดิม (ยอดขาย/สต๊อก/audit) ไม่กระทบ · มีแท็บ **พักใช้งาน** + กู้คืน · ฟิลด์บุคลากรครบ (ชื่อ-สกุล, เบอร์โทร, วุฒิการศึกษา, วันที่เริ่ม/วันสิ้นสุด) · สถานะ **ทำงาน / ลาออก / เลิกจ้าง**
-- **หน้าผู้ใช้จัดกลุ่มตามสถานที่ (roster)** — ส่วนกลาง → ศูนย์ผลิต → จังหวัด (ผู้จัดการเขตขึ้นก่อน) → แยก sub-group รายร้าน · เรียง ผู้จัดการร้าน → พนักงาน · แถว 1 บรรทัด (ตัวย่อชื่อ, อีเมล, badge บทบาท, เบอร์โทร, สถานะ) · คนที่ "ทำงาน" ใช้จุดเขียวแทนการพิมพ์คำซ้ำ · ปุ่มรวมในเมนู ⋯ ตอน hover · คลิกแถวเปิด panel รายละเอียด (วุฒิ/วันเริ่ม-สิ้นสุด/สิทธิ์บทบาท) · **pagination ไม่ตัดกลุ่ม**
-- **ตั้งค่า** — บทบาท/สิทธิ์ (RBAC + outlet scope) + Audit
-- **คู่มือใช้งาน** — เอาออกจากแอปแล้ว (ขั้นตอนการทำงาน/การออกแบบทั้งหมดอยู่ใน README + เอกสาร `donut-ops-spec-v2/`)
-- **ทุกตารางมี pagination** (10 รายการ/หน้า + ตัวนับ + เลื่อนหน้า)
+| ชื่อ | ค่า |
+| --- | --- |
+| `DATABASE_URL` | pooled URL (`?sslmode=require&pgbouncer=true&connection_limit=1`) |
+| `NEXTAUTH_SECRET` | random 32+ ตัว |
+| `NEXTAUTH_URL` | `https://<project>.vercel.app` |
 
-## ธีม / ดีไซน์
+ข้อควรระวัง: Prisma 5.x ใช้ binaryTarget `rhel-openssl-3.0.x` · seed ผ่านเครือข่ายต้องใช้ `createMany` เป็นชุด · route หนักตั้ง `maxDuration = 60` · Neon free tier พักเมื่อไม่ใช้ ~5 นาที
 
-- shadcn/ui **Clean Minimal (mono)** — ใช้สีเฉพาะ semantic (สำเร็จ/เตือน/อันตราย) + accent ชมพู–แดงของแบรนด์ (Low stock dot)
-- **Light/Dark** ผ่าน next-themes, ไอคอน lucide ทั้งหมด (ไม่ใช้อิโมจิ)
+## สถานะการทดสอบ (v3)
 
-## ผูกกับ Job Description
-
-ดูตาราง mapping ใน `../donut-ops-spec-v2/01-BRD-SRS.md` (ข้อ 1–9)
-
-## สถานะการทดสอบ
-
-- ✅ `npm run build` ผ่าน (type-check + 16 หน้า + ครบ API)
-- ✅ Unit test logic จัดกลุ่มผู้ใช้ **8/8**: ลำดับกลุ่ม (ส่วนกลาง→ศูนย์ผลิต→อุดรธานี→ขอนแก่น), ไม่ตกหล่น/ไม่ซ้ำ 16 คน, ผู้จัดการเขตอยู่หัวกลุ่ม, ทุกร้านเรียง ผู้จัดการร้าน→พนักงาน, แบ่งหน้าไม่ตัดกลุ่ม, แท็บพักใช้งานจัดกลุ่มได้
-- ✅ E2E บน Docker **28/28**: GET /users คืนฟิลด์ที่ UI ใช้จัดกลุ่มครบ (province/outletType/outlet/region), PATCH แก้เบอร์, DELETE = soft delete → โผล่แท็บพักใช้งาน, กู้คืน, login chips เป็น "บทบาท · ร้าน", sidebar แสดงชื่อ-สกุล + บทบาท·สถานที่, summary/network/cockpit, export + data scope, แจ้งเตือนรายบทบาท, RBAC 403, ทุกหน้า render 200, `/help` 404
-- ✅ E2E **จัดการผู้ใช้ 18/18**: สถานะทำงาน/ลาออก, บัญชีพัก/ลาออกล็อกอินไม่ได้, validate เบอร์/วันที่, ห้ามพักตัวเอง, พักผู้จัดการร้านแล้วตั้งคนใหม่ได้ (กฎนับเฉพาะคนทำงาน), ใช้อีเมลบัญชีที่พัก → 409, กันชนตอนกู้คืน
-- ✅ E2E 39/39 บน Docker: login 7 บัญชี, scope ทุกบทบาท, ลูปสั่งสินค้า→อนุมัติ(ปรับจำนวน)→ส่ง→ตรวจรับ(สต๊อก+ถูกต้อง), รายละเอียดใครสร้าง/ส่ง/รับ, รายจ่าย+สินค้า(พร้อมผู้บันทึก), RBAC ใหม่ (hub ไม่มีขายส่ง/เขียนข้อมูลหลักได้, เขตอ่านอย่างเดียว, บัญชีบันทึกรายจ่าย), กติกา admin เดียว/ผู้จัดการ 1 คนต่อร้าน, ทุกหน้า render 200, ตารางทุกหน้ามี pagination
-- ✅ ยืนยัน UI ทั้ง Light + Dark ผ่านเบราว์เซอร์จริง
-- ✅ `docker compose up` รันได้ (seed อัตโนมัติ)
+- ผ่าน `npm run build` (type-check + 68 routes/pages)
+- ผ่าน E2E smoke บน Docker **14/14**: login 7 บทบาท · PO→อนุมัติ→รับเข้า lot · receive ซ้ำ 409/expiry อดีต 422 · SR→convert (ซ้ำ 409) · dispatch FEFO หยิบ lot เก่าสุดก่อน · เกินสต๊อก INSUFFICIENT_STOCK / เหลือแต่ lot หมดอายุ LOT_EXPIRED · ตรวจรับบางส่วน→variance+waste DC · trip depart ทั้งรอบ/ของไม่พอทั้งรอบไม่ออก · replenishment suggest+generate AUTO (ซ้ำ 422) · POS โปร 10 แถม 1 + barcode · VOID คืน lot เดิม · scope ข้ามสาขา 403 · export xlsx · integrity Stock=Σ lot
+- QA ภาษาไทย: สแกน CJK/เวียดนาม/อิโมจิ ทั้ง src + prisma + เอกสาร v3 = 0 ประเด็น
+- pgAdmin4 (5050) + Swagger (/api-docs) ใช้งานได้เลย
 
 ## โครงสร้าง
 
 ```
-prisma/        schema v2 + seed + wait-db/seed-check
-src/lib/       prisma, auth, rbac, api, crud, stock, pricing, promo, dispatch, forecast, notify, audit, scope, utils, client
-src/components/ui/   shadcn primitives (button/card/input/select/dialog/tabs/table/badge/...)
-src/components/      AppShell, CrudTable, RecipeModal, ImportPanel, Pager, mode-toggle, providers
-src/app/(auth)/login · (dashboard)/{executive,pos,dispatch,stock-requests,wholesale,production,stock,waste,expenses,master,promotions,audit,settings,notifications,help}
+prisma/        schema v3 (StockLot/Trip/ReplenishmentRule/SupplierProduct) + seed + wait-db/seed-check
+docker/        pgadmin-servers.json (pre-register Postgres)
+src/lib/       prisma, auth, rbac, api, crud, stock (lot), fefo, dispatch, trip, replenish, forecast, pricing, promo, notify, audit, scope, openapi, utils, client
+src/components/      AppShell, CrudTable, SupplierPrices, ImportPanel, AdminConsole, Pager, mode-toggle, providers
+src/app/(auth)/login · (dashboard)/{executive,pos,receiving,trips,replenishment,dispatch,stock-requests,wholesale,stock,waste,expenses,master,promotions,audit,settings,notifications}
+src/app/api-docs     Swagger UI · src/app/api/v1/openapi  สเปก OpenAPI 3.0
 src/app/api/v1/      REST handlers (ตรวจ RBAC + outlet scope ทุกตัว)
 ```
 
 ## เอกสาร SDLC
 
-`../donut-ops-spec-v2/` (01–06) ผ่าน gate → โค้ดชุดนี้
+`../donut-ops-spec-v3/` (01 BRD/SRS · 02 ERD/Permission · 03 Architecture · 04 API Contract · 05 Wireframe · 06 Roadmap/Test matrix) — ผ่าน gate แล้วจึงโค้ด · ชุด v2 เก็บไว้ที่ `../donut-ops-spec-v2/`

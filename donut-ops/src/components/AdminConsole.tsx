@@ -263,13 +263,13 @@ export function AdminConsole() {
             <div className="grid grid-cols-3 gap-3 text-center">
               {[
                 ["สินค้า", c.products],
-                ["วัตถุดิบ", c.ingredients],
                 ["หน่วยนับ", c.units],
                 ["หมวดหมู่", c.categories],
                 ["ซัพพลายเออร์", c.suppliers],
                 ["สาขา", c.outlets],
                 ["แฟรนไชส์ซี", c.franchisees],
                 ["บทบาท", c.roles],
+                ["ผู้ใช้", c.users],
                 ["บันทึกทั้งหมด", c.totalMaster],
               ].map(([l, v]: any) => (
                 <div key={l} className="rounded-lg border p-2.5">

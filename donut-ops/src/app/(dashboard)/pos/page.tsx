@@ -11,7 +11,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Search, Plus, Minus, Trash2, ShoppingCart, Tag } from "lucide-react";
+import { Search, Plus, Minus, Trash2, ShoppingCart, Tag, ScanBarcode } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/client";
 import { useOutlet } from "@/hooks/useOutlet";
@@ -22,6 +22,7 @@ export default function PosPage() {
   const outlet = useOutlet();
   const qc = useQueryClient();
   const [q, setQ] = useState("");
+  const [barcode, setBarcode] = useState("");
   const [cart, setCart] = useState<
     Record<string, { product: any; qty: number }>
   >({});
@@ -34,7 +35,7 @@ export default function PosPage() {
   const { data: stock } = useQuery({
     queryKey: ["stock", outlet, "PRODUCT"],
     queryFn: () =>
-      api(`/stock?itemType=PRODUCT${outlet ? `&outletId=${outlet}` : ""}`),
+      api(`/stock${outlet ? `?outletId=${outlet}` : ""}`),
   });
   const { data: preview } = useQuery({
     queryKey: [
@@ -91,6 +92,18 @@ export default function PosPage() {
     onError: (e: any) => toast.error(e.message),
   });
 
+  const scanBarcode = async () => {
+    const code = barcode.trim();
+    if (!code) return;
+    try {
+      const p = await api(`/products/lookup?barcode=${encodeURIComponent(code)}`);
+      add(p);
+      setBarcode("");
+    } catch (e: any) {
+      toast.error(e.message || "ไม่พบสินค้าจาก barcode นี้");
+    }
+  };
+
   const add = (p: any) => {
     if (!outlet) return toast.error("เลือกสาขาก่อน (มุมซ้ายบน)");
     setCart((c) => ({
@@ -109,8 +122,18 @@ export default function PosPage() {
   return (
     <div className="grid lg:grid-cols-12 gap-4">
       <Card className="lg:col-span-8">
-        <div className="flex items-center justify-between border-b px-5 py-3.5">
+        <div className="flex items-center justify-between border-b px-5 py-3.5 gap-3 flex-wrap">
           <div className="font-semibold text-sm">ขาย / POS</div>
+          <div className="relative w-48">
+            <ScanBarcode className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              className="pl-9"
+              placeholder="scan barcode + Enter"
+              value={barcode}
+              onChange={(e) => setBarcode(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && scanBarcode()}
+            />
+          </div>
           <div className="relative w-56">
             <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
             <Input

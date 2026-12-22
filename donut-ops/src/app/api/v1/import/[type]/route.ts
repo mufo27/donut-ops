@@ -27,8 +27,7 @@ function rowsToObjs(ws: ExcelJS.Worksheet) {
 export const POST = handler(async (req: Request) => {
   const url = new URL(req.url);
   const raw = url.pathname.split("/").pop()?.toUpperCase() ?? "";
-  const type =
-    raw === "INGREDIENTS" ? "INGREDIENT" : raw === "PRODUCTS" ? "PRODUCT" : raw;
+  const type = raw === "PRODUCTS" ? "PRODUCT" : raw;
   const user = await requirePerm("master.write");
   const form = await req.formData();
   const file = form.get("file") as File | null;
@@ -45,35 +44,18 @@ export const POST = handler(async (req: Request) => {
     const r = rows[i];
     const rowNo = i + 2;
     try {
-      if (type === "INGREDIENT") {
-        if (!r.name) throw new Error("ไม่มีชื่อ");
-        let unit = await prisma.unit.findUnique({
-          where: { name: String(r.unit ?? "ชิ้น") },
-        });
-        if (!unit)
-          unit = await prisma.unit.create({
-            data: { name: String(r.unit ?? "ชิ้น") },
-          });
-        const exists = await prisma.ingredient.findFirst({
-          where: { name: String(r.name) },
-        });
-        if (exists) throw new Error(`มี "${r.name}" แล้ว`);
-        await prisma.ingredient.create({
-          data: {
-            name: String(r.name),
-            unitId: unit.id,
-            costPerUnit: Number(r.costPerUnit ?? 0),
-            reorderQty: Number(r.reorderQty ?? 0),
-            shelfLifeDays: Number(r.shelfLifeDays ?? 30),
-          },
-        });
-        okRows++;
-      } else if (type === "PRODUCT") {
+      if (type === "PRODUCT") {
         if (!r.sku || !r.name) throw new Error("ต้องมี sku และ name");
         const dup = await prisma.product.findUnique({
           where: { sku: String(r.sku) },
         });
         if (dup) throw new Error(`SKU "${r.sku}" ซ้ำ`);
+        if (r.barcode) {
+          const dupBar = await prisma.product.findUnique({
+            where: { barcode: String(r.barcode) },
+          });
+          if (dupBar) throw new Error(`barcode "${r.barcode}" ซ้ำ`);
+        }
         let cat = await prisma.category.findUnique({
           where: { name: String(r.category ?? "ทั่วไป") },
         });
@@ -85,14 +67,18 @@ export const POST = handler(async (req: Request) => {
         await prisma.product.create({
           data: {
             sku: String(r.sku),
+            barcode: r.barcode ? String(r.barcode) : null,
             name: String(r.name),
             categoryId: cat.id,
+            costPrice: Number(r.costPrice ?? 0),
             retailPrice: retail,
             wholesalePrice: Number(r.wholesalePrice ?? retail * 0.85),
+            packSize: Number(r.packSize ?? 1),
+            shelfLifeDays: Number(r.shelfLifeDays ?? 30),
           },
         });
         okRows++;
-      } else throw new ApiError("VALIDATION", "รองรับ INGREDIENT / PRODUCT");
+      } else throw new ApiError("VALIDATION", "รองรับเฉพาะ PRODUCT");
     } catch (e: any) {
       errors.push({ row: rowNo, message: e.message });
     }

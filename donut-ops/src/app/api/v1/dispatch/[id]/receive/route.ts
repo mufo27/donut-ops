@@ -21,11 +21,13 @@ export const POST = handler(
     });
     if (!doRec) throw new ApiError("NOT_FOUND", "ไม่พบใบส่งสินค้า", 404);
     if (doRec.status !== "DISPATCHED")
-      throw new ApiError("VALIDATION", "ต้องส่งสินค้าก่อนตรวจรับ");
+      throw new ApiError("IDEMPOTENT_CONFLICT", "ต้องส่งสินค้าก่อนตรวจรับ (ตรวจรับซ้ำไม่ได้)", 409);
     assertScope(user, doRec.toOutletId);
     const merged = doRec.items.map((i) => ({
+      id: i.id,
       productId: i.productId,
       qty: i.qty,
+      lotAllocations: i.lotAllocations,
       qtyReceived:
         items.find((x) => x.productId === i.productId)?.qtyReceived ?? 0,
     }));

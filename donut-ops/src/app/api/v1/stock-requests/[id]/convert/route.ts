@@ -24,11 +24,13 @@ export const POST = handler(
       include: { items: true },
     });
     if (!rec) throw new ApiError("NOT_FOUND", "ไม่พบใบสั่งสินค้า", 404);
+    if (rec.status === "CONVERTED")
+      throw new ApiError("IDEMPOTENT_CONFLICT", "แปลงเป็นใบส่งไปแล้ว ทำซ้ำไม่ได้", 409);
     if (rec.status !== "PENDING")
-      throw new ApiError("VALIDATION", "อนุมัติได้เฉพาะสถานะรอดำเนินการ");
+      throw new ApiError("VALIDATION", "อนุมัติได้เฉพาะสถานะรอดำเนินการ", 422);
     // ต้องเป็น hub ที่รับใบสั่งนี้ (global ผ่านได้)
     if (user.scopeOutlets && !user.scopeOutlets.includes(rec.hubId))
-      throw new ApiError("OUT_OF_SCOPE", "ไม่ใช่ใบสั่งสินค้าศูนย์ผลิตของคุณ", 403);
+      throw new ApiError("OUT_OF_SCOPE", "ไม่ใช่ใบสั่งสินค้าศูนย์กระจายสินค้าของคุณ", 403);
 
     const approved = (it: { productId: string; qty: any }) => {
       const a = body.items?.find(

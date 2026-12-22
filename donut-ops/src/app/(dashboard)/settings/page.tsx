@@ -65,7 +65,7 @@ const ROLE_ORDER = [
   "HQ_ADMIN",
   "EXECUTIVE",
   "NETWORK_MANAGER",
-  "HUB_PRODUCTION",
+  "DC_STAFF",
   "STORE_MANAGER",
   "CASHIER",
   "ACCOUNTANT",
@@ -88,7 +88,7 @@ function useGroupPages(groups: UserGroup[], minPer = 10) {
 const EDUCATION = ["ม.6 / เท่าเทียม", "ปวช.", "ปวส.", "ป.ตรี", "ป.โท", "อื่น ๆ"];
 
 // บทบาทที่ต้องผูกสาขาที่ประจำ (ใช้สลับการแสดงฟิลด์สาขาในฟอร์ม)
-const OUTLET_ROLES = ["STORE_MANAGER", "CASHIER", "HUB_PRODUCTION"];
+const OUTLET_ROLES = ["STORE_MANAGER", "CASHIER", "DC_STAFF"];
 
 function isoDate(v: any) {
   if (!v) return "";

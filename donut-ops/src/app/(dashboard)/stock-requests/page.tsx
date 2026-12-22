@@ -40,7 +40,7 @@ export default function StockRequestsPage() {
   const perms = (session?.user as any)?.permissions ?? [];
   const role = (session?.user as any)?.roleName as string;
   const canCreate = hasPerm(perms, "stockrequest.write");
-  const isHub = role === "HUB_PRODUCTION" || role === "HQ_ADMIN";
+  const isHub = role === "DC_STAFF" || role === "HQ_ADMIN";
 
   const [tab, setTab] = useState<"PENDING" | "ALL">("PENDING");
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -54,7 +54,7 @@ export default function StockRequestsPage() {
     queryFn: () => api("/stock-requests"),
   });
   const { data: products } = useQuery({ queryKey: ["products"], queryFn: () => api("/products") });
-  const { data: hubStock } = useQuery({ queryKey: ["hub-stock"], queryFn: () => api("/stock?itemType=PRODUCT"), enabled: isHub });
+  const { data: hubStock } = useQuery({ queryKey: ["hub-stock"], queryFn: () => api("/stock"), enabled: isHub });
   // key = outletId:productId — กันสต๊อกคนละสาขาปนกัน (admin เห็นหลาย outlet)
   const stockByKey: Record<string, number> = {};
   (hubStock ?? []).forEach((s: any) => { if (s.productId) stockByKey[`${s.outletId}:${s.productId}`] = s.qty; });
@@ -99,8 +99,8 @@ export default function StockRequestsPage() {
             {isHub
               ? "สาขาสั่งสินค้าเข้ามา → คุณอนุมัติเป็นใบส่งสินค้า → ส่ง → สาขาตรวจรับ"
               : canCreate
-                ? "เลือกสินค้าที่ร้านต้องการ → ส่งไปศูนย์ผลิต → ศูนย์อนุมัติแล้วส่งมา → กดตรวจรับ"
-                : "ติดตามใบสั่งสินค้าสาขาในโซน — ศูนย์ผลิตเป็นผู้อนุมัติและจัดส่ง"}
+                ? "เลือกสินค้าที่ร้านต้องการ → ส่งไปศูนย์กระจายสินค้า → ศูนย์อนุมัติแล้วส่งมา → กดตรวจรับ"
+                : "ติดตามใบสั่งสินค้าสาขาในโซน — ศูนย์กระจายสินค้าเป็นผู้อนุมัติและจัดส่ง"}
           </p>
         </div>
         {canCreate && (
@@ -218,7 +218,7 @@ export default function StockRequestsPage() {
       {/* สร้างใบสั่งสินค้า */}
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
-          <DialogHeader><DialogTitle>สั่งสินค้าเข้าร้าน</DialogTitle><DialogDescription>เลือกสินค้าและจำนวนที่ต้องการ ระบบส่งไปที่ศูนย์ผลิตที่สาขาสังกัด</DialogDescription></DialogHeader>
+          <DialogHeader><DialogTitle>สั่งสินค้าเข้าร้าน</DialogTitle><DialogDescription>เลือกสินค้าและจำนวนที่ต้องการ ระบบส่งไปที่ศูนย์กระจายสินค้าที่สาขาสังกัด</DialogDescription></DialogHeader>
           <div className="space-y-2">
             <label className="text-sm font-medium">รายการสินค้า</label>
             {form.items.map((it: any, i: number) => (
@@ -244,7 +244,7 @@ export default function StockRequestsPage() {
         </DialogContent>
       </Dialog>
 
-      {/* อนุมัติเป็นใบส่ง (ศูนย์ผลิต) */}
+      {/* อนุมัติเป็นใบส่ง (ศูนย์กระจายสินค้า) */}
       <Dialog open={!!approve} onOpenChange={(o) => !o && setApprove(null)}>
         <DialogContent>
           <DialogHeader>

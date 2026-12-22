@@ -47,7 +47,7 @@ export const GET = handler(async (req: Request) => {
   const grossProfit = revenue - cogsTotal;
   const wastes = await prisma.wasteLog.findMany({
     where: { createdAt: { gte: from, lte: to }, ...filter },
-    include: { product: true, ingredient: true },
+    include: { product: true },
   });
   const wasteValue = wastes.reduce((s, w) => s + num(w.cost), 0);
   const wasteByProduct: Record<
@@ -55,48 +55,49 @@ export const GET = handler(async (req: Request) => {
     { name: string; qty: number; cost: number }
   > = {};
   for (const w of wastes) {
-    const n = w.product?.name ?? w.ingredient?.name ?? "-";
+    const n = w.product?.name ?? "-";
     wasteByProduct[n] = wasteByProduct[n] || { name: n, qty: 0, cost: 0 };
     wasteByProduct[n].qty += num(w.qty);
     wasteByProduct[n].cost += num(w.cost);
   }
-  const stockRows = await prisma.stock.findMany({
-    where: { itemType: "INGREDIENT", ...filter },
-    include: { ingredient: { include: { unit: true } } },
+  // มูลค่าคงคลัง + ใกล้หมดอายุ: คิดจาก lot จริง (qty × unitCost)
+  const lotRows = await prisma.stockLot.findMany({
+    where: { qty: { gt: 0 }, ...filter },
+    include: { product: { select: { name: true } } },
   });
   let inventoryValue = 0;
   const lim = Date.now() + 5 * 86400000;
-  const expiring = stockRows
-    .filter(
-      (s) =>
-        s.ingredient &&
-        s.expiryDate &&
-        s.expiryDate.getTime() <= lim &&
-        num(s.qty) > 0,
-    )
-    .map((s) => ({
-      name: s.ingredient!.name,
-      unit: s.ingredient!.unit.name,
-      qty: num(s.qty),
-      expiryDate: s.expiryDate!.toISOString().slice(0, 10),
-      daysLeft: Math.ceil((s.expiryDate!.getTime() - Date.now()) / 86400000),
+  const expiring = lotRows
+    .filter((l) => l.expiryDate.getTime() <= lim)
+    .map((l) => ({
+      name: l.product.name,
+      lotCode: l.lotCode,
+      unit: "ชิ้น",
+      qty: num(l.qty),
+      expiryDate: l.expiryDate.toISOString().slice(0, 10),
+      daysLeft: Math.ceil((l.expiryDate.getTime() - Date.now()) / 86400000),
     }))
     .sort((a, b) => a.daysLeft - b.daysLeft);
-  const lowStock = stockRows
+  for (const l of lotRows) inventoryValue += num(l.qty) * num(l.unitCost);
+  // ต่ำกว่าจุดเติม: เทียบกฎ min/max
+  const rules = await prisma.replenishmentRule.findMany({
+    where: { active: true, ...filter },
+    include: { product: { select: { name: true } } },
+  });
+  const stockRows = await prisma.stock.findMany({ where: filter });
+  const stockMap = new Map(
+    stockRows.map((s) => [`${s.outletId}:${s.productId}`, num(s.qty)]),
+  );
+  const lowStock = rules
     .filter(
-      (s) =>
-        s.ingredient &&
-        num(s.qty) <= num(s.ingredient.reorderQty) &&
-        num(s.qty) >= 0,
+      (r) => (stockMap.get(`${r.outletId}:${r.productId}`) ?? 0) <= num(r.minQty),
     )
-    .map((s) => ({
-      name: s.ingredient!.name,
-      unit: s.ingredient!.unit.name,
-      qty: num(s.qty),
-      reorder: num(s.ingredient!.reorderQty),
+    .map((r) => ({
+      name: r.product.name,
+      unit: "ชิ้น",
+      qty: stockMap.get(`${r.outletId}:${r.productId}`) ?? 0,
+      reorder: num(r.minQty),
     }));
-  for (const s of stockRows)
-    inventoryValue += num(s.qty) * num(s.ingredient?.costPerUnit);
   return ok({
     revenue: +revenue.toFixed(2),
     cogs: +cogsTotal.toFixed(2),

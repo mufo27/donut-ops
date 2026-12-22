@@ -34,7 +34,7 @@ export const POST = handler(async (req: Request) => {
       cogsTotal += num(it.qty) * (cogs[it.productId] || 0);
   }
   const wastes = await prisma.wasteLog.findMany({
-    where: { createdAt: { gte: from, lte: to } },
+    where: { createdAt: { gte: from, lte: to }, ...filter },
   });
   const wasteValue = wastes.reduce((s, w) => s + num(w.cost), 0);
   [
@@ -56,7 +56,13 @@ export const POST = handler(async (req: Request) => {
     { header: "ยอดขาย", key: "rev" },
     { header: "Waste฿", key: "waste" },
   ];
-  const outlets = await prisma.outlet.findMany();
+  const outletWhere =
+    typeof (filter as any).outletId === "string"
+      ? { id: (filter as any).outletId }
+      : (filter as any).outletId?.in
+        ? { id: { in: (filter as any).outletId.in } }
+        : {};
+  const outlets = await prisma.outlet.findMany({ where: outletWhere });
   for (const o of outlets) {
     const rev = orders
       .filter((x) => x.outletId === o.id)
@@ -69,6 +75,40 @@ export const POST = handler(async (req: Request) => {
       type: o.type,
       rev: +rev.toFixed(2),
       waste: +wv.toFixed(2),
+    });
+  }
+  // ชีทล็อตใกล้หมดอายุ (ภายใน 7 วัน รวมหมดอายุแล้ว) — มูลค่าตามต้นทุน lot จริง
+  const ws3 = wb.addWorksheet("ล็อตใกล้หมดอายุ");
+  ws3.columns = [
+    { header: "สาขา", key: "outlet", width: 24 },
+    { header: "สินค้า", key: "name", width: 26 },
+    { header: "เลขล็อต", key: "lot", width: 16 },
+    { header: "หมดอายุ", key: "exp", width: 12 },
+    { header: "คงเหลือ", key: "qty", width: 10 },
+    { header: "ทุน/หน่วย", key: "cost", width: 12 },
+    { header: "มูลค่า", key: "value", width: 12 },
+  ];
+  const expLots = await prisma.stockLot.findMany({
+    where: {
+      qty: { gt: 0 },
+      expiryDate: { lte: new Date(Date.now() + 7 * 86400000) },
+      ...filter,
+    },
+    include: {
+      product: { select: { name: true } },
+      outlet: { select: { name: true } },
+    },
+    orderBy: { expiryDate: "asc" },
+  });
+  for (const l of expLots) {
+    ws3.addRow({
+      outlet: l.outlet.name,
+      name: l.product.name,
+      lot: l.lotCode,
+      exp: l.expiryDate.toISOString().slice(0, 10),
+      qty: num(l.qty),
+      cost: num(l.unitCost),
+      value: +(num(l.qty) * num(l.unitCost)).toFixed(2),
     });
   }
   const buf = await wb.xlsx.writeBuffer();

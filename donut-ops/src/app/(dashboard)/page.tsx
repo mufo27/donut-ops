@@ -29,7 +29,7 @@ import {
   DollarSign,
   Boxes,
   Truck,
-  Factory,
+  Warehouse,
   Receipt,
   Store,
   ClipboardCheck,
@@ -250,10 +250,10 @@ function RoleDashboard({ role }: { role: string }) {
     enabled: canSR,
   });
   const { data: forecast } = useQuery({
-    queryKey: ["forecast-production", outlet],
+    queryKey: ["forecast-purchase", outlet],
     queryFn: () =>
-      api(`/forecast/production${outlet ? `?hubId=${outlet}` : ""}`),
-    enabled: canForecast && role === "HUB_PRODUCTION",
+      api(`/forecast/purchase${outlet ? `?dcId=${outlet}` : ""}`),
+    enabled: canForecast && role === "DC_STAFF",
   });
 
   const dList = (dispatch ?? []) as any[];
@@ -277,7 +277,7 @@ function RoleDashboard({ role }: { role: string }) {
   const title: Record<string, string> = {
     CASHIER: "ร้านของฉัน · กะนี้",
     STORE_MANAGER: "ร้านของฉัน",
-    HUB_PRODUCTION: "ศูนย์ผลิต · วันนี้",
+    DC_STAFF: "ศูนย์กระจายสินค้า · วันนี้",
     NETWORK_MANAGER: "ภาพรวมโซนของฉัน",
     ACCOUNTANT: "ภาพรวมการเงิน",
   };
@@ -300,13 +300,13 @@ function RoleDashboard({ role }: { role: string }) {
             <ShoppingCart /> เปิดหน้าจอขาย (POS)
           </Button>
         )}
-        {role === "HUB_PRODUCTION" && (
+        {role === "DC_STAFF" && (
           <div className="flex gap-2">
             <Button
               variant="outline"
-              onClick={() => router.push("/production")}
+              onClick={() => router.push("/receiving")}
             >
-              <Factory /> บันทึกการผลิต
+              <Warehouse /> รับเข้าสินค้า
             </Button>
             <Button onClick={() => router.push("/dispatch")}>
               สร้างใบส่งสินค้า
@@ -364,12 +364,12 @@ function RoleDashboard({ role }: { role: string }) {
               icon={Truck}
               label="รอตรวจรับ "
               value={fmt(toReceive.length)}
-              sub={<span>จากศูนย์ผลิต</span>}
+              sub={<span>จากศูนย์กระจายสินค้า</span>}
               tone={toReceive.length ? "text-warning" : "text-muted-foreground"}
             />
             <Stat
               icon={Boxes}
-              label="วัตถุดิบใกล้หมด"
+              label="สินค้าใกล้หมดอายุ"
               value={fmt(exp.length)}
               sub={<span>ภายใน 5 วัน</span>}
               tone={exp.length ? "text-warning" : "text-muted-foreground"}
@@ -426,7 +426,7 @@ function RoleDashboard({ role }: { role: string }) {
         )}
         {role === "STORE_MANAGER" && (
           <TaskList
-            title="วัตถุดิบใกล้หมดอายุ"
+            title="สินค้าใกล้หมดอายุ"
             icon={AlertTriangle}
             empty="ไม่มีของใกล้หมด"
             items={exp.map((x) => ({
@@ -440,7 +440,7 @@ function RoleDashboard({ role }: { role: string }) {
           <TaskList
             title="ใบสั่งสินค้าของฉัน"
             icon={ClipboardCheck}
-            empty="ยังไม่มีใบสั่งสินค้า — กดเมนู “สั่งสินค้า” เพื่อสั่งจากศูนย์ผลิต"
+            empty="ยังไม่มีใบสั่งสินค้า — กดเมนู “สั่งสินค้า” เพื่อสั่งจากศูนย์กระจายสินค้า"
             items={srs.slice(0, 5).map((x) => ({
               code: x.code,
               sub: srStatus[x.status] ?? x.status,
@@ -448,7 +448,7 @@ function RoleDashboard({ role }: { role: string }) {
             }))}
           />
         )}
-        {role === "HUB_PRODUCTION" && canSR && (
+        {role === "DC_STAFF" && canSR && (
           <TaskList
             title="ใบสั่งสินค้ารออนุมัติ"
             icon={ClipboardCheck}
@@ -460,19 +460,19 @@ function RoleDashboard({ role }: { role: string }) {
             }))}
           />
         )}
-        {role === "HUB_PRODUCTION" && canForecast && (
+        {role === "DC_STAFF" && canForecast && (
           <TaskList
-            title="แนะนำผลิตพรุ่งนี้ (จากยอดขาย 7 วัน)"
-            icon={Factory}
+            title="แนะนำสั่งซื้อ (จากยอดขาย 7 วัน + lead time)"
+            icon={Warehouse}
             empty="ยังไม่มีข้อมูลพอพยากรณ์"
             items={fc.slice(0, 5).map((x) => ({
               code: x.name,
-              sub: `เฉลี่ยขาย ${fmt(x.avgDailySold, 1)} ชิ้น/วัน`,
-              right: `ผลิต ${fmt(x.suggestedQty)} ชิ้น`,
+              sub: `เฉลี่ยขาย ${fmt(x.avgDailySold, 1)}/วัน · ${x.supplierName ?? "ไม่ระบุราย"}`,
+              right: `สั่ง ${fmt(x.suggestQty)} ชิ้น`,
             }))}
           />
         )}
-        {role === "HUB_PRODUCTION" && (
+        {role === "DC_STAFF" && (
           <TaskList
             title="ต้องส่ง (DO ร่าง)"
             icon={Truck}
@@ -484,10 +484,10 @@ function RoleDashboard({ role }: { role: string }) {
             }))}
           />
         )}
-        {role === "HUB_PRODUCTION" && (
+        {role === "DC_STAFF" && (
           <TaskList
-            title="วัตถุดิบใกล้หมด / PO ร่าง"
-            icon={Factory}
+            title="ใกล้หมดอายุ / PO ร่าง"
+            icon={Warehouse}
             empty="สต๊อกปกติ"
             items={[
               ...exp
@@ -531,7 +531,7 @@ function RoleDashboard({ role }: { role: string }) {
         )}
         {role === "NETWORK_MANAGER" && (
           <TaskList
-            title="วัตถุดิบใกล้หมดอายุ (โซน)"
+            title="สินค้าใกล้หมดอายุ (โซน)"
             icon={AlertTriangle}
             empty="ไม่มีของใกล้หมด"
             items={exp.map((x) => ({

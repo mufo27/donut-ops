@@ -20,7 +20,7 @@ export const GET = handler(async (req: Request) => {
   else ids = user.scopeOutlets;
   const ofilter = ids ? { outletId: { in: ids } } : {};
 
-  const [outlets, orders, wastes, stock] = await Promise.all([
+  const [outlets, orders, wastes, stock, rules, expLots] = await Promise.all([
     prisma.outlet.findMany({
       where: { active: true, ...(ids ? { id: { in: ids } } : {}) },
       include: { franchisee: true },
@@ -33,9 +33,15 @@ export const GET = handler(async (req: Request) => {
     prisma.wasteLog.findMany({
       where: { createdAt: { gte: from, lte: to }, ...ofilter },
     }),
-    prisma.stock.findMany({
-      where: { itemType: "INGREDIENT", ...ofilter },
-      include: { ingredient: true },
+    prisma.stock.findMany({ where: ofilter }),
+    prisma.replenishmentRule.findMany({ where: { active: true, ...ofilter } }),
+    prisma.stockLot.findMany({
+      where: {
+        qty: { gt: 0 },
+        expiryDate: { lte: new Date(Date.now() + 7 * 86400000) },
+        ...ofilter,
+      },
+      select: { outletId: true },
     }),
   ]);
   const cogs = await cogsMap();
@@ -67,14 +73,17 @@ export const GET = handler(async (req: Request) => {
   for (const w of wastes)
     wasteByOutlet[w.outletId] = (wasteByOutlet[w.outletId] || 0) + num(w.cost);
   const stockRisk: Record<string, number> = {};
-  for (const s of stock) {
-    if (
-      s.ingredient &&
-      num(s.qty) <= num(s.ingredient.reorderQty) &&
-      num(s.qty) >= 0
-    )
-      stockRisk[s.outletId] = (stockRisk[s.outletId] || 0) + 1;
+  const stockMap = new Map(
+    stock.map((s) => [`${s.outletId}:${s.productId}`, num(s.qty)]),
+  );
+  for (const r of rules) {
+    const qty = stockMap.get(`${r.outletId}:${r.productId}`) ?? 0;
+    if (qty <= num(r.minQty))
+      stockRisk[r.outletId] = (stockRisk[r.outletId] || 0) + 1;
   }
+  const expiringByOutlet: Record<string, number> = {};
+  for (const l of expLots)
+    expiringByOutlet[l.outletId] = (expiringByOutlet[l.outletId] || 0) + 1;
 
   const rows = outlets.map((o) => {
     const a = agg[o.id] || {
@@ -103,6 +112,7 @@ export const GET = handler(async (req: Request) => {
       grossProfit: +(a.revenue - a.cogs).toFixed(2),
       wastePct,
       stockoutRisk: risk,
+      expiringLots: expiringByOutlet[o.id] || 0,
       flag,
     };
   });

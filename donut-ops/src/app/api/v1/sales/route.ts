@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { handler, ok, requirePerm, ApiError, num } from "@/lib/api";
-import { changeStock } from "@/lib/stock";
+import { consumeFefo } from "@/lib/fefo";
 import { unitPrice } from "@/lib/pricing";
 import { applyPromotions } from "@/lib/promo";
 import { assertScope } from "@/lib/scope";
@@ -65,10 +65,10 @@ export const POST = handler(async (req: Request) => {
     for (const it of body.items) {
       const p = pmap[it.productId];
       if (!p) throw new ApiError("NOT_FOUND", "ไม่พบสินค้า");
-      await changeStock(
+      const allocations = await consumeFefo(
         tx,
-        { outletId: body.outletId, itemType: "PRODUCT", productId: p.id },
-        -it.qty,
+        { outletId: body.outletId, productId: p.id },
+        it.qty,
         {
           type: "OUT",
           refType: "SALE",
@@ -83,6 +83,7 @@ export const POST = handler(async (req: Request) => {
         qty: it.qty,
         unitPrice: up,
         lineTotal: up * it.qty,
+        lotAllocations: allocations as any,
       });
     }
     await tx.saleOrder.create({

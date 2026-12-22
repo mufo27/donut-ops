@@ -20,12 +20,12 @@ async function buildScope(
     return outs.map((o) => o.id);
   }
   if (!outletId) return [];
-  if (roleName === "HUB_PRODUCTION") {
-    const hubs = await prisma.outlet.findMany({
-      where: { type: "PRODUCTION_HUB" },
+  if (roleName === "DC_STAFF") {
+    const dcs = await prisma.outlet.findMany({
+      where: { type: "DISTRIBUTION_CENTER" },
       select: { id: true },
     });
-    return hubs.map((h) => h.id);
+    return dcs.map((h) => h.id);
   }
   // STORE_MANAGER / CASHIER → ร้านที่ตนประจำ (1 คน/ร้าน)
   return [outletId];

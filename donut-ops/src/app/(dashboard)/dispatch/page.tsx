@@ -105,7 +105,7 @@ export default function DispatchPage() {
   const mayDispatch = (d: any) =>
     canDispatch &&
     (scope === null ||
-      (role === "HUB_PRODUCTION"
+      (role === "DC_STAFF"
         ? scope.includes(d.fromHubId)
         : role === "NETWORK_MANAGER"
           ? scope.includes(d.toOutletId)
@@ -134,7 +134,7 @@ export default function DispatchPage() {
     mutationFn: (id: string) =>
       api(`/dispatch/${id}/dispatch`, { method: "PATCH", body: "{}" }),
     onSuccess: () => {
-      toast.success("ส่งสินค้าแล้ว — ตัดสต๊อกศูนย์ผลิต");
+      toast.success("ส่งสินค้าแล้ว — ตัดสต๊อกศูนย์กระจายสินค้า");
       qc.invalidateQueries({ queryKey: ["dispatch"] });
       qc.invalidateQueries({ queryKey: ["stock"] });
     },
@@ -181,7 +181,7 @@ export default function DispatchPage() {
     0,
   );
 
-  const dests = (outlets ?? []).filter((o: any) => o.type !== "PRODUCTION_HUB");
+  const dests = (outlets ?? []).filter((o: any) => o.type !== "DISTRIBUTION_CENTER");
 
   return (
     <div className="space-y-5">
@@ -192,7 +192,7 @@ export default function DispatchPage() {
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
             {canDispatch
-              ? "ศูนย์ผลิตส่งให้สาขา → สาขาตรวจรับ · คลิกแถวเพื่อดูรายการและผู้ดำเนินการ"
+              ? "ศูนย์กระจายสินค้าส่งให้สาขา → สาขาตรวจรับ · คลิกแถวเพื่อดูรายการและผู้ดำเนินการ"
               : 'ใบส่งสินค้าที่ส่งมาที่ร้าน — กดตรวจรับ · ต้องการสั่งสินค้าเข้าร้าน ใช้เมนู "สั่งสินค้า"'}
           </p>
         </div>
@@ -408,13 +408,13 @@ export default function DispatchPage() {
           <DialogHeader>
             <DialogTitle>สร้างใบส่งสินค้า</DialogTitle>
             <DialogDescription>
-              เลือกศูนย์ผลิตต้นทางและสาขาปลายทาง แล้วระบุรายการที่จะส่ง
+              เลือกศูนย์กระจายสินค้าต้นทางและสาขาปลายทาง แล้วระบุรายการที่จะส่ง
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="text-sm font-medium">จากศูนย์ผลิต</label>
+                <label className="text-sm font-medium">จากศูนย์กระจายสินค้า</label>
                 <Select
                   value={form.fromHubId}
                   onValueChange={(v) => setForm({ ...form, fromHubId: v })}

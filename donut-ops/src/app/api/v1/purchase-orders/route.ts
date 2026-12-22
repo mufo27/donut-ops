@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { handler, ok, requirePerm, num } from "@/lib/api";
+import { handler, ok, requirePerm, num, ApiError } from "@/lib/api";
 import { audit } from "@/lib/audit";
-import { outletFilter } from "@/lib/scope";
+import { outletFilter, assertScope } from "@/lib/scope";
 
 export const GET = handler(async (req: Request) => {
   const user = await requirePerm("purchase.read");
@@ -17,7 +17,7 @@ export const GET = handler(async (req: Request) => {
     include: {
       supplier: true,
       outlet: { select: { name: true } },
-      items: { include: { ingredient: true } },
+      items: { include: { product: true } },
     },
     orderBy: { createdAt: "desc" },
   });
@@ -42,9 +42,9 @@ const schema = z.object({
   items: z
     .array(
       z.object({
-        ingredientId: z.string(),
+        productId: z.string(),
         qty: z.coerce.number().positive(),
-        unitCost: z.coerce.number().min(0),
+        unitCost: z.coerce.number().min(0).optional(), // ไม่ระบุ = ราคาซื้อของซัพพลายเออร์รายนี้
       }),
     )
     .min(1),
@@ -53,7 +53,31 @@ const schema = z.object({
 export const POST = handler(async (req: Request) => {
   const user = await requirePerm("purchase.write");
   const body = schema.parse(await req.json());
-  const totalCost = body.items.reduce((s, i) => s + i.qty * i.unitCost, 0);
+  assertScope(user, body.outletId);
+  const dc = await prisma.outlet.findUnique({ where: { id: body.outletId } });
+  if (!dc || dc.type !== "DISTRIBUTION_CENTER")
+    throw new ApiError("VALIDATION", "จัดซื้อได้เฉพาะศูนย์กระจายสินค้า (DC)", 422);
+
+  // เติมราคาทุนจากราคาซื้อต่อสินค้าของซัพพลายเออร์ (ถ้าไม่ได้ส่งมา)
+  const items: { productId: string; qty: number; unitCost: number }[] = [];
+  for (const it of body.items) {
+    let unitCost = it.unitCost;
+    if (unitCost === undefined) {
+      const sp = await prisma.supplierProduct.findUnique({
+        where: {
+          supplierId_productId: {
+            supplierId: body.supplierId,
+            productId: it.productId,
+          },
+        },
+      });
+      const p = await prisma.product.findUnique({ where: { id: it.productId } });
+      if (!p) throw new ApiError("NOT_FOUND", "ไม่พบสินค้า", 404);
+      unitCost = sp ? num(sp.unitCost) : num(p.costPrice);
+    }
+    items.push({ productId: it.productId, qty: it.qty, unitCost });
+  }
+  const totalCost = items.reduce((s, i) => s + i.qty * i.unitCost, 0);
   const seq = (await prisma.purchaseOrder.count()) + 1;
   const po = await prisma.purchaseOrder.create({
     data: {
@@ -62,7 +86,7 @@ export const POST = handler(async (req: Request) => {
       outletId: body.outletId,
       totalCost,
       createdBy: user.id,
-      items: { create: body.items },
+      items: { create: items },
     },
   });
   await audit({

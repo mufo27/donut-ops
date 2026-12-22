@@ -1,29 +1,26 @@
 import { Prisma } from "@prisma/client";
 import { num, ApiError } from "@/lib/api";
-import { changeStock } from "@/lib/stock";
+import { addLot, type LotAllocation } from "@/lib/stock";
+import { consumeFefo } from "@/lib/fefo";
 
 type Tx = Prisma.TransactionClient;
 
-// ส่งสินค้าจาก hub → hub Product OUT (TRANSFER_OUT)
+// ส่งสินค้าจาก DC → หยิบแบบ FEFO → TRANSFER_OUT ตาม lot + เก็บ allocation ไว้ย้าย lot เดิมไปสาขา
 export async function dispatchOrder(
   tx: Tx,
   doRec: {
     id: string;
     code: string;
     fromHubId: string;
-    items: { productId: string; qty: any }[];
+    items: { id: string; productId: string; qty: any }[];
   },
   userId: string,
 ) {
   for (const it of doRec.items) {
-    await changeStock(
+    const allocations = await consumeFefo(
       tx,
-      {
-        outletId: doRec.fromHubId,
-        itemType: "PRODUCT",
-        productId: it.productId,
-      },
-      -num(it.qty),
+      { outletId: doRec.fromHubId, productId: it.productId },
+      num(it.qty),
       {
         type: "TRANSFER_OUT",
         refType: "DO",
@@ -32,6 +29,10 @@ export async function dispatchOrder(
         note: `ส่งออกไปสาขา (${doRec.code})`,
       },
     );
+    await tx.dispatchOrderItem.update({
+      where: { id: it.id },
+      data: { lotAllocations: allocations as any },
+    });
   }
   await tx.dispatchOrder.update({
     where: { id: doRec.id },
@@ -39,7 +40,8 @@ export async function dispatchOrder(
   });
 }
 
-// สาขาตรวจรับ → outlet Product IN (TRANSFER_IN) + variance เป็น waste ของ hub
+// สาขาตรวจรับ → ได้ lot เดิม (lotCode/expiry/unitCost คงเดิม) ตามสัดส่วนที่รับจริง
+// ส่วนต่าง (ส่ง > รับ) = WASTE ของ DC คิดต้นทุนตาม lot ที่หายไปจริง (ท้าย allocation)
 export async function receiveOrder(
   tx: Tx,
   doRec: {
@@ -47,47 +49,67 @@ export async function receiveOrder(
     code: string;
     fromHubId: string;
     toOutletId: string;
-    items: { productId: string; qty: any; qtyReceived: any }[];
+    items: {
+      id: string;
+      productId: string;
+      qty: any;
+      qtyReceived: any;
+      lotAllocations: any;
+    }[];
   },
   userId: string,
 ) {
-  const variance: any[] = [];
+  const variance: { productId: string; diff: number }[] = [];
   for (const it of doRec.items) {
     const recv = num(it.qtyReceived);
     const sent = num(it.qty);
-    await tx.dispatchOrderItem.updateMany({
-      where: { dispatchId: doRec.id, productId: it.productId },
+    if (recv < 0 || recv > sent + 0.0001)
+      throw new ApiError("VALIDATION", "จำนวนรับจริงต้องอยู่ระหว่าง 0 ถึงจำนวนส่ง", 422);
+    const allocations: LotAllocation[] = Array.isArray(it.lotAllocations)
+      ? it.lotAllocations
+      : [];
+    await tx.dispatchOrderItem.update({
+      where: { id: it.id },
       data: { qtyReceived: recv },
     });
-    if (recv > 0) {
-      await changeStock(
-        tx,
-        {
-          outletId: doRec.toOutletId,
-          itemType: "PRODUCT",
-          productId: it.productId,
-        },
-        recv,
-        {
-          type: "TRANSFER_IN",
-          refType: "DO",
-          refId: doRec.code,
-          userId,
-          note: `รับจาก ${doRec.code}`,
-        },
-      );
+    // ไล่รับจาก lot เก่าสุดก่อนตาม allocation ที่ส่งไป
+    let remaining = recv;
+    let lostCost = 0;
+    for (const a of allocations) {
+      const take = Math.min(a.qty, remaining);
+      if (take > 0.0001) {
+        await addLot(
+          tx,
+          {
+            outletId: doRec.toOutletId,
+            productId: it.productId,
+            lotCode: a.lotCode,
+            expiryDate: new Date(a.expiryDate),
+            qty: take,
+            unitCost: a.unitCost,
+            sourceType: "TRANSFER",
+            sourceId: doRec.id,
+          },
+          {
+            type: "TRANSFER_IN",
+            refType: "DO",
+            refId: doRec.code,
+            userId,
+            note: `รับจาก ${doRec.code} (ล็อต ${a.lotCode})`,
+          },
+        );
+      }
+      lostCost += (a.qty - take) * a.unitCost;
+      remaining -= take;
     }
-    if (recv < sent) {
+    if (recv < sent - 0.0001) {
       const diff = sent - recv;
-      const p = await tx.product.findUnique({ where: { id: it.productId } });
-      const cost = num(p?.retailPrice) * 0.4 * diff;
       await tx.wasteLog.create({
         data: {
           outletId: doRec.fromHubId,
-          itemType: "PRODUCT",
           productId: it.productId,
           qty: diff,
-          cost,
+          cost: lostCost,
           reason: "สูญเสียระหว่างขนส่ง",
           userId,
         },

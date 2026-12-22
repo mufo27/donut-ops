@@ -1,24 +1,18 @@
 import { prisma } from "@/lib/prisma";
 import { num } from "@/lib/api";
 
+// v3: ไม่มีสูตร BOM — ต้นทุนอ้างอิงต่อชิ้นใช้ product.costPrice
+// (COGS จริงรายบิลคิดจาก unitCost ของ lot ที่จ่ายออก ซึ่งบันทึกใน lotAllocations ของรายการขาย)
 export async function cogsPerUnit(productId: string): Promise<number> {
-  const recipe = await prisma.recipeItem.findMany({
-    where: { productId },
-    include: { ingredient: true },
-  });
-  return recipe.reduce(
-    (s, r) => s + num(r.quantity) * num(r.ingredient.costPerUnit),
-    0,
-  );
+  const p = await prisma.product.findUnique({ where: { id: productId } });
+  return num(p?.costPrice);
 }
 
 export async function cogsMap(): Promise<Record<string, number>> {
-  const items = await prisma.recipeItem.findMany({
-    include: { ingredient: true },
+  const products = await prisma.product.findMany({
+    select: { id: true, costPrice: true },
   });
   const map: Record<string, number> = {};
-  for (const r of items)
-    map[r.productId] =
-      (map[r.productId] || 0) + num(r.quantity) * num(r.ingredient.costPerUnit);
+  for (const p of products) map[p.id] = num(p.costPrice);
   return map;
 }

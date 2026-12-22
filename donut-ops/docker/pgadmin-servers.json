@@ -1,0 +1,14 @@
+{
+  "Servers": {
+    "1": {
+      "Name": "DonutOps Postgres",
+      "Group": "DonutOps",
+      "Host": "postgres",
+      "Port": 5432,
+      "MaintenanceDB": "donutops",
+      "Username": "donut",
+      "SSLMode": "prefer",
+      "PassFile": "/pgpass"
+    }
+  }
+}

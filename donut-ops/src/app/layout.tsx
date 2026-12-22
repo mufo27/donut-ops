@@ -3,8 +3,8 @@ import "./globals.css";
 import Providers from "./providers";
 
 export const metadata: Metadata = {
-  title: "DonutOps — ระบบบริหารเครือข่ายสาขาและศูนย์ผลิต",
-  description: "ผลิตกลาง · สั่งสินค้า–ส่งสินค้า · ขายปลีก/ส่ง · แดชบอร์ดตามบทบาท",
+  title: "DonutOps — ระบบศูนย์กระจายสินค้าและเครือข่ายสาขา",
+  description: "รับเข้า–กระจายสินค้า · ขายปลีก/ส่ง · แดชบอร์ดตามบทบาท",
 };
 
 export default function RootLayout({
