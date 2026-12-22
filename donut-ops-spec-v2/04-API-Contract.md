@@ -60,6 +60,22 @@
 | GET | /forecast/purchase | วัตถุดิบที่ hub ควรสั่ง |
 | POST | /forecast/generate | รันสร้าง ForecastLog |
 
+## Users (บัญชีผู้ใช้ / สิทธิ์)
+| Method | Path | หน้าที่ | สิทธิ์ |
+| --- | --- | --- | --- |
+| GET | /users?view=active | รายชื่อบัญชีที่ยังไม่ถูกพัก (default) | user.read |
+| GET | /users?view=archived | รายชื่อบัญชีที่ soft delete (แท็บ พักใช้งาน) | user.read |
+| POST | /users | สร้างบัญชี (ชื่อ-สกุล, เบอร์โทร, วุฒิ, วันเริ่ม/สิ้นสุด, สถานะ, บทบาท, สาขา/โซน) | user.write |
+| PATCH | /users/:id | แก้ไขข้อมูล / สถานะ / รีเซ็ตรหัสผ่าน | user.write |
+| DELETE | /users/:id | **soft delete** = ตั้ง deletedAt + สถานะลาออก + วันสิ้นสุด (ไม่ลบข้อมูลอ้างอิง) | user.delete |
+| POST | /users/:id/restore | กู้คืนบัญชีที่พักไว้ (ตรวจกฎ 1 ผู้จัดการ/ร้านซ้ำ) | user.delete |
+
+- ฟิลด์ที่คืนมา: `id, email, name, firstName, lastName, phone, education, startDate, endDate, status, deletedAt, role, roleId, outlet, outletId, outletType, province, region`
+  - `outletType` + `province` ใช้โดย UI จัดกลุ่มแบบ roster (ส่วนกลาง → ศูนย์ผลิต → จังหวัด → รายร้าน)
+- Validation: เบอร์โทร 8–15 ตัวเลข · `endDate >= startDate` · อีเมลไม่ซ้ำ (รวมบัญชีที่พัก → 409 พร้อมบอกให้กู้คืน)
+- กฎธุรกิจ: HQ_ADMIN มีคนเดียวที่ยังทำงาน · STORE_MANAGER 1 คน/ร้าน (นับเฉพาะ `deletedAt=null` และ `status=ACTIVE`) · ห้ามพักบัญชีตัวเอง · ห้ามพัก HQ_ADMIN คนเดียวที่เหลือ
+- การล็อกอิน: `deletedAt != null` หรือ `status != ACTIVE` → authorize ปฏิเสธ และ session เดิมถูกตัดสิทธิ์ที่ `getCurrentUser()` (ตรวจ DB สดทุก request)
+
 ## Request/Response ตัวอย่าง
 `POST /api/v1/dispatch`
 ```json
