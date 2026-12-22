@@ -16,6 +16,7 @@ import { dt } from "@/lib/utils";
 import { toast } from "sonner";
 import { useState } from "react";
 import { usePagination, Pager } from "@/components/Pager";
+import { useConfirm } from "@/components/confirm";
 
 const META: Record<string, { icon: any; label: string; v: any }> = {
   LOW_STOCK: { icon: Boxes, label: "ใกล้หมด", v: "warning" },
@@ -27,6 +28,7 @@ const META: Record<string, { icon: any; label: string; v: any }> = {
 
 export default function NotificationsPage() {
   const qc = useQueryClient();
+  const confirm = useConfirm();
   const [onlyUnread, setOnlyUnread] = useState(false);
   const { data, isLoading } = useQuery({
     queryKey: ["notifications"],
@@ -70,7 +72,14 @@ export default function NotificationsPage() {
           >
             ยังไม่อ่าน {unreadCount > 0 && <Badge variant="secondary" className="ml-1.5">{unreadCount}</Badge>}
           </Button>
-          <Button variant="outline" onClick={() => readAll.mutate()}>
+          <Button variant="outline" onClick={async () => {
+            const ok = await confirm({
+              title: "ทำเครื่องหมายอ่านทั้งหมด?",
+              description: "การแจ้งเตือนที่ยังไม่อ่านทั้งหมดจะถูกระบุว่าอ่านแล้ว",
+              confirmText: "อ่านทั้งหมด",
+            });
+            if (ok) readAll.mutate();
+          }}>
             <CheckCheck /> อ่านทั้งหมด
           </Button>
         </div>
@@ -124,7 +133,14 @@ export default function NotificationsPage() {
                     <Button
                       size="sm"
                       variant="ghost"
-                      onClick={() => readOne.mutate(n.id)}
+                      onClick={async () => {
+                        const ok = await confirm({
+                          title: "ทำเครื่องหมายว่าอ่านแล้ว?",
+                          description: "การแจ้งเตือนนี้จะถูกทำเครื่องหมายว่าอ่านแล้ว",
+                          confirmText: "อ่านแล้ว",
+                        });
+                        if (ok) readOne.mutate(n.id);
+                      }}
                     >
                       อ่านแล้ว
                     </Button>

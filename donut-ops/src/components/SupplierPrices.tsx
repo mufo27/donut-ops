@@ -23,10 +23,12 @@ import { api } from "@/lib/client";
 import { fmt } from "@/lib/utils";
 import { toast } from "sonner";
 import { usePagination, Pager } from "@/components/Pager";
+import { useConfirm } from "@/components/confirm";
 
 // ราคาซื้อต่อสินค้าของซัพพลายเออร์ (ใช้เติมราคาตอนสร้าง PO อัตโนมัติ)
 export default function SupplierPrices({ canWrite }: { canWrite: boolean }) {
   const qc = useQueryClient();
+  const confirm = useConfirm();
   const [supplierId, setSupplierId] = useState("");
   const [edits, setEdits] = useState<Record<string, string>>({});
 
@@ -92,7 +94,14 @@ export default function SupplierPrices({ canWrite }: { canWrite: boolean }) {
         {canWrite && (
           <Button
             size="sm"
-            onClick={() => save.mutate()}
+            onClick={async () => {
+              const ok = await confirm({
+                title: "บันทึกราคาซื้อที่แก้ไข?",
+                description: "ราคาซื้อที่แก้ไว้จะถูกบันทึกและใช้เป็นทุนอ้างอิงตอนสร้าง PO",
+                confirmText: "บันทึก",
+              });
+              if (ok) save.mutate();
+            }}
             disabled={save.isPending || !supplierId || !Object.keys(edits).length}
           >
             บันทึกราคาที่แก้

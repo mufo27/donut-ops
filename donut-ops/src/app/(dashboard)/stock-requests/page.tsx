@@ -25,6 +25,7 @@ import { dt, fmt } from "@/lib/utils";
 import { toast } from "sonner";
 import { useSession } from "next-auth/react";
 import { usePagination, Pager } from "@/components/Pager";
+import { useConfirm } from "@/components/confirm";
 
 const ST: Record<string, { v: any; t: string }> = {
   PENDING: { v: "warning", t: "รอดำเนินการ" },
@@ -36,6 +37,7 @@ const ST: Record<string, { v: any; t: string }> = {
 export default function StockRequestsPage() {
   const outlet = useOutlet();
   const qc = useQueryClient();
+  const confirm = useConfirm();
   const { data: session } = useSession();
   const perms = (session?.user as any)?.permissions ?? [];
   const role = (session?.user as any)?.roleName as string;
@@ -165,11 +167,27 @@ export default function StockRequestsPage() {
                       {r.status === "PENDING" && isHub && (
                         <div className="inline-flex gap-1">
                           <Button size="sm" onClick={() => openApprove(r)}><CheckCheck /> อนุมัติเป็นใบส่ง</Button>
-                          <Button size="sm" variant="outline" onClick={() => act.mutate({ id: r.id, action: "reject" })}><XCircle /> ปฏิเสธ</Button>
+                          <Button size="sm" variant="outline" onClick={async () => {
+                            const ok = await confirm({
+                              title: "ปฏิเสธคำขอนี้?",
+                              description: `ใบสั่งสินค้า ${r.code} จะถูกปฏิเสธและแจ้งกลับสาขา`,
+                              confirmText: "ปฏิเสธ",
+                              destructive: true,
+                            });
+                            if (ok) act.mutate({ id: r.id, action: "reject" });
+                          }}><XCircle /> ปฏิเสธ</Button>
                         </div>
                       )}
                       {r.status === "PENDING" && !isHub && canCreate && (
-                        <Button size="sm" variant="outline" onClick={() => act.mutate({ id: r.id, action: "cancel" })}><Trash2 className="h-4 w-4" /> ยกเลิก</Button>
+                        <Button size="sm" variant="outline" onClick={async () => {
+                          const ok = await confirm({
+                            title: "ยกเลิกใบสั่งสินค้านี้?",
+                            description: `ใบสั่งสินค้า ${r.code} จะถูกยกเลิกและส่งไปศูนย์ไม่ได้แล้ว`,
+                            confirmText: "ยกเลิกใบสั่ง",
+                            destructive: true,
+                          });
+                          if (ok) act.mutate({ id: r.id, action: "cancel" });
+                        }}><Trash2 className="h-4 w-4" /> ยกเลิก</Button>
                       )}
                     </TableCell>
                   </TableRow>

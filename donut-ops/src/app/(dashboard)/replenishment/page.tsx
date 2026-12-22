@@ -37,10 +37,12 @@ import { hasPerm } from "@/lib/rbac";
 import { fmt } from "@/lib/utils";
 import { toast } from "sonner";
 import { usePagination, Pager } from "@/components/Pager";
+import { useConfirm } from "@/components/confirm";
 
 export default function ReplenishmentPage() {
   const outlet = useOutlet();
   const qc = useQueryClient();
+  const confirm = useConfirm();
   const { data: session } = useSession();
   const perms = (session?.user as any)?.permissions ?? [];
   const canWrite = hasPerm(perms, "replenishment.write");
@@ -146,7 +148,14 @@ export default function ReplenishmentPage() {
               <Plus /> ตั้งกฎ min/max
             </Button>
             <Button
-              onClick={() => generate.mutate()}
+              onClick={async () => {
+                const ok = await confirm({
+                  title: `ร่างใบขอสินค้า ${selected.length} รายการ?`,
+                  description: "ระบบจะสร้าง SR (ที่มา: ระบบเสนอ) ส่งให้ DC อนุมัติต่อ",
+                  confirmText: "ร่างใบขอ",
+                });
+                if (ok) generate.mutate();
+              }}
               disabled={generate.isPending || !selected.length}
             >
               <Send /> ร่างใบขอสินค้า ({selected.length})
@@ -251,7 +260,15 @@ export default function ReplenishmentPage() {
                     </TableCell>
                     {canWrite && (
                       <TableCell className="text-right">
-                        <Button size="sm" variant="ghost" onClick={() => delRule.mutate(r.id)}>
+                        <Button size="sm" variant="ghost" onClick={async () => {
+                          const ok = await confirm({
+                            title: "ลบกฎ min/max นี้?",
+                            description: "ระบบจะไม่คำนวณแนะนำเติมสต๊อกให้สินค้านี้อีก",
+                            confirmText: "ลบกฎ",
+                            destructive: true,
+                          });
+                          if (ok) delRule.mutate(r.id);
+                        }}>
                           ลบ
                         </Button>
                       </TableCell>

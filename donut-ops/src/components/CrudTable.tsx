@@ -31,6 +31,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/client";
 import { toast } from "sonner";
 import { usePagination, Pager } from "@/components/Pager";
+import { useConfirm } from "@/components/confirm";
 
 export type Field = {
   name: string;
@@ -63,6 +64,7 @@ export default function CrudTable({
   addLabel?: string;
 }) {
   const qc = useQueryClient();
+  const confirm = useConfirm();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<any>(null);
   const [form, setForm] = useState<Record<string, any>>({});
@@ -210,7 +212,18 @@ export default function CrudTable({
                         variant="ghost"
                         size="icon"
                         className="h-7 w-7 text-destructive"
-                        onClick={() => del.mutate(r.id)}
+                        onClick={async () => {
+                          const ok = await confirm({
+                            title: "ยืนยันลบรายการนี้?",
+                            description: title
+                              ? `รายการใน “${title}” จะถูกลบและย้อนกลับไม่ได้`
+                              : "รายการนี้จะถูกลบและย้อนกลับไม่ได้",
+                            confirmText: "ลบ",
+                            cancelText: "ยกเลิก",
+                            destructive: true,
+                          });
+                          if (ok) del.mutate(r.id);
+                        }}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>

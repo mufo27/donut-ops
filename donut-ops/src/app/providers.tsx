@@ -4,6 +4,7 @@ import { SessionProvider } from "next-auth/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
+import { ConfirmProvider } from "@/components/confirm";
 
 const qc = new QueryClient({
   defaultOptions: {
@@ -16,8 +17,10 @@ export default function Providers({ children }: { children: React.ReactNode }) {
     <ThemeProvider>
       <SessionProvider>
         <QueryClientProvider client={qc}>
-          {children}
-          <Toaster position="top-right" />
+          <ConfirmProvider>
+            {children}
+            <Toaster position="top-right" />
+          </ConfirmProvider>
         </QueryClientProvider>
       </SessionProvider>
     </ThemeProvider>

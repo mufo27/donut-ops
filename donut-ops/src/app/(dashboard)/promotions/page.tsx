@@ -33,6 +33,7 @@ import { api } from "@/lib/client";
 import { bath } from "@/lib/utils";
 import { toast } from "sonner";
 import { usePagination, Pager } from "@/components/Pager";
+import { useConfirm } from "@/components/confirm";
 
 const TYPES = [
   { v: "BUY_X_GET_Y", t: "ซื้อ X แถม Y" },
@@ -65,6 +66,7 @@ function detail(p: any) {
 
 export default function PromotionsPage() {
   const qc = useQueryClient();
+  const confirm = useConfirm();
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<any>({
     type: "BUY_X_GET_Y",
@@ -158,7 +160,19 @@ export default function PromotionsPage() {
                 <TableCell className="text-center">
                   <Switch
                     checked={!!p.active}
-                    onCheckedChange={() => toggle.mutate(p)}
+                    onCheckedChange={async () => {
+                      const ok = await confirm({
+                        title: p.active
+                          ? `ปิดใช้งานโปรโมชั่น “${p.name}”?`
+                          : `เปิดใช้งานโปรโมชั่น “${p.name}”?`,
+                        description: p.active
+                          ? "POS จะหยุดใช้ส่วนลด/โปรนี้ทันที"
+                          : "POS จะเริ่มคำนวณโปรนี้กับยอดขายทันที",
+                        confirmText: p.active ? "ปิดใช้งาน" : "เปิดใช้งาน",
+                        destructive: !!p.active,
+                      });
+                      if (ok) toggle.mutate(p);
+                    }}
                   />
                 </TableCell>
                 <TableCell className="text-right">
@@ -166,7 +180,15 @@ export default function PromotionsPage() {
                     size="sm"
                     variant="ghost"
                     className="text-destructive"
-                    onClick={() => del.mutate(p.id)}
+                    onClick={async () => {
+                      const ok = await confirm({
+                        title: `ลบโปรโมชั่น “${p.name}”?`,
+                        description: "โปรโมชั่นนี้จะถูกลบและย้อนกลับไม่ได้",
+                        confirmText: "ลบ",
+                        destructive: true,
+                      });
+                      if (ok) del.mutate(p.id);
+                    }}
                   >
                     <Trash2 className="h-4 w-4" />
                   </Button>

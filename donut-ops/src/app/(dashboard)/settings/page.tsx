@@ -60,6 +60,7 @@ import { api } from "@/lib/client";
 import { dt } from "@/lib/utils";
 import { toast } from "sonner";
 import { usePagination, Pager } from "@/components/Pager";
+import { useConfirm } from "@/components/confirm";
 
 const ROLE_ORDER = [
   "HQ_ADMIN",
@@ -813,6 +814,7 @@ function UserRow({
     `${u.firstName?.[0] ?? ""}${u.lastName?.[0] ?? ""}`.trim() ||
     (u.name ?? "").slice(0, 2);
   const meta = STATUS_META[u.status] ?? STATUS_META.ACTIVE;
+  const confirm = useConfirm();
   return (
     <div
       className={`group flex h-11 cursor-pointer items-center gap-2.5 border-t text-[13px] hover:bg-muted/40 ${
@@ -876,20 +878,30 @@ function UserRow({
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   className="text-destructive focus:text-destructive"
-                  onClick={() => {
-                    if (
-                      confirm(
-                        `พักใช้งานบัญชี “${u.name}”? จะล็อกอินไม่ได้ แต่ข้อมูลเดิมยังอยู่`,
-                      )
-                    )
-                      onArchive(u.id);
+                  onClick={async () => {
+                    const ok = await confirm({
+                      title: `พักใช้งานบัญชี “${u.name}”?`,
+                      description: "บัญชีนี้จะล็อกอินไม่ได้และถูกซ่อน แต่ข้อมูลเดิมยังอยู่ทั้งหมด",
+                      confirmText: "พักใช้งาน",
+                      destructive: true,
+                    });
+                    if (ok) onArchive(u.id);
                   }}
                 >
                   <Archive className="h-3.5 w-3.5" /> พักใช้งาน
                 </DropdownMenuItem>
               </>
             ) : (
-              <DropdownMenuItem onClick={() => onRestore(u.id)}>
+              <DropdownMenuItem
+                onClick={async () => {
+                  const ok = await confirm({
+                    title: `กู้คืนบัญชี “${u.name}”?`,
+                    description: "สถานะจะกลับเป็น ทำงาน และล็อกอินได้อีกครั้ง",
+                    confirmText: "กู้คืน",
+                  });
+                  if (ok) onRestore(u.id);
+                }}
+              >
                 <RotateCcw className="h-3.5 w-3.5" /> กู้คืนบัญชี
               </DropdownMenuItem>
             )}

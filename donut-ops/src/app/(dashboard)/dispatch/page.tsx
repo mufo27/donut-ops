@@ -45,6 +45,7 @@ import { hasPerm } from "@/lib/rbac";
 import { dt, fmt } from "@/lib/utils";
 import { toast } from "sonner";
 import { usePagination, Pager } from "@/components/Pager";
+import { useConfirm } from "@/components/confirm";
 
 const ST: Record<string, { v: any; t: string }> = {
   DRAFT: { v: "muted", t: "ร่าง" },
@@ -68,6 +69,7 @@ export default function DispatchPage() {
   const canDispatch = hasPerm(perms, "dispatch.write");
   const canReceive = hasPerm(perms, "dispatch.receive");
   const qc = useQueryClient();
+  const confirm = useConfirm();
   const [tab, setTab] = useState("ALL");
   const [expanded, setExpanded] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
@@ -331,7 +333,14 @@ export default function DispatchPage() {
                         <Button
                           size="sm"
                           variant="outline"
-                          onClick={() => dispatch.mutate(d.id)}
+                          onClick={async () => {
+                            const ok = await confirm({
+                              title: "ยืนยันส่งสินค้านี้?",
+                              description: `ระบบจะตัดสต๊อกศูนย์กระจายสินค้าตาม FEFO และสถานะเปลี่ยนเป็น “ส่งแล้ว · รอรับ”`,
+                              confirmText: "ส่งสินค้า",
+                            });
+                            if (ok) dispatch.mutate(d.id);
+                          }}
                           disabled={dispatch.isPending}
                         >
                           <Truck /> ส่งสินค้า

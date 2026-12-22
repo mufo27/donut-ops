@@ -16,9 +16,11 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/client";
 import { dt } from "@/lib/utils";
 import { toast } from "sonner";
+import { useConfirm } from "@/components/confirm";
 
 export default function ImportPanel() {
   const qc = useQueryClient();
+  const confirm = useConfirm();
   const prodRef = useRef<HTMLInputElement>(null);
   const { data: jobs } = useQuery({
     queryKey: ["import-jobs"],
@@ -72,9 +74,17 @@ export default function ImportPanel() {
                   type="file"
                   accept=".xlsx,.xls"
                   className="hidden"
-                  onChange={(e: any) =>
-                    e.target.files[0] && upload(type, e.target.files[0])
-                  }
+                  onChange={async (e: any) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    const ok = await confirm({
+                      title: "ยืนยัน Import ไฟล์นี้?",
+                      description: `ระบบจะนำเข้าข้อมูลจาก “${file.name}” และอาจสร้าง/แก้ไขสินค้าจำนวนมาก`,
+                      confirmText: "Import",
+                    });
+                    if (ok) upload(type, file);
+                    e.target.value = "";
+                  }}
                 />
                 <Button size="sm" onClick={() => ref.current?.click()}>
                   <Upload /> เลือกไฟล์

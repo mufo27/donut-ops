@@ -29,6 +29,7 @@ import { hasPerm } from "@/lib/rbac";
 import { fmt } from "@/lib/utils";
 import { toast } from "sonner";
 import { usePagination, Pager } from "@/components/Pager";
+import { useConfirm } from "@/components/confirm";
 
 const ST: Record<string, { v: any; t: string }> = {
   PLANNED: { v: "muted", t: "วางแผน" },
@@ -40,6 +41,7 @@ const ST: Record<string, { v: any; t: string }> = {
 export default function TripsPage() {
   const outlet = useOutlet();
   const qc = useQueryClient();
+  const confirm = useConfirm();
   const { data: session } = useSession();
   const perms = (session?.user as any)?.permissions ?? [];
   const canWrite = hasPerm(perms, "trip.write");
@@ -276,10 +278,25 @@ export default function TripsPage() {
           </div>
           {canWrite && detail?.status === "PLANNED" && (
             <DialogFooter>
-              <Button variant="ghost" onClick={() => cancel.mutate(detail.id)} disabled={cancel.isPending}>
+              <Button variant="ghost" onClick={async () => {
+                const ok = await confirm({
+                  title: "ยกเลิกรอบส่งนี้?",
+                  description: "รอบและใบส่งที่ผูกรวมจะถูกระงับ การกระทำนี้ย้อนกลับไม่ได้",
+                  confirmText: "ยกเลิกรอบ",
+                  destructive: true,
+                });
+                if (ok) cancel.mutate(detail.id);
+              }} disabled={cancel.isPending}>
                 ยกเลิกรอบ
               </Button>
-              <Button onClick={() => depart.mutate(detail.id)} disabled={depart.isPending}>
+              <Button onClick={async () => {
+                const ok = await confirm({
+                  title: "ยืนยันออกรอบส่ง?",
+                  description: "ระบบจะหยิบสินค้าแบบ FEFO และตัดสต๊อกทุกใบส่งในเที่ยวนี้",
+                  confirmText: "ออกรอบ",
+                });
+                if (ok) depart.mutate(detail.id);
+              }} disabled={depart.isPending}>
                 <Truck /> ออกรอบ (ส่งทุกใบ)
               </Button>
             </DialogFooter>
@@ -287,7 +304,14 @@ export default function TripsPage() {
           {canWrite && detail?.status === "DEPARTED" && (
             <DialogFooter>
               <Button
-                onClick={() => complete.mutate(detail.id)}
+                onClick={async () => {
+                  const ok = await confirm({
+                    title: "ยืนยันจบรอบส่ง?",
+                    description: "รอบส่งนี้จะถูกปิดและไม่สามารถแก้ไขได้อีก",
+                    confirmText: "จบรอบ",
+                  });
+                  if (ok) complete.mutate(detail.id);
+                }}
                 disabled={complete.isPending || (detail?.dispatches ?? []).some((d: any) => d.status !== "RECEIVED" && d.status !== "CANCELLED")}
               >
                 จบรอบ (ทุกใบตรวจรับแล้ว)

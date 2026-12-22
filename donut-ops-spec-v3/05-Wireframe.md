@@ -29,6 +29,15 @@
 ```
 - ไอคอน Lucide ทั้งหมด ไม่มีอิโมจิ · label บทบาทภาษาไทย · ทุกตารางมี pagination · ไม่มีหน้า Help ในแอป (คู่มืออยู่ README/เอกสาร)
 
+## ยืนยันก่อนแก้ข้อมูล (Confirmation Dialog) — ทุก mutation
+- ทุก action ที่**เปลี่ยน/ลบข้อมูล**ต้องเด้ง popup ยืนยันก่อนยิง API · ใช้คอมโพเนนต์กลาง `ConfirmProvider` + hook `useConfirm()` (Radix dialog + `Button variant="destructive"`)
+- pattern: `if (!(await confirm({ title, description, destructive }))) return;` แล้วค่อย mutate
+- **แบ่งตามชนิด action**
+  - action ที่**ยิงทันที** (ปุ่มเดียวไม่มีฟอร์ม): ลบ / อนุมัติ / ปฏิเสธ / จ่ายสินค้า / รับเข้า / ออกรอบ / จบรอบ / ยกเลิก / ปรับสต๊อก / บันทึก waste / ขาย / ขายส่ง / restore ผู้ใช้ / import / ทำเครื่องหมายอ่านแล้ว → ต้องมี popup ยืนยัน
+  - action ที่ต้อง**กรอกฟอร์มก่อน** (เพิ่ม/แก้ไข master, สร้าง PO/Trip/SR, ผู้ใช้ใหม่): popup ฟอร์มคือชั้นยืนยันอยู่แล้ว → ไม่เด้งซ้ำ
+- popup มี 2 ปุ่ม: **ยกเลิก** (ghost) / **ยืนยัน** (default, หรือ destructive สีแดงสำหรับลบ/ยกเลิกเอกสาร) · ปิดด้วย Esc/คลิกพื้นหลัง = ยกเลิก · ข้อความภาษาไทยกระชับ ระบุสิ่งที่จะเกิด
+- ครอบคลุมทุกบทบาท/ทุกหน้าที่มี mutation (รวมหน้า notifications)
+
 ## หน้าหลัก (เพิ่ม/ปรับจาก v2)
 
 ### A) Executive Cockpit — คงโครง v2

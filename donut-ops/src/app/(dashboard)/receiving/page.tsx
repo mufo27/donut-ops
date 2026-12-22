@@ -36,6 +36,7 @@ import { hasPerm } from "@/lib/rbac";
 import { bath, dt, fmt } from "@/lib/utils";
 import { toast } from "sonner";
 import { usePagination, Pager } from "@/components/Pager";
+import { useConfirm } from "@/components/confirm";
 
 const ST: Record<string, { v: any; t: string }> = {
   DRAFT: { v: "muted", t: "ร่าง" },
@@ -47,6 +48,7 @@ const ST: Record<string, { v: any; t: string }> = {
 export default function ReceivingPage() {
   const outlet = useOutlet();
   const qc = useQueryClient();
+  const confirm = useConfirm();
   const { data: session } = useSession();
   const perms = (session?.user as any)?.permissions ?? [];
   const canWrite = hasPerm(perms, "purchase.write");
@@ -201,7 +203,14 @@ export default function ReceivingPage() {
                 <TableCell className="text-xs text-muted-foreground">{dt(r.createdAt)}</TableCell>
                 <TableCell className="text-right space-x-1">
                   {r.status === "DRAFT" && canApprove && (
-                    <Button size="sm" variant="outline" onClick={() => approve.mutate(r.id)} disabled={approve.isPending}>
+                    <Button size="sm" variant="outline" onClick={async () => {
+                      const ok = await confirm({
+                        title: "อนุมัติใบสั่งซื้อนี้?",
+                        description: "สถานะจะเปลี่ยนเป็น “อนุมัติแล้ว รอรับ” และพร้อมรับเข้าคลัง",
+                        confirmText: "อนุมัติ",
+                      });
+                      if (ok) approve.mutate(r.id);
+                    }} disabled={approve.isPending}>
                       อนุมัติ
                     </Button>
                   )}
@@ -209,7 +218,15 @@ export default function ReceivingPage() {
                     <Button size="sm" onClick={() => openReceive(r)}>รับเข้า</Button>
                   )}
                   {r.status === "DRAFT" && canWrite && (
-                    <Button size="sm" variant="ghost" onClick={() => cancel.mutate(r.id)}>
+                    <Button size="sm" variant="ghost" onClick={async () => {
+                      const ok = await confirm({
+                        title: "ยกเลิกใบสั่งซื้อนี้?",
+                        description: "ใบสั่งซื้อร่างนี้จะถูกยกเลิกและย้อนกลับไม่ได้",
+                        confirmText: "ยกเลิกใบสั่งซื้อ",
+                        destructive: true,
+                      });
+                      if (ok) cancel.mutate(r.id);
+                    }}>
                       <Trash2 className="h-4 w-4" />
                     </Button>
                   )}

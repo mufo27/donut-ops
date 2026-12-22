@@ -17,10 +17,12 @@ import { api } from "@/lib/client";
 import { useOutlet } from "@/hooks/useOutlet";
 import { bath, fmt } from "@/lib/utils";
 import { toast } from "sonner";
+import { useConfirm } from "@/components/confirm";
 
 export default function PosPage() {
   const outlet = useOutlet();
   const qc = useQueryClient();
+  const confirm = useConfirm();
   const [q, setQ] = useState("");
   const [barcode, setBarcode] = useState("");
   const [cart, setCart] = useState<
@@ -257,7 +259,14 @@ export default function PosPage() {
           <Button
             className="w-full"
             disabled={items.length === 0 || checkout.isPending}
-            onClick={() => checkout.mutate()}
+            onClick={async () => {
+              const ok = await confirm({
+                title: "ยืนยันรับเงินและบันทึกการขาย?",
+                description: `ยอดสุทธิ ${bath(total)} · ระบบจะตัดสต๊อกแบบ FEFO`,
+                confirmText: "รับเงิน",
+              });
+              if (ok) checkout.mutate();
+            }}
           >
             {checkout.isPending ? "กำลังบันทึก…" : "รับเงิน"}
           </Button>
