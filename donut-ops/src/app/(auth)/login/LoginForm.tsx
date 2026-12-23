@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Cookie, Mail, Lock, ArrowRight } from "lucide-react";
 import { ModeToggle } from "@/components/mode-toggle";
+import { setViewScope } from "@/lib/outletStore";
 
 // ปุ่มบัญชีทดลอง = "บทบาท · ร้าน/เขต" ทุกปุ่ม (name ใช้แสดงใน tooltip)
 const GROUPS = [
@@ -135,6 +136,7 @@ export default function LoginForm({ demo }: { demo: boolean }) {
     });
     setLoading(false);
     if (res?.error) return setErr("อีเมลหรือรหัสผ่านไม่ถูกต้อง");
+    setViewScope({ kind: "all", outletId: null, region: null });
     router.push("/");
     router.refresh();
   }

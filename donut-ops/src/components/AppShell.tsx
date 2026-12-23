@@ -459,7 +459,10 @@ export default function AppShell({
               <Bell /> การแจ้งเตือน
             </DropdownMenuItem>
             <DropdownMenuItem
-              onClick={() => signOut({ callbackUrl: "/login" })}
+              onClick={() => {
+                setViewScope({ kind: "all", outletId: null, region: null });
+                signOut({ callbackUrl: "/login" });
+              }}
               className="text-destructive"
             >
               <LogOut /> ออกจากระบบ
