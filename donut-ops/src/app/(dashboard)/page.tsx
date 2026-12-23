@@ -85,7 +85,7 @@ function BranchTable({
   cols = "sales",
 }: {
   rows: any[];
-  cols?: "sales" | "profit";
+  cols?: "sales" | "profit" | "full";
 }) {
   return (
     <Card>
@@ -98,9 +98,10 @@ function BranchTable({
             <TableHead>สาขา</TableHead>
             <TableHead>ประเภท</TableHead>
             <TableHead className="text-right">ยอดขาย</TableHead>
-            {cols === "profit" ? (
+            {(cols === "profit" || cols === "full") && (
               <TableHead className="text-right">กำไรขั้นต้น</TableHead>
-            ) : (
+            )}
+            {(cols === "sales" || cols === "full") && (
               <TableHead className="text-right">Waste%</TableHead>
             )}
             <TableHead className="text-right">สต๊อกเสี่ยง</TableHead>
@@ -122,11 +123,12 @@ function BranchTable({
               <TableCell className="text-right num">
                 {bath(o.revenue)}
               </TableCell>
-              {cols === "profit" ? (
+              {(cols === "profit" || cols === "full") && (
                 <TableCell className="text-right num">
                   {bath(o.grossProfit)}
                 </TableCell>
-              ) : (
+              )}
+              {(cols === "sales" || cols === "full") && (
                 <TableCell
                   className={`text-right num ${o.wastePct > 7 ? "text-destructive font-semibold" : ""}`}
                 >
@@ -150,19 +152,22 @@ function TaskList({
   icon: Icon,
   items,
   empty,
+  action,
 }: {
   title: string;
   icon: any;
   items: { code: string; sub: string; right: string }[];
   empty: string;
+  action?: React.ReactNode;
 }) {
   const I = Icon;
   return (
     <Card>
-      <CardHeader className="pb-3">
+      <CardHeader className="pb-3 flex flex-row items-center justify-between space-y-0">
         <CardTitle className="text-sm flex items-center gap-2">
           <I className="h-4 w-4" /> {title}
         </CardTitle>
+        {action}
       </CardHeader>
       <CardContent className="space-y-2">
         {items.length === 0 && (
@@ -463,18 +468,19 @@ function RoleDashboard({ role }: { role: string }) {
           </div>
         </div>
       )}
-      {role === "STORE_MANAGER" && (
-        <details className="rounded-xl bg-card p-3 border">
-          <summary className="cursor-pointer">
-            สินค้าต่ำกว่าจุดเติม · {sum.lowStock.length}
-          </summary>
-          {sum.lowStock.map((p: any) => (
-            <p key={p.name}>
-              {p.name} · {fmt(p.qty)} / {fmt(p.reorder)}
-            </p>
-          ))}
-        </details>
-      )}
+      {(role === "STORE_MANAGER" || role === "NETWORK_MANAGER") &&
+        (sum?.lowStock?.length ?? 0) > 0 && (
+          <details className="rounded-xl bg-card p-3 border">
+            <summary className="cursor-pointer">
+              สินค้าต่ำกว่าจุดเติม · {sum.lowStock.length}
+            </summary>
+            {sum.lowStock.map((p: any, idx: number) => (
+              <p key={`${p.name}-${idx}`}>
+                {p.name} · {fmt(p.qty)} / {fmt(p.reorder)}
+              </p>
+            ))}
+          </details>
+        )}
       {isDcView && (
         <div className="flex items-center gap-2 rounded-lg border bg-muted/40 px-4 py-2.5 text-sm text-muted-foreground">
           <Warehouse className="h-4 w-4 shrink-0" />
@@ -527,7 +533,10 @@ function RoleDashboard({ role }: { role: string }) {
               value={bath(sum?.revenue ?? 0)}
               sub={
                 hasPerm(perms, "finance.read") && (
-                  <span>กำไร {bath(sum?.grossProfit ?? 0)}</span>
+                  <span>
+                    กำไร {bath(sum?.grossProfit ?? 0)}
+                    {sum?.cogs != null ? ` · ทุน ${bath(sum.cogs)}` : ""}
+                  </span>
                 )
               }
               tone="text-success"
@@ -622,7 +631,7 @@ function RoleDashboard({ role }: { role: string }) {
         branches.length > 1 && (
           <BranchTable
             rows={[...branches].sort((a, b) => b.revenue - a.revenue)}
-            cols="sales"
+            cols={role === "NETWORK_MANAGER" ? "full" : "sales"}
           />
         )}
 
@@ -733,16 +742,94 @@ function RoleDashboard({ role }: { role: string }) {
         )}
 
         {role === "NETWORK_MANAGER" && (
-          <TaskList
-            title="สินค้าใกล้หมดอายุ (โซน)"
-            icon={AlertTriangle}
-            empty="ไม่มีของใกล้หมด"
-            items={exp.map((x) => ({
-              code: x.name,
-              sub: `${x.outlet} · เหลือ ${x.daysLeft} วัน`,
-              right: `${fmt(x.qty, 1)} ${x.unit}`,
-            }))}
-          />
+          <>
+            {canPurchase && (
+              <TaskList
+                title="ใบสั่งซื้อรออนุมัติ (PO)"
+                icon={Receipt}
+                empty="ไม่มีใบสั่งซื้อรออนุมัติในเขต"
+                action={
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 px-2 text-xs"
+                    onClick={() => router.push("/receiving")}
+                  >
+                    ดูทั้งหมด
+                  </Button>
+                }
+                items={poDraft.slice(0, 6).map((x) => ({
+                  code: x.code,
+                  sub: `${x.outlet ?? "-"} · ${x.supplier ?? "-"}`,
+                  right: bath(x.totalCost),
+                }))}
+              />
+            )}
+            {canSR && (
+              <TaskList
+                title="คำขอสินค้าค้างจากสาขา"
+                icon={ClipboardCheck}
+                empty="ไม่มีคำขอสินค้าค้างในเขต"
+                action={
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 px-2 text-xs"
+                    onClick={() => router.push("/stock-requests")}
+                  >
+                    ดูทั้งหมด
+                  </Button>
+                }
+                items={srPending.slice(0, 6).map((x) => ({
+                  code: x.code,
+                  sub: `จาก ${x.outlet ?? "-"}`,
+                  right: `${fmt(x.qty)} ชิ้น`,
+                }))}
+              />
+            )}
+            {canDispatch && (
+              <TaskList
+                title="ใบส่งสินค้ากำลังเดินทาง"
+                icon={Truck}
+                empty="ไม่มีใบส่งค้างตรวจรับในเขต"
+                action={
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 px-2 text-xs"
+                    onClick={() => router.push("/dispatch")}
+                  >
+                    ดูทั้งหมด
+                  </Button>
+                }
+                items={toReceive.slice(0, 6).map((x) => ({
+                  code: x.code,
+                  sub: `${x.fromHub ?? "-"} → ${x.toOutlet ?? "-"}`,
+                  right: `${fmt(x.qty)} ชิ้น`,
+                }))}
+              />
+            )}
+            <TaskList
+              title={`สินค้าใกล้หมดอายุ (โซน)${exp.length > 6 ? ` · แสดง 6 จาก ${exp.length}` : ""}`}
+              icon={AlertTriangle}
+              empty="ไม่มีของใกล้หมด"
+              action={
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="h-7 px-2 text-xs"
+                  onClick={() => router.push("/stock")}
+                >
+                  ดูทั้งหมด
+                </Button>
+              }
+              items={exp.slice(0, 6).map((x) => ({
+                code: x.name,
+                sub: `${x.outlet} · เหลือ ${x.daysLeft} วัน`,
+                right: `${fmt(x.qty, 1)} ${x.unit}`,
+              }))}
+            />
+          </>
         )}
         {role === "ACCOUNTANT" && (isDcView || isAccAll) && (
           <TaskList

@@ -125,15 +125,56 @@ export default function AppShell({
   const current = useOutlet();
   useEffect(() => {
     if (!mine) return;
+    const VIEW_USER_KEY = "donutops.viewUser";
+    const prevUser = localStorage.getItem(VIEW_USER_KEY);
+    const userChanged = prevUser !== user.id;
+    if (userChanged) localStorage.setItem(VIEW_USER_KEY, user.id);
+
     const ids = mine.outlets.map((o: any) => o.id);
     if (isGlobal) {
       // global: อนุญาตค่า null = ภาพรวมทั้งเครือข่าย (ค่าเริ่มต้น)
-      if (current === null || ids.includes(current)) return;
+      if (!userChanged && (current === null || ids.includes(current))) return;
       setOutlet(null);
       return;
     }
+    // NETWORK_MANAGER: เมื่อเข้าสู่ระบบใหม่ (หรือยังไม่มีค่าที่ถูกต้อง) ให้เริ่มที่ "ทั้งเขต" เสมอ
+    if (user.roleName === "NETWORK_MANAGER") {
+      const storeOutlets = mine.outlets.filter(
+        (o: any) => o.type !== "DISTRIBUTION_CENTER",
+      );
+      const regions = Array.from(
+        new Set<string>(
+          storeOutlets.map((o: any) =>
+            String(o.region?.trim() || "ไม่ระบุเขต"),
+          ),
+        ),
+      );
+      const preferredRegion =
+        user.region?.trim() && regions.includes(user.region.trim())
+          ? user.region.trim()
+          : (regions[0] ?? null);
+      if (!userChanged) {
+        if (
+          viewScope.kind === "region" &&
+          viewScope.region &&
+          regions.includes(viewScope.region)
+        ) {
+          return;
+        }
+        if (current && ids.includes(current)) return;
+      }
+      if (preferredRegion) {
+        setViewScope({
+          kind: "region",
+          outletId: null,
+          region: preferredRegion,
+        });
+        return;
+      }
+    }
     // scoped: อนุญาตมุมมองทั้งเขตที่มีสาขาในสิทธิ์ หรือสาขาจริงในสิทธิ์เสมอ
     if (
+      !userChanged &&
       viewScope.kind === "region" &&
       viewScope.region &&
       mine.outlets.some(
@@ -144,7 +185,7 @@ export default function AppShell({
     ) {
       return;
     }
-    if (current && ids.includes(current)) return;
+    if (!userChanged && current && ids.includes(current)) return;
     const pick =
       user.outletId && ids.includes(user.outletId)
         ? user.outletId
@@ -152,6 +193,9 @@ export default function AppShell({
     setOutlet(pick);
   }, [
     mine,
+    user.id,
+    user.roleName,
+    user.region,
     user.outletId,
     current,
     isGlobal,
