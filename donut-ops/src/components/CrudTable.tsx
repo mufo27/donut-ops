@@ -374,7 +374,11 @@ export default function CrudTable({
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{editing ? "แก้ไข" : addLabel}</DialogTitle>
+            <DialogTitle>
+              {editing
+                ? `แก้ไข${title ? `ข้อมูล${title}` : "ข้อมูล"}`
+                : `${addLabel}${title ? `ข้อมูล${title}` : ""}`}
+            </DialogTitle>
           </DialogHeader>
           <form onSubmit={submit} className="space-y-4">
             {fields.map((f) => (
