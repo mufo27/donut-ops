@@ -17,7 +17,7 @@ const HEADERS: Record<string, string[]> = {
 };
 
 export const GET = handler(async (req: Request) => {
-  await requirePerm("master.read");
+  await requirePerm("master.write");
   const url = new URL(req.url);
   const type = (url.pathname.split("/").pop() ?? "products").toLowerCase();
   const cols = HEADERS[type] ?? HEADERS.products;

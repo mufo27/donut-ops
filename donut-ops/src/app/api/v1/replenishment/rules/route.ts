@@ -7,7 +7,10 @@ import { audit } from "@/lib/audit";
 export const GET = handler(async (req: Request) => {
   const user = await requirePerm("replenishment.read");
   const url = new URL(req.url);
-  const filter = outletFilter(user, url.searchParams.get("outletId") || undefined);
+  const filter = outletFilter(
+    user,
+    url.searchParams.get("outletId") || undefined,
+  );
   const rows = await prisma.replenishmentRule.findMany({
     where: filter,
     include: {
@@ -49,6 +52,11 @@ export const POST = handler(async (req: Request) => {
   const rule = await prisma.replenishmentRule.create({
     data: { ...body, createdBy: user.id },
   });
-  await audit({ userId: user.id, action: "CREATE", entity: "replenishmentRule", entityId: rule.id });
+  await audit({
+    userId: user.id,
+    action: "CREATE",
+    entity: "replenishmentRule",
+    entityId: rule.id,
+  });
   return ok(rule, 201);
 });

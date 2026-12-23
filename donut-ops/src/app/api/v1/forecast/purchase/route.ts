@@ -1,11 +1,25 @@
-import { handler, ok, requirePerm } from "@/lib/api";
+import { assertScope } from "@/lib/scope";
+import { prisma } from "@/lib/prisma";
+import { handler, ok, requirePerm, ApiError } from "@/lib/api";
 import { purchaseSuggestion } from "@/lib/forecast";
 
 export const GET = handler(async (req: Request) => {
-  await requirePerm("forecast.read");
+  const user = await requirePerm("forecast.read");
   const url = new URL(req.url);
   const dcId =
-    url.searchParams.get("dcId") || url.searchParams.get("hubId") || undefined;
+    url.searchParams.get("dcId") ||
+    url.searchParams.get("hubId") ||
+    user.outletId ||
+    undefined;
+  if (!dcId && user.scopeOutlets !== null)
+    throw new ApiError("OUT_OF_SCOPE", "กรุณาเลือกศูนย์ที่ได้รับมอบหมาย", 403);
+  if (dcId) {
+    assertScope(user, dcId);
+    const dc = await prisma.outlet.findFirst({
+      where: { id: dcId, type: "DISTRIBUTION_CENTER", active: true },
+    });
+    if (!dc) throw new ApiError("VALIDATION", "กรุณาเลือกศูนย์กระจายสินค้า", 422);
+  }
   const days = Number(url.searchParams.get("days") ?? 7);
   return ok(await purchaseSuggestion(dcId, days));
 });

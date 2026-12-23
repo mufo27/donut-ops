@@ -12,8 +12,14 @@ export const GET = handler(async (req: Request) => {
   const status = url.searchParams.get("status") || undefined;
   const outletId = url.searchParams.get("outletId") || undefined;
   if (outletId) assertScope(user, outletId);
-  const rows = await prisma.stockRequest.findMany({
-    where: status ? { status: status as any } : {},
+  const ids = outletId ? [outletId] : user.scopeOutlets;
+  const scoped = await prisma.stockRequest.findMany({
+    where: {
+      ...(status ? { status: status as any } : {}),
+      ...(ids
+        ? { OR: [{ outletId: { in: ids } }, { hubId: { in: ids } }] }
+        : {}),
+    },
     include: {
       outlet: { select: { name: true } },
       hub: { select: { name: true } },
@@ -24,19 +30,6 @@ export const GET = handler(async (req: Request) => {
     orderBy: { createdAt: "desc" },
     take: 200,
   });
-  // scope: เห็นคำขอของสาขาที่ตัวเองดูแล หรือคำขอที่ส่งเข้า hub ที่ตัวเองดูแล
-  let scoped = user.scopeOutlets
-    ? rows.filter(
-        (r) =>
-          user.scopeOutlets!.includes(r.outletId) ||
-          user.scopeOutlets!.includes(r.hubId),
-      )
-    : rows;
-  // location: เฉพาะคำขอของสาขาที่เลือก หรือที่ส่งเข้าศูนย์ฯ ที่เลือก
-  if (outletId)
-    scoped = scoped.filter(
-      (r) => r.outletId === outletId || r.hubId === outletId,
-    );
   const doIds = scoped.map((r) => r.convertedDoId).filter(Boolean) as string[];
   const doCodes: Record<string, string> = {};
   if (doIds.length) {
@@ -101,7 +94,7 @@ export const POST = handler(async (req: Request) => {
 
   const outlet = await prisma.outlet.findUnique({ where: { id: outletId } });
   if (!outlet) throw new ApiError("NOT_FOUND", "ไม่พบสาขา", 404);
-  if (!outlet.hubId)
+  if (!outlet.active || outlet.type === "DISTRIBUTION_CENTER" || !outlet.hubId)
     throw new ApiError("VALIDATION", "สาขานี้ยังไม่ได้ผูกศูนย์กระจายสินค้า");
   const hubId = outlet.hubId;
 
@@ -121,6 +114,7 @@ export const POST = handler(async (req: Request) => {
     action: "CREATE",
     entity: "stockRequest",
     entityId: rec.code,
+    meta: { outletId: rec.outletId },
   });
   await notifyStockRequestCreated(
     rec.code,

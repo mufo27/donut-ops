@@ -16,10 +16,8 @@ export async function api<T = any>(
   if (!res.ok) {
     const msg = j?.error?.message;
     if (msg) throw new Error(msg);
-    if (res.status === 401)
-      throw new Error("เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่");
-    if (res.status === 403)
-      throw new Error("คุณไม่มีสิทธิ์ทำรายการนี้");
+    if (res.status === 401) throw new Error("เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่");
+    if (res.status === 403) throw new Error("คุณไม่มีสิทธิ์ทำรายการนี้");
     if (res.status === 404) throw new Error("ไม่พบข้อมูลที่ต้องการ");
     throw new Error("ดำเนินการไม่สำเร็จ กรุณาลองใหม่อีกครั้ง");
   }

@@ -25,7 +25,11 @@ export const POST = handler(async (req: Request) => {
     unitPrice: num(pmap[i.productId]?.retailPrice),
   }));
   const subtotal = lines.reduce((s, l) => s + l.qty * l.unitPrice, 0);
-  const { discount, applied } = applyPromotions(lines, promos as any);
+  const { discount: rawDiscount, applied } = applyPromotions(
+    lines,
+    promos as any,
+  );
+  const discount = Math.min(rawDiscount, subtotal);
   return ok({
     subtotal,
     discount,

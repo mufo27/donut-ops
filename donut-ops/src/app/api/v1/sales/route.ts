@@ -11,6 +11,7 @@ import { audit } from "@/lib/audit";
 
 const schema = z.object({
   outletId: z.string(),
+  expectedTotal: z.number().finite().nonnegative().optional(),
   requestId: z.string().uuid().optional(),
   shiftId: z.string().min(1).optional(),
   orderType: z.enum(["RETAIL", "WHOLESALE"]).default("RETAIL"),
@@ -48,36 +49,12 @@ export const POST = handler(async (req: Request) => {
         409,
       );
   }
-  const code = await documentCode(isWholesale ? "WS" : "INV");
-
-  const products = await prisma.product.findMany({
-    where: { id: { in: body.items.map((i) => i.productId) } },
-  });
-  const pmap: Record<string, any> = {};
-  for (const p of products) pmap[p.id] = p;
-
-  if (body.items.some((i) => !pmap[i.productId]?.active))
-    throw new ApiError("NOT_FOUND", "ไม่พบสินค้าที่เปิดขาย", 404);
-  const promoLines = body.items.map((i) => ({
-    productId: i.productId,
-    categoryId: pmap[i.productId]?.categoryId ?? "",
-    qty: i.qty,
-    unitPrice: unitPrice(pmap[i.productId], body.orderType),
-  }));
-  let subtotal = promoLines.reduce((s, l) => s + l.qty * l.unitPrice, 0);
-  let discount = body.discount;
-  let promoApplied: string | null = null;
-
-  if (body.orderType === "RETAIL") {
-    const promos = await prisma.promotion.findMany({ where: { active: true } });
-    const res = applyPromotions(promoLines, promos as any);
-    discount = Math.max(discount, res.discount);
-    if (res.applied.length) promoApplied = res.applied.join(" · ");
-  }
-  discount = Math.min(discount, subtotal);
-  const total = subtotal - discount;
-
-  await prisma.$transaction(async (tx) => {
+  if (
+    !isWholesale &&
+    (!body.requestId || !body.shiftId || body.expectedTotal === undefined)
+  )
+    throw new ApiError("CONFIRM_REQUIRED", "กรุณายืนยันยอดและกะก่อนขาย", 422);
+  const result = await prisma.$transaction(async (tx) => {
     const shift = isWholesale
       ? null
       : await tx.cashShift.findUnique({
@@ -88,6 +65,44 @@ export const POST = handler(async (req: Request) => {
     if (body.shiftId && shift?.id !== body.shiftId)
       throw new ApiError("SHIFT_CHANGED", "กะเปลี่ยนแล้ว กรุณาตรวจสอบใหม่", 409);
     if (shift) await lockShift(tx, shift.id);
+
+    const products = await tx.product.findMany({
+      where: { id: { in: body.items.map((i) => i.productId) } },
+    });
+    const pmap: Record<string, any> = {};
+    for (const p of products) pmap[p.id] = p;
+
+    if (body.items.some((i) => !pmap[i.productId]?.active))
+      throw new ApiError("NOT_FOUND", "ไม่พบสินค้าที่เปิดขาย", 404);
+    const promoLines = body.items.map((i) => ({
+      productId: i.productId,
+      categoryId: pmap[i.productId]?.categoryId ?? "",
+      qty: i.qty,
+      unitPrice: unitPrice(pmap[i.productId], body.orderType),
+    }));
+    let subtotal = promoLines.reduce((s, l) => s + l.qty * l.unitPrice, 0);
+    let discount = body.discount;
+    let promoApplied: string | null = null;
+
+    if (body.orderType === "RETAIL") {
+      const promos = await tx.promotion.findMany({ where: { active: true } });
+      const res = applyPromotions(promoLines, promos as any);
+      discount = res.discount;
+      if (res.applied.length) promoApplied = res.applied.join(" · ");
+    }
+    discount = Math.min(discount, subtotal);
+    const total = subtotal - discount;
+
+    if (
+      !isWholesale &&
+      Math.round(total * 100) !== Math.round(body.expectedTotal! * 100)
+    )
+      throw new ApiError(
+        "PRICE_CHANGED",
+        "ยอดเปลี่ยนแล้ว กรุณาตรวจสอบและยืนยันใหม่",
+        409,
+      );
+    const code = await documentCode(isWholesale ? "WS" : "INV", tx);
     const orderItems: any[] = [];
     for (const it of body.items) {
       const p = pmap[it.productId];
@@ -132,12 +147,15 @@ export const POST = handler(async (req: Request) => {
         items: { create: orderItems },
       },
     });
+    return { code, subtotal, discount, total, promoApplied };
   });
+  const { code, subtotal, discount, total, promoApplied } = result;
   await audit({
     userId: user.id,
     action: "SALE",
     entity: "saleOrder",
     entityId: code,
+    meta: { outletId: body.outletId },
   });
   return ok(
     {
@@ -163,12 +181,19 @@ export const GET = handler(async (req: Request) => {
   );
   const outletId = url.searchParams.get("outletId") || undefined;
   const where: any = outletFilter(user, outletId);
-  if (orderType) where.orderType = orderType;
+  if (orderType)
+    where.orderType = z.enum(["RETAIL", "WHOLESALE"]).parse(orderType);
+  if (!user.permissions.includes("wholesale.read")) where.orderType = "RETAIL";
+  if (user.roleName === "CASHIER") {
+    where.cashierId = user.id;
+    where.shift = { closedAt: null };
+  }
   const rows = await prisma.saleOrder.findMany({
     where,
     include: {
       items: { include: { product: { select: { name: true } } } },
       outlet: { select: { name: true } },
+      shift: { select: { closedAt: true } },
       customer: true,
       cashier: { select: { name: true } },
     },
@@ -179,6 +204,10 @@ export const GET = handler(async (req: Request) => {
     rows.map((r) => ({
       id: r.id,
       code: r.code,
+      canVoid:
+        user.permissions.includes("sales.void") &&
+        r.status === "PAID" &&
+        r.shift?.closedAt === null,
       outlet: r.outlet?.name,
       orderType: r.orderType,
       customer: r.customer?.name ?? null,

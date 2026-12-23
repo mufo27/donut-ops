@@ -16,7 +16,7 @@ export interface CrudConfig {
 
 export function makeListRoute(cfg: CrudConfig) {
   return handler(async (req: Request) => {
-    await requirePerm(cfg.permRead);
+    const user = await requirePerm(cfg.permRead);
     const url = new URL(req.url);
     const q = url.searchParams.get("q");
     const where: any = {};
@@ -27,6 +27,8 @@ export function makeListRoute(cfg: CrudConfig) {
       include: cfg.include,
       orderBy: cfg.orderBy ?? { id: "asc" },
     });
+    if (cfg.model === "product" && !user.permissions.includes("cost.read"))
+      for (const row of data) delete row.costPrice;
     return ok(data);
   });
 }
@@ -50,12 +52,14 @@ export function makeCreateRoute(cfg: CrudConfig) {
 export function makeGetOneRoute(cfg: CrudConfig) {
   return handler(
     async (_req: Request, { params }: { params: { id: string } }) => {
-      await requirePerm(cfg.permRead);
+      const user = await requirePerm(cfg.permRead);
       const item = await (prisma as any)[cfg.model].findUnique({
         where: { id: params.id },
         include: cfg.include,
       });
       if (!item) throw new ApiError("NOT_FOUND", "ไม่พบข้อมูล", 404);
+      if (cfg.model === "product" && !user.permissions.includes("cost.read"))
+        delete item.costPrice;
       return ok(item);
     },
   );

@@ -27,7 +27,9 @@ export const GET = handler(async (req: Request) => {
       lotCode: r.lotCode,
       unit: "ชิ้น",
       qty: num(r.qty),
-      unitCost: num(r.unitCost),
+      unitCost: user.permissions.includes("cost.read")
+        ? num(r.unitCost)
+        : undefined,
       outletId: r.outletId,
       outlet: r.outlet?.name,
       expiryDate: r.expiryDate.toISOString().slice(0, 10),

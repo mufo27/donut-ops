@@ -66,19 +66,19 @@ export default function AuditPage() {
             placeholder="ค้นหาผู้ใช้/การกระทำ/รหัส…"
             className="w-60"
           />
-        <Select value={entity} onValueChange={setEntity}>
-          <SelectTrigger className="w-44">
-            <SelectValue placeholder="ทุกโมดูล" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="">ทุกโมดูล</SelectItem>
-            {entities.map((e) => (
-              <SelectItem key={e} value={e}>
-                {e}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          <Select value={entity} onValueChange={setEntity}>
+            <SelectTrigger className="w-44">
+              <SelectValue placeholder="ทุกโมดูล" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="">ทุกโมดูล</SelectItem>
+              {entities.map((e) => (
+                <SelectItem key={e} value={e}>
+                  {e}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
       </div>
       <Card>
@@ -108,7 +108,12 @@ export default function AuditPage() {
                   {a.entity}
                 </TableCell>
                 <TableCell className="text-muted-foreground text-xs font-mono">
-                  {a.entityId ? String(a.entityId).slice(-8) : "—"}
+                  {a.entityId ?? "—"}
+                  {a.reason && (
+                    <div className="text-xs text-muted-foreground">
+                      {a.reason}
+                    </div>
+                  )}
                 </TableCell>
               </TableRow>
             ))}
@@ -134,7 +139,12 @@ export default function AuditPage() {
             )}
           </TableBody>
         </Table>
-        <Pager page={pg.page} pages={pg.pages} total={pg.total} onPage={pg.setPage} />
+        <Pager
+          page={pg.page}
+          pages={pg.pages}
+          total={pg.total}
+          onPage={pg.setPage}
+        />
       </Card>
     </div>
   );

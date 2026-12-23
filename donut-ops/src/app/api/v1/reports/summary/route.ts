@@ -1,10 +1,10 @@
 import { prisma } from "@/lib/prisma";
 import { handler, ok, requirePerm, num } from "@/lib/api";
-import { cogsMap } from "@/lib/calc";
+import { cogsMap, soldCost } from "@/lib/calc";
 import { outletFilter } from "@/lib/scope";
 
 export const GET = handler(async (req: Request) => {
-  await requirePerm("report.read");
+  const user = await requirePerm("report.read");
   const url = new URL(req.url);
   const from = url.searchParams.get("from")
     ? new Date(url.searchParams.get("from")!)
@@ -13,7 +13,7 @@ export const GET = handler(async (req: Request) => {
     ? new Date(url.searchParams.get("to")!)
     : new Date();
   const filter = outletFilter(
-    await requirePerm("report.read"),
+    user,
     url.searchParams.get("outletId") || undefined,
   );
   const orders = await prisma.saleOrder.findMany({
@@ -31,7 +31,7 @@ export const GET = handler(async (req: Request) => {
   for (const o of orders) {
     revenue += num(o.total);
     for (const it of o.items) {
-      cogsTotal += num(it.qty) * (cogs[it.productId] || 0);
+      cogsTotal += soldCost(it, cogs);
       const k = it.product.id;
       byProduct[k] = byProduct[k] || {
         name: it.product.name,
@@ -90,7 +90,8 @@ export const GET = handler(async (req: Request) => {
   );
   const lowStock = rules
     .filter(
-      (r) => (stockMap.get(`${r.outletId}:${r.productId}`) ?? 0) <= num(r.minQty),
+      (r) =>
+        (stockMap.get(`${r.outletId}:${r.productId}`) ?? 0) <= num(r.minQty),
     )
     .map((r) => ({
       name: r.product.name,
@@ -98,6 +99,19 @@ export const GET = handler(async (req: Request) => {
       qty: stockMap.get(`${r.outletId}:${r.productId}`) ?? 0,
       reorder: num(r.minQty),
     }));
+  if (!user.permissions.includes("finance.read"))
+    return ok({
+      revenue: +revenue.toFixed(2),
+      orders: orders.length,
+      lowStock,
+      expiring,
+      topProducts: Object.values(byProduct)
+        .sort((a, b) => b.revenue - a.revenue)
+        .slice(0, 6),
+      peakHours: Object.entries(byHour)
+        .map(([h, q]) => ({ hour: +h, qty: q }))
+        .sort((a, b) => a.hour - b.hour),
+    });
   return ok({
     revenue: +revenue.toFixed(2),
     cogs: +cogsTotal.toFixed(2),
@@ -123,4 +137,3 @@ export const GET = handler(async (req: Request) => {
 
 // Vercel: route นี้ aggregate ข้อมูลหลายพันแถว ให้มีเวลาสูงสุด 60 วินาที
 export const maxDuration = 60;
-

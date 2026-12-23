@@ -4,17 +4,18 @@ import { audit } from "@/lib/audit";
 
 export const POST = handler(
   async (_req: Request, { params }: { params: { id: string } }) => {
-    const user = await requirePerm("stockrequest.write");
+    const user = await requirePerm("stockrequest.review");
     const rec = await prisma.stockRequest.findUnique({
       where: { id: params.id },
     });
     if (!rec) throw new ApiError("NOT_FOUND", "ไม่พบใบสั่งสินค้า", 404);
+    if (user.scopeOutlets && !user.scopeOutlets.includes(rec.hubId))
+      throw new ApiError("OUT_OF_SCOPE", "ไม่มีสิทธิ์จัดการคำขอของศูนย์นี้", 403);
     if (rec.status !== "PENDING")
       throw new ApiError("VALIDATION", "ปฏิเสธได้เฉพาะสถานะรอดำเนินการ");
-    if (user.scopeOutlets && !user.scopeOutlets.includes(rec.hubId))
-      throw new ApiError("OUT_OF_SCOPE", "ไม่ใช่ใบสั่งสินค้าศูนย์กระจายสินค้าของคุณ", 403);
+
     const upd = await prisma.stockRequest.update({
-      where: { id: rec.id },
+      where: { id: rec.id, status: "PENDING" },
       data: { status: "REJECTED", handledAt: new Date(), handledBy: user.id },
     });
     await audit({
@@ -22,6 +23,7 @@ export const POST = handler(
       action: "REJECT",
       entity: "stockRequest",
       entityId: rec.code,
+      meta: { outletId: rec.outletId },
     });
     return ok({ status: upd.status });
   },

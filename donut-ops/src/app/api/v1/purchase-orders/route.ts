@@ -1,3 +1,4 @@
+import { mayApprovePurchase } from "@/lib/purchase";
 import { documentCode } from "@/lib/document";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
@@ -17,7 +18,7 @@ export const GET = handler(async (req: Request) => {
     where: { ...(status ? { status: status as any } : {}), ...filter },
     include: {
       supplier: true,
-      outlet: { select: { name: true } },
+      outlet: { select: { name: true, region: true, type: true } },
       items: { include: { product: true } },
     },
     orderBy: { createdAt: "desc" },
@@ -29,6 +30,7 @@ export const GET = handler(async (req: Request) => {
       supplier: r.supplier?.name,
       outlet: r.outlet?.name,
       status: r.status,
+      canApprove: mayApprovePurchase(user, r),
       totalCost: num(r.totalCost),
       itemCount: r.items.length,
       createdAt: r.createdAt.toISOString(),
@@ -96,6 +98,7 @@ export const POST = handler(async (req: Request) => {
     action: "CREATE",
     entity: "purchaseOrder",
     entityId: po.id,
+    meta: { outletId: po.outletId },
   });
   return ok(po, 201);
 });

@@ -5,7 +5,6 @@ import { prisma } from "@/lib/prisma";
 import { permissionsForRole, GLOBAL_ROLES } from "@/lib/rbac";
 
 async function buildScope(
-  userId: string,
   roleName: string,
   outletId: string | null,
   region: string | null,
@@ -14,21 +13,24 @@ async function buildScope(
   if (roleName === "NETWORK_MANAGER") {
     if (!region) return [];
     const outs = await prisma.outlet.findMany({
-      where: { region },
+      where: { region, active: true },
       select: { id: true },
     });
     return outs.map((o) => o.id);
   }
   if (!outletId) return [];
-  if (roleName === "DC_STAFF") {
-    const dcs = await prisma.outlet.findMany({
-      where: { type: "DISTRIBUTION_CENTER" },
-      select: { id: true },
-    });
-    return dcs.map((h) => h.id);
-  }
-  // STORE_MANAGER / CASHIER → ร้านที่ตนประจำ (1 คน/ร้าน)
-  return [outletId];
+  const outlet = await prisma.outlet.findFirst({
+    where: {
+      id: outletId,
+      active: true,
+      type:
+        roleName === "DC_STAFF"
+          ? "DISTRIBUTION_CENTER"
+          : { not: "DISTRIBUTION_CENTER" },
+    },
+    select: { id: true },
+  });
+  return outlet ? [outlet.id] : [];
 }
 
 export const authOptions: NextAuthOptions = {
@@ -63,32 +65,35 @@ export const authOptions: NextAuthOptions = {
   ],
   callbacks: {
     async jwt({ token, user }) {
-      if (user) {
-        const uid = (user as any).id;
+      if (user || token.id) {
+        const uid = user?.id ?? token.id;
         const u = await prisma.user.findUnique({
           where: { id: uid },
           include: { role: true, outlet: true },
         });
+        if (!u || u.deletedAt || u.status !== "ACTIVE")
+          return { ...token, id: "", scopeOutlets: [], permissions: [] };
         token.id = uid;
-        token.roleId = u!.roleId;
-        token.roleName = u!.role.name;
-        token.outletId = u!.outletId;
-        token.outletName = u!.outlet?.name ?? null;
-        token.region = u!.region;
+        token.roleId = u.roleId;
+        token.roleName = u.role.name;
+        token.outletId = u.outletId;
+        token.outletName = u.outlet?.name ?? null;
+        token.region = u.region;
         token.scopeOutlets = await buildScope(
-          uid,
-          u!.role.name,
-          u!.outletId,
-          u!.region,
+          u.role.name,
+          u.outletId,
+          u.region,
         );
-        const permissions = permissionsForRole(u!.role.name);
+        const permissions = permissionsForRole(u.role.name);
         // Keep shared demo logins intact while visitors test business workflows.
         token.permissions =
           process.env.BRANCHFLOW_PORTFOLIO === "1"
-            ? permissions.filter((key) => key !== "user.write" && key !== "user.delete")
+            ? permissions.filter(
+                (key) => key !== "user.write" && key !== "user.delete",
+              )
             : permissions;
-        token.name = u!.name;
-        token.email = u!.email;
+        token.name = u.name;
+        token.email = u.email;
       }
       return token;
     },

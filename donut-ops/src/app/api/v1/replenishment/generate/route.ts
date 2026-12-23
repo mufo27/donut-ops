@@ -9,7 +9,9 @@ import { audit } from "@/lib/audit";
 const schema = z.object({
   outletId: z.string().optional(),
   items: z
-    .array(z.object({ productId: z.string(), qty: z.coerce.number().positive() }))
+    .array(
+      z.object({ productId: z.string(), qty: z.coerce.number().positive() }),
+    )
     .optional(),
 });
 
@@ -31,7 +33,12 @@ export const POST = handler(async (req: Request) => {
   const sr = await generateAutoRequest(outletId, items);
   const outlet = await prisma.outlet.findUnique({ where: { id: outletId } });
   const totalQty = sr.items.reduce((s, i) => s + Number(i.qty), 0);
-  await notifyStockRequestCreated(sr.code, outlet?.name ?? "", sr.hubId, totalQty);
+  await notifyStockRequestCreated(
+    sr.code,
+    outlet?.name ?? "",
+    sr.hubId,
+    totalQty,
+  );
   await audit({
     userId: user.id,
     action: "GENERATE_AUTO_SR",
@@ -39,5 +46,8 @@ export const POST = handler(async (req: Request) => {
     entityId: sr.code,
     meta: { outletId, items: items.length },
   });
-  return ok({ id: sr.id, code: sr.code, status: sr.status, source: sr.source }, 201);
+  return ok(
+    { id: sr.id, code: sr.code, status: sr.status, source: sr.source },
+    201,
+  );
 });

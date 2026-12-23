@@ -50,6 +50,7 @@ export default function StockPage() {
   const outlet = useOutlet();
   const qc = useQueryClient();
   const { data: session } = useSession();
+  const showCost = hasPerm(session?.user.permissions, "cost.read");
   const canAdjust = hasPerm(
     (session?.user as any)?.permissions,
     "stock.adjust",
@@ -256,7 +257,9 @@ export default function StockPage() {
                   <TableHead>หมดอายุ</TableHead>
                   <TableHead className="text-right">อายุคงเหลือ</TableHead>
                   <TableHead className="text-right">คงเหลือ</TableHead>
-                  <TableHead className="text-right">ทุน/หน่วย</TableHead>
+                  {showCost && (
+                    <TableHead className="text-right">ทุน/หน่วย</TableHead>
+                  )}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -288,9 +291,11 @@ export default function StockPage() {
                     <TableCell className="text-right num">
                       {fmt(l.qty, 0)}
                     </TableCell>
-                    <TableCell className="text-right num text-muted-foreground">
-                      {fmt(l.unitCost, 2)}
-                    </TableCell>
+                    {showCost && (
+                      <TableCell className="text-right num text-muted-foreground">
+                        {fmt(l.unitCost, 2)}
+                      </TableCell>
+                    )}
                   </TableRow>
                 ))}
                 {(lots ?? []).length === 0 && (
@@ -466,7 +471,7 @@ export default function StockPage() {
             </Button>
             <Button
               onClick={() => save.mutate()}
-              disabled={save.isPending || !form.lotId}
+              disabled={save.isPending || !form.reason.trim() || !form.lotId}
             >
               บันทึก
             </Button>

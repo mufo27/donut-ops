@@ -7,11 +7,16 @@ import { audit } from "@/lib/audit";
 export const GET = handler(
   async (_req: Request, { params }: { params: { id: string } }) => {
     await requirePerm("master.read");
-    const supplier = await prisma.supplier.findUnique({ where: { id: params.id } });
+    await requirePerm("cost.read");
+    const supplier = await prisma.supplier.findUnique({
+      where: { id: params.id },
+    });
     if (!supplier) throw new ApiError("NOT_FOUND", "ไม่พบซัพพลายเออร์", 404);
     const rows = await prisma.supplierProduct.findMany({
       where: { supplierId: params.id },
-      include: { product: { select: { name: true, sku: true, packSize: true } } },
+      include: {
+        product: { select: { name: true, sku: true, packSize: true } },
+      },
       orderBy: { product: { sku: "asc" } },
     });
     return ok(
@@ -46,13 +51,18 @@ export const PUT = handler(
   async (req: Request, { params }: { params: { id: string } }) => {
     const user = await requirePerm("master.write");
     const body = schema.parse(await req.json());
-    const supplier = await prisma.supplier.findUnique({ where: { id: params.id } });
+    const supplier = await prisma.supplier.findUnique({
+      where: { id: params.id },
+    });
     if (!supplier) throw new ApiError("NOT_FOUND", "ไม่พบซัพพลายเออร์", 404);
     await prisma.$transaction(async (tx) => {
       for (const it of body.items) {
         await tx.supplierProduct.upsert({
           where: {
-            supplierId_productId: { supplierId: params.id, productId: it.productId },
+            supplierId_productId: {
+              supplierId: params.id,
+              productId: it.productId,
+            },
           },
           create: {
             supplierId: params.id,

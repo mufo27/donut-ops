@@ -14,7 +14,9 @@ export const PUT = handler(
   async (req: Request, { params }: { params: { id: string } }) => {
     const user = await requirePerm("replenishment.write");
     const body = schema.parse(await req.json());
-    const rule = await prisma.replenishmentRule.findUnique({ where: { id: params.id } });
+    const rule = await prisma.replenishmentRule.findUnique({
+      where: { id: params.id },
+    });
     if (!rule) throw new ApiError("NOT_FOUND", "ไม่พบกฎเติมสต๊อก", 404);
     assertScope(user, rule.outletId);
     const min = body.minQty ?? Number(rule.minQty);
@@ -24,7 +26,12 @@ export const PUT = handler(
       where: { id: params.id },
       data: body,
     });
-    await audit({ userId: user.id, action: "UPDATE", entity: "replenishmentRule", entityId: rule.id });
+    await audit({
+      userId: user.id,
+      action: "UPDATE",
+      entity: "replenishmentRule",
+      entityId: rule.id,
+    });
     return ok(updated);
   },
 );
@@ -32,11 +39,18 @@ export const PUT = handler(
 export const DELETE = handler(
   async (_req: Request, { params }: { params: { id: string } }) => {
     const user = await requirePerm("replenishment.write");
-    const rule = await prisma.replenishmentRule.findUnique({ where: { id: params.id } });
+    const rule = await prisma.replenishmentRule.findUnique({
+      where: { id: params.id },
+    });
     if (!rule) throw new ApiError("NOT_FOUND", "ไม่พบกฎเติมสต๊อก", 404);
     assertScope(user, rule.outletId);
     await prisma.replenishmentRule.delete({ where: { id: params.id } });
-    await audit({ userId: user.id, action: "DELETE", entity: "replenishmentRule", entityId: rule.id });
+    await audit({
+      userId: user.id,
+      action: "DELETE",
+      entity: "replenishmentRule",
+      entityId: rule.id,
+    });
     return ok({ deleted: true });
   },
 );

@@ -61,7 +61,10 @@ export const GET = handler(async (req: Request) => {
       expiring,
       mismatch: Math.abs(num(r.qty) - available - expired) > 0.0001,
       reorder: min ?? null,
-      cost: r.product ? num(r.product.costPrice) : null,
+      cost:
+        user.permissions.includes("cost.read") && r.product
+          ? num(r.product.costPrice)
+          : undefined,
       expiryDate: exp ? exp.toISOString().slice(0, 10) : null,
       low: min !== undefined ? available <= min : false,
     };

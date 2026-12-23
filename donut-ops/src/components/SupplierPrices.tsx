@@ -51,7 +51,7 @@ export default function SupplierPrices({ canWrite }: { canWrite: boolean }) {
   );
   const rows = ((products ?? []) as any[]).map((p) => ({
     ...p,
-    unitCost: edits[p.id] ?? (priceMap.get(p.id)?.unitCost ?? ""),
+    unitCost: edits[p.id] ?? priceMap.get(p.id)?.unitCost ?? "",
     saved: priceMap.has(p.id),
   }));
   const pg = usePagination(rows, 12);
@@ -79,7 +79,13 @@ export default function SupplierPrices({ canWrite }: { canWrite: boolean }) {
     <Card>
       <div className="flex items-center gap-3 border-b px-5 py-3 flex-wrap">
         <div className="text-sm font-semibold">ราคาซื้อต่อสินค้า</div>
-        <Select value={supplierId} onValueChange={(v) => { setSupplierId(v); setEdits({}); }}>
+        <Select
+          value={supplierId}
+          onValueChange={(v) => {
+            setSupplierId(v);
+            setEdits({});
+          }}
+        >
           <SelectTrigger className="w-64 ml-auto">
             <SelectValue placeholder="เลือกซัพพลายเออร์" />
           </SelectTrigger>
@@ -102,7 +108,9 @@ export default function SupplierPrices({ canWrite }: { canWrite: boolean }) {
               });
               if (ok) save.mutate();
             }}
-            disabled={save.isPending || !supplierId || !Object.keys(edits).length}
+            disabled={
+              save.isPending || !supplierId || !Object.keys(edits).length
+            }
           >
             บันทึกราคาที่แก้
           </Button>
@@ -121,7 +129,10 @@ export default function SupplierPrices({ canWrite }: { canWrite: boolean }) {
         <TableBody>
           {!supplierId && (
             <TableRow>
-              <TableCell colSpan={5} className="text-center text-muted-foreground py-8">
+              <TableCell
+                colSpan={5}
+                className="text-center text-muted-foreground py-8"
+              >
                 เลือกซัพพลายเออร์ก่อน
               </TableCell>
             </TableRow>
@@ -145,7 +156,9 @@ export default function SupplierPrices({ canWrite }: { canWrite: boolean }) {
                       }
                     />
                   ) : (
-                    <span className="num">{p.unitCost === "" ? "—" : fmt(Number(p.unitCost), 2)}</span>
+                    <span className="num">
+                      {p.unitCost === "" ? "—" : fmt(Number(p.unitCost), 2)}
+                    </span>
                   )}
                 </TableCell>
                 <TableCell className="text-xs text-muted-foreground">
@@ -156,7 +169,12 @@ export default function SupplierPrices({ canWrite }: { canWrite: boolean }) {
         </TableBody>
       </Table>
       {supplierId && (
-        <Pager page={pg.page} pages={pg.pages} total={pg.total} onPage={pg.setPage} />
+        <Pager
+          page={pg.page}
+          pages={pg.pages}
+          total={pg.total}
+          onPage={pg.setPage}
+        />
       )}
     </Card>
   );

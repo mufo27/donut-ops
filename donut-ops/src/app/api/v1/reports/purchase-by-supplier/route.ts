@@ -1,10 +1,17 @@
+import { outletFilter } from "@/lib/scope";
 import { prisma } from "@/lib/prisma";
 import { handler, ok, requirePerm, num } from "@/lib/api";
 
-export const GET = handler(async () => {
-  await requirePerm("report.read");
+export const GET = handler(async (req: Request) => {
+  const user = await requirePerm("cost.read");
   const pos = await prisma.purchaseOrder.findMany({
-    where: { status: "RECEIVED" },
+    where: {
+      status: "RECEIVED",
+      ...outletFilter(
+        user,
+        new URL(req.url).searchParams.get("outletId") || undefined,
+      ),
+    },
     include: { supplier: true },
   });
   const map: Record<
@@ -22,4 +29,3 @@ export const GET = handler(async () => {
 
 // Vercel: route นี้ aggregate ข้อมูลหลายพันแถว ให้มีเวลาสูงสุด 60 วินาที
 export const maxDuration = 60;
-

@@ -1,4 +1,6 @@
 "use client";
+import { useQueryStatus } from "@/components/QueryStatus";
+import { getOutlet } from "@/lib/outletStore";
 import { CashPanel } from "@/components/CashPanel";
 import { useMemo, useState, useRef } from "react";
 import { Card, CardContent } from "@/components/ui/card";
@@ -34,22 +36,30 @@ export default function PosPage() {
   const confirm = useConfirm();
   const [q, setQ] = useState("");
   const [barcode, setBarcode] = useState("");
-  const [cart, setCart] = useState<
-    Record<string, { product: any; qty: number }>
-  >({});
+  type Cart = Record<string, { product: any; qty: number }>;
+  const [carts, setCarts] = useState<Record<string, Cart>>({});
+  const cart = outlet ? (carts[outlet] ?? {}) : {};
+  const setCart = (change: (cart: Cart) => Cart) => {
+    if (outlet)
+      setCarts((prev) => ({ ...prev, [outlet]: change(prev[outlet] ?? {}) }));
+  };
   const [method, setMethod] = useState("CASH");
 
-  const { data: products } = useQuery({
+  const productsQuery = useQuery({
     queryKey: ["products"],
     queryFn: () => api("/products"),
   });
-  const { data: stock } = useQuery({
+  const products = productsQuery.data;
+  const stockQuery = useQuery({
     queryKey: ["stock", outlet, "PRODUCT"],
+    enabled: !!outlet,
     queryFn: () => api(`/stock${outlet ? `?outletId=${outlet}` : ""}`),
   });
-  const { data: preview } = useQuery({
+  const stock = stockQuery.data;
+  const previewQuery = useQuery({
     queryKey: [
       "promo-preview",
+      outlet,
       Object.values(cart)
         .map((c) => `${c.product.id}:${c.qty}`)
         .join(","),
@@ -76,29 +86,53 @@ export default function PosPage() {
     (p: any) => p.active !== false && p.name.includes(q),
   );
   const items = Object.values(cart);
-  const subtotal =
-    preview?.subtotal ??
-    items.reduce((s, c) => s + Number(c.product.retailPrice) * c.qty, 0);
-  const discount = preview?.discount ?? 0;
-  const total = preview?.total ?? subtotal - discount;
-
-  const request = useRef({ key: "", id: "" });
-  const { data: shift } = useQuery({
+  const preview = previewQuery.data;
+  const ready =
+    previewQuery.isSuccess &&
+    !previewQuery.isFetching &&
+    Number.isFinite(preview?.total);
+  const { subtotal, discount, total } = ready ? preview : {};
+  const requests = useRef(new Map<string, string>());
+  const shiftQuery = useQuery({
     queryKey: ["shifts", outlet],
     queryFn: () => api("/shifts?outletId=" + encodeURIComponent(outlet!)),
     enabled: !!outlet,
   });
+  const shift = shiftQuery.data;
+  const health = useQueryStatus([
+    productsQuery,
+    ...(outlet ? [stockQuery, shiftQuery] : []),
+  ]);
+  const promotion = useQueryStatus(items.length ? [previewQuery] : []);
+  const shortage = items.some((c) => c.qty > (stockOf[c.product.id] ?? 0));
+  const payable =
+    !!outlet &&
+    !!shift?.active &&
+    ready &&
+    !shortage &&
+    !health.blocked &&
+    !health.refreshing &&
+    !promotion.blocked;
+  const key = JSON.stringify([
+    outlet,
+    shift?.active?.id,
+    items.map((c) => [c.product.id, c.qty]),
+    method,
+    total,
+  ]);
   const checkout = useMutation({
-    mutationFn: () => {
-      const key = JSON.stringify([outlet, shift?.active?.id, items, method]);
-      if (request.current.key !== key)
-        request.current = { key, id: crypto.randomUUID() };
+    mutationFn: (confirmed: string) => {
+      if (!payable || !outlet || getOutlet() !== outlet || confirmed !== key)
+        throw new Error("ข้อมูลเปลี่ยนแล้ว กรุณายืนยันอีกครั้ง");
+      if (!requests.current.has(key))
+        requests.current.set(key, crypto.randomUUID());
       return api("/sales", {
         method: "POST",
         body: JSON.stringify({
           outletId: outlet,
           orderType: "RETAIL",
-          requestId: request.current.id,
+          requestId: requests.current.get(key),
+          expectedTotal: total,
           shiftId: shift?.active?.id,
           items: items.map((c) => ({ productId: c.product.id, qty: c.qty })),
           paymentMethod: method,
@@ -106,14 +140,18 @@ export default function PosPage() {
       });
     },
     onSuccess: (r: any) => {
-      request.current.key = "";
+      requests.current.delete(key);
       qc.invalidateQueries({ queryKey: ["shifts"] });
       toast.success(`ขายสำเร็จ ${r.code} · ${bath(r.total)}`);
-      setCart({});
+      setCart(() => ({}));
       qc.invalidateQueries({ queryKey: ["stock"] });
       qc.invalidateQueries({ queryKey: ["summary"] });
     },
-    onError: (e: any) => toast.error(e.message),
+    onError: (e: Error) => {
+      toast.error(e.message);
+      for (const name of ["promo-preview", "products", "stock", "shifts"])
+        void qc.invalidateQueries({ queryKey: [name] });
+    },
   });
 
   const scanBarcode = async () => {
@@ -123,6 +161,7 @@ export default function PosPage() {
       const p = await api(
         `/products/lookup?barcode=${encodeURIComponent(code)}`,
       );
+      if (getOutlet() !== outlet) return;
       add(p);
       setBarcode("");
     } catch (e: any) {
@@ -132,21 +171,42 @@ export default function PosPage() {
 
   const add = (p: any) => {
     if (!outlet) return toast.error("เลือกสาขาก่อน (มุมซ้ายบน)");
-    setCart((c) => ({
-      ...c,
-      [p.id]: { product: p, qty: (c[p.id]?.qty ?? 0) + 1 },
-    }));
+    if (
+      checkout.isPending ||
+      health.blocked ||
+      health.refreshing ||
+      p.active === false ||
+      !(stockOf[p.id] > (cart[p.id]?.qty ?? 0))
+    )
+      return toast.error("สินค้าไม่พร้อมขายหรือจำนวนไม่พอ");
+    setCart((c) =>
+      (c[p.id]?.qty ?? 0) >= stockOf[p.id]
+        ? c
+        : {
+            ...c,
+            [p.id]: { product: p, qty: (c[p.id]?.qty ?? 0) + 1 },
+          },
+    );
   };
   const setQty = (id: string, qty: number) =>
     setCart((c) => {
+      if (
+        checkout.isPending ||
+        !c[id] ||
+        (qty > c[id].qty && qty > (stockOf[id] ?? 0))
+      )
+        return c;
       const n = { ...c };
       if (qty <= 0) delete n[id];
       else n[id] = { ...n[id], qty };
       return n;
     });
 
+  if (!outlet) return <p className="p-4">เลือกสาขาก่อนเริ่มขาย</p>;
+  if (health.blocked) return health.notice;
   return (
     <div className="grid lg:grid-cols-12 gap-4">
+      {health.notice && <div className="col-span-full">{health.notice}</div>}
       {outlet && <CashPanel key={outlet} outletId={outlet} data={shift} />}
       <Card className="lg:col-span-8">
         <div className="flex items-center justify-between border-b px-5 py-3.5 gap-3 flex-wrap">
@@ -155,7 +215,8 @@ export default function PosPage() {
             <ScanBarcode className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
             <Input
               className="pl-9"
-              placeholder="scan barcode + Enter"
+              disabled={checkout.isPending || health.refreshing}
+              placeholder="สแกนบาร์โค้ด + Enter"
               value={barcode}
               onChange={(e) => setBarcode(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && scanBarcode()}
@@ -172,12 +233,18 @@ export default function PosPage() {
           </div>
         </div>
         <CardContent className="p-4">
+          {!list.length && <p className="text-sm">ไม่พบสินค้า</p>}
           <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3">
             {list.map((p: any) => {
               const avail = stockOf[p.id];
               return (
                 <button
                   key={p.id}
+                  disabled={
+                    checkout.isPending ||
+                    health.refreshing ||
+                    !(avail > (cart[p.id]?.qty ?? 0))
+                  }
                   onClick={() => add(p)}
                   className="group text-left rounded-xl border bg-card p-3.5 hover:border-foreground/30 hover:shadow-sm transition-all"
                 >
@@ -239,6 +306,11 @@ export default function PosPage() {
                   variant="outline"
                   size="icon"
                   className="h-7 w-7"
+                  disabled={
+                    checkout.isPending ||
+                    health.refreshing ||
+                    !(stockOf[c.product.id] > c.qty)
+                  }
                   onClick={() => setQty(c.product.id, c.qty + 1)}
                 >
                   <Plus className="h-3.5 w-3.5" />
@@ -254,6 +326,12 @@ export default function PosPage() {
               </Button>
             </div>
           ))}
+          {promotion.notice}
+          {shortage && (
+            <p role="alert" className="text-destructive text-sm">
+              จำนวนเกินยอดพร้อมขาย กรุณาลดจำนวนสินค้า
+            </p>
+          )}
           {discount > 0 && (
             <div className="flex items-center gap-2 rounded-lg bg-success/10 text-success px-3 py-2 text-xs font-medium">
               <Tag className="h-3.5 w-3.5" />{" "}
@@ -264,11 +342,11 @@ export default function PosPage() {
           <div className="border-t pt-3 space-y-1.5 text-sm">
             <div className="flex justify-between text-muted-foreground">
               <span>รวมก่อนส่วนลด</span>
-              <span className="num">{bath(subtotal)}</span>
+              <span className="num">{ready ? bath(subtotal) : "—"}</span>
             </div>
             <div className="flex justify-between font-semibold">
               <span>ยอดสุทธิ</span>
-              <span className="num text-base">{bath(total)}</span>
+              <span className="num text-base">{ready ? bath(total) : "—"}</span>
             </div>
           </div>
           <Select value={method} onValueChange={setMethod}>
@@ -283,16 +361,14 @@ export default function PosPage() {
           </Select>
           <Button
             className="w-full"
-            disabled={
-              items.length === 0 || checkout.isPending || !shift?.active
-            }
+            disabled={!payable || checkout.isPending}
             onClick={async () => {
               const ok = await confirm({
                 title: "ยืนยันรับเงินและบันทึกการขาย?",
                 description: `ยอดสุทธิ ${bath(total)} · ระบบจะตัดสต๊อกแบบ FEFO`,
                 confirmText: "รับเงิน",
               });
-              if (ok) checkout.mutate();
+              if (ok) checkout.mutate(key);
             }}
           >
             {!shift?.active

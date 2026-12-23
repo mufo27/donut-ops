@@ -4,10 +4,13 @@ import { outletFilter } from "@/lib/scope";
 
 // มูลค่าสินค้าใกล้หมดอายุ แยก DC/สาขา (รวมล็อตที่หมดอายุแล้ว)
 export const GET = handler(async (req: Request) => {
-  const user = await requirePerm("report.read");
+  const user = await requirePerm("cost.read");
   const url = new URL(req.url);
   const days = Number(url.searchParams.get("days") ?? 7);
-  const filter = outletFilter(user, url.searchParams.get("outletId") || undefined);
+  const filter = outletFilter(
+    user,
+    url.searchParams.get("outletId") || undefined,
+  );
   const lots = await prisma.stockLot.findMany({
     where: {
       qty: { gt: 0 },
@@ -23,7 +26,10 @@ export const GET = handler(async (req: Request) => {
   const now = Date.now();
   let totalValue = 0;
   let expiredValue = 0;
-  const byOutlet: Record<string, { name: string; type: string; lots: number; value: number }> = {};
+  const byOutlet: Record<
+    string,
+    { name: string; type: string; lots: number; value: number }
+  > = {};
   const rows = lots.map((l) => {
     const value = num(l.qty) * num(l.unitCost);
     const expired = l.expiryDate.getTime() <= now;
@@ -58,7 +64,10 @@ export const GET = handler(async (req: Request) => {
     totalValue: +totalValue.toFixed(2),
     expiredValue: +expiredValue.toFixed(2),
     lotCount: rows.length,
-    byOutlet: Object.values(byOutlet).map((b) => ({ ...b, value: +b.value.toFixed(2) })),
+    byOutlet: Object.values(byOutlet).map((b) => ({
+      ...b,
+      value: +b.value.toFixed(2),
+    })),
     lots: rows,
   });
 });

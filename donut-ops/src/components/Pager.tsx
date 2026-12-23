@@ -58,9 +58,7 @@ export function Pager({
           <ChevronLeft className="h-4 w-4" />
         </Button>
         {Array.from({ length: pages }, (_, i) => i + 1)
-          .filter(
-            (p) => p === 1 || p === pages || Math.abs(p - page) <= 1,
-          )
+          .filter((p) => p === 1 || p === pages || Math.abs(p - page) <= 1)
           .reduce<(number | "…")[]>((acc, p, i, arr) => {
             if (i > 0 && p - (arr[i - 1] as number) > 1) acc.push("…");
             acc.push(p);

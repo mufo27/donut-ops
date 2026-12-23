@@ -13,7 +13,11 @@ export const PATCH = handler(
     if (!trip) throw new ApiError("NOT_FOUND", "ไม่พบรอบส่ง", 404);
     assertScope(user, trip.dcId);
     if (trip.status !== "PLANNED")
-      throw new ApiError("VALIDATION", "ยกเลิกได้เฉพาะรอบที่ยังไม่ออก (PLANNED)", 422);
+      throw new ApiError(
+        "VALIDATION",
+        "ยกเลิกได้เฉพาะรอบที่ยังไม่ออก (PLANNED)",
+        422,
+      );
     await prisma.$transaction(async (tx) => {
       // ถอด DO ออกจากรอบก่อนยกเลิก
       await tx.dispatchOrder.updateMany({
@@ -25,7 +29,12 @@ export const PATCH = handler(
         data: { status: "CANCELLED" },
       });
     });
-    await audit({ userId: user.id, action: "CANCEL", entity: "deliveryTrip", entityId: trip.code });
+    await audit({
+      userId: user.id,
+      action: "CANCEL",
+      entity: "deliveryTrip",
+      entityId: trip.code,
+    });
     return ok({ status: "CANCELLED" });
   },
 );

@@ -71,7 +71,8 @@ export default function TripsPage() {
   });
   const dcId =
     outlet ??
-    (mine?.outlets ?? []).find((o: any) => o.type === "DISTRIBUTION_CENTER")?.id;
+    (mine?.outlets ?? []).find((o: any) => o.type === "DISTRIBUTION_CENTER")
+      ?.id;
 
   const rows = (trips ?? []) as any[];
   const search = useSearch(rows);
@@ -104,7 +105,12 @@ export default function TripsPage() {
         description: "ผูกใบส่งสินค้าเข้ากับรอบนี้แล้ว พร้อมกดออกรอบ",
       });
       setCreateOpen(false);
-      setForm({ routeName: "", scheduledDate: new Date().toISOString().slice(0, 10), driverName: "", dispatchIds: [] });
+      setForm({
+        routeName: "",
+        scheduledDate: new Date().toISOString().slice(0, 10),
+        driverName: "",
+        dispatchIds: [],
+      });
       invalidate();
     },
     onError: (e: any) => toast.error(e.message),
@@ -119,13 +125,26 @@ export default function TripsPage() {
     onError: (e: any) => toast.error(e.message),
   });
   const complete = useMutation({
-    mutationFn: (id: string) => api(`/trips/${id}/complete`, { method: "POST" }),
-    onSuccess: () => { toast.success("จบรอบส่งเรียบร้อย", { description: "รอบนี้ถูกปิดและแก้ไขไม่ได้แล้ว" }); setDetail(null); invalidate(); },
+    mutationFn: (id: string) =>
+      api(`/trips/${id}/complete`, { method: "POST" }),
+    onSuccess: () => {
+      toast.success("จบรอบส่งเรียบร้อย", {
+        description: "รอบนี้ถูกปิดและแก้ไขไม่ได้แล้ว",
+      });
+      setDetail(null);
+      invalidate();
+    },
     onError: (e: any) => toast.error(e.message),
   });
   const cancel = useMutation({
     mutationFn: (id: string) => api(`/trips/${id}/cancel`, { method: "PATCH" }),
-    onSuccess: () => { toast.success("ยกเลิกรอบส่งเรียบร้อย", { description: "รอบและใบส่งที่ผูกไว้ถูกยกเลิกแล้ว" }); setDetail(null); invalidate(); },
+    onSuccess: () => {
+      toast.success("ยกเลิกรอบส่งเรียบร้อย", {
+        description: "รอบและใบส่งที่ผูกไว้ถูกยกเลิกแล้ว",
+      });
+      setDetail(null);
+      invalidate();
+    },
     onError: (e: any) => toast.error(e.message),
   });
 
@@ -142,7 +161,8 @@ export default function TripsPage() {
             <CalendarClock className="h-5 w-5" /> รอบส่ง (Delivery Trip)
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
-            1 เที่ยว = หลายใบส่งตามสายทาง · ออกรอบแล้วระบบหยิบสินค้าหมดอายุก่อน (FEFO) ทุกใบ
+            1 เที่ยว = หลายใบส่งตามสายทาง · ออกรอบแล้วระบบหยิบสินค้าหมดอายุก่อน (FEFO)
+            ทุกใบ
           </p>
         </div>
         {canWrite && dcId && (
@@ -179,34 +199,59 @@ export default function TripsPage() {
           </TableHeader>
           <TableBody>
             {pg.slice.map((t: any) => (
-              <TableRow key={t.id} className="cursor-pointer" onClick={() => openDetail(t)}>
+              <TableRow
+                key={t.id}
+                className="cursor-pointer"
+                onClick={() => openDetail(t)}
+              >
                 <TableCell className="font-mono text-xs">{t.code}</TableCell>
                 <TableCell className="font-medium">{t.routeName}</TableCell>
-                <TableCell className="text-muted-foreground">{t.scheduledDate}</TableCell>
-                <TableCell className="text-muted-foreground">{t.driverName ?? "—"}</TableCell>
+                <TableCell className="text-muted-foreground">
+                  {t.scheduledDate}
+                </TableCell>
+                <TableCell className="text-muted-foreground">
+                  {t.driverName ?? "—"}
+                </TableCell>
                 <TableCell className="text-right num">{t.doCount}</TableCell>
-                <TableCell className="text-right num">{t.receivedCount}</TableCell>
-                <TableCell><Badge variant={ST[t.status]?.v}>{ST[t.status]?.t}</Badge></TableCell>
-                <TableCell className="text-xs text-muted-foreground">{t.createdBy ?? "—"}</TableCell>
+                <TableCell className="text-right num">
+                  {t.receivedCount}
+                </TableCell>
+                <TableCell>
+                  <Badge variant={ST[t.status]?.v}>{ST[t.status]?.t}</Badge>
+                </TableCell>
+                <TableCell className="text-xs text-muted-foreground">
+                  {t.createdBy ?? "—"}
+                </TableCell>
               </TableRow>
             ))}
             {rows.length === 0 && (
               <TableRow>
-                <TableCell colSpan={8} className="text-center text-muted-foreground py-8">
+                <TableCell
+                  colSpan={8}
+                  className="text-center text-muted-foreground py-8"
+                >
                   ยังไม่มีรอบส่ง
                 </TableCell>
               </TableRow>
             )}
             {rows.length > 0 && search.rows.length === 0 && (
               <TableRow>
-                <TableCell colSpan={8} className="text-center text-muted-foreground py-8">
+                <TableCell
+                  colSpan={8}
+                  className="text-center text-muted-foreground py-8"
+                >
                   ไม่พบข้อมูลที่ตรงกับคำว่า “{search.q}”
                 </TableCell>
               </TableRow>
             )}
           </TableBody>
         </Table>
-        <Pager page={pg.page} pages={pg.pages} total={pg.total} onPage={pg.setPage} />
+        <Pager
+          page={pg.page}
+          pages={pg.pages}
+          total={pg.total}
+          onPage={pg.setPage}
+        />
       </Card>
 
       {/* สร้างรอบ */}
@@ -214,34 +259,58 @@ export default function TripsPage() {
         <DialogContent className="max-w-xl">
           <DialogHeader>
             <DialogTitle>สร้างรอบส่ง</DialogTitle>
-            <DialogDescription>เลือกใบส่งสถานะร่างที่จะไปในเที่ยวนี้ (ผูกเพิ่ม/ถอดทีหลังได้)</DialogDescription>
+            <DialogDescription>
+              เลือกใบส่งสถานะร่างที่จะไปในเที่ยวนี้ (ผูกเพิ่ม/ถอดทีหลังได้)
+            </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="text-sm font-medium">สายทาง</label>
-                <Input className="mt-1" value={form.routeName} placeholder="เช่น สายอุดรเมือง"
-                  onChange={(e) => setForm({ ...form, routeName: e.target.value })} />
+                <Input
+                  className="mt-1"
+                  value={form.routeName}
+                  placeholder="เช่น สายอุดรเมือง"
+                  onChange={(e) =>
+                    setForm({ ...form, routeName: e.target.value })
+                  }
+                />
               </div>
               <div>
                 <label className="text-sm font-medium">วันที่ส่ง</label>
-                <Input className="mt-1" type="date" value={form.scheduledDate}
-                  onChange={(e) => setForm({ ...form, scheduledDate: e.target.value })} />
+                <Input
+                  className="mt-1"
+                  type="date"
+                  value={form.scheduledDate}
+                  onChange={(e) =>
+                    setForm({ ...form, scheduledDate: e.target.value })
+                  }
+                />
               </div>
             </div>
             <div>
               <label className="text-sm font-medium">คนขับ (ไม่บังคับ)</label>
-              <Input className="mt-1" value={form.driverName}
-                onChange={(e) => setForm({ ...form, driverName: e.target.value })} />
+              <Input
+                className="mt-1"
+                value={form.driverName}
+                onChange={(e) =>
+                  setForm({ ...form, driverName: e.target.value })
+                }
+              />
             </div>
             <div>
               <label className="text-sm font-medium">ใบส่งในเที่ยวนี้</label>
               <div className="mt-1 max-h-48 overflow-y-auto rounded-lg border divide-y">
                 {draftDos.length === 0 && (
-                  <div className="p-3 text-sm text-muted-foreground">ไม่มีใบส่งร่างที่ยังไม่ผูกรอบ</div>
+                  <div className="p-3 text-sm text-muted-foreground">
+                    ไม่มีใบส่งร่างที่ยังไม่ผูกรอบ
+                  </div>
                 )}
                 {draftDos.map((d: any) => (
-                  <label key={d.id} className="flex items-center gap-2 p-2.5 text-sm cursor-pointer hover:bg-muted">
+                  <label
+                    key={d.id}
+                    className="flex items-center gap-2 p-2.5 text-sm cursor-pointer hover:bg-muted"
+                  >
                     <input
                       type="checkbox"
                       checked={form.dispatchIds.includes(d.id)}
@@ -250,21 +319,30 @@ export default function TripsPage() {
                           ...form,
                           dispatchIds: e.target.checked
                             ? [...form.dispatchIds, d.id]
-                            : form.dispatchIds.filter((x: string) => x !== d.id),
+                            : form.dispatchIds.filter(
+                                (x: string) => x !== d.id,
+                              ),
                         })
                       }
                     />
                     <span className="font-mono text-xs">{d.code}</span>
                     <span>ไป {d.toOutlet}</span>
-                    <span className="ml-auto num text-muted-foreground">{fmt(d.qty)} ชิ้น</span>
+                    <span className="ml-auto num text-muted-foreground">
+                      {fmt(d.qty)} ชิ้น
+                    </span>
                   </label>
                 ))}
               </div>
             </div>
           </div>
           <DialogFooter>
-            <Button variant="ghost" onClick={() => setCreateOpen(false)}>ยกเลิก</Button>
-            <Button onClick={() => create.mutate()} disabled={create.isPending || !form.routeName}>
+            <Button variant="ghost" onClick={() => setCreateOpen(false)}>
+              ยกเลิก
+            </Button>
+            <Button
+              onClick={() => create.mutate()}
+              disabled={create.isPending || !form.routeName}
+            >
               สร้างรอบ
             </Button>
           </DialogFooter>
@@ -284,15 +362,34 @@ export default function TripsPage() {
           </DialogHeader>
           <div className="space-y-2 max-h-[45vh] overflow-y-auto">
             {(detail?.dispatches ?? []).map((d: any) => (
-              <div key={d.id} className="flex items-center justify-between border-b last:border-0 py-2 text-sm">
+              <div
+                key={d.id}
+                className="flex items-center justify-between border-b last:border-0 py-2 text-sm"
+              >
                 <div>
                   <span className="font-mono text-xs">{d.code}</span>
                   <span className="ml-2">ไป {d.toOutlet}</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="num text-muted-foreground">{fmt(d.qty)} ชิ้น</span>
-                  <Badge variant={d.status === "RECEIVED" ? "success" : d.status === "DISPATCHED" ? "warning" : "muted"}>
-                    {d.status === "RECEIVED" ? "รับแล้ว" : d.status === "DISPATCHED" ? "รอรับ" : d.status === "DRAFT" ? "ร่าง" : "ยกเลิก"}
+                  <span className="num text-muted-foreground">
+                    {fmt(d.qty)} ชิ้น
+                  </span>
+                  <Badge
+                    variant={
+                      d.status === "RECEIVED"
+                        ? "success"
+                        : d.status === "DISPATCHED"
+                          ? "warning"
+                          : "muted"
+                    }
+                  >
+                    {d.status === "RECEIVED"
+                      ? "รับแล้ว"
+                      : d.status === "DISPATCHED"
+                        ? "รอรับ"
+                        : d.status === "DRAFT"
+                          ? "ร่าง"
+                          : "ยกเลิก"}
                   </Badge>
                 </div>
               </div>
@@ -300,25 +397,32 @@ export default function TripsPage() {
           </div>
           {canWrite && detail?.status === "PLANNED" && (
             <DialogFooter>
-              <Button variant="ghost" onClick={async () => {
-                const ok = await confirm({
-                  title: "ยกเลิกรอบส่งนี้?",
-                  description: "รอบและใบส่งที่ผูกรวมจะถูกระงับ การกระทำนี้ย้อนกลับไม่ได้",
-                  confirmText: "ยกเลิกรอบ",
-                  destructive: true,
-                });
-                if (ok) cancel.mutate(detail.id);
-              }} disabled={cancel.isPending}>
+              <Button
+                variant="ghost"
+                onClick={async () => {
+                  const ok = await confirm({
+                    title: "ยกเลิกรอบส่งนี้?",
+                    description: "รอบและใบส่งที่ผูกรวมจะถูกระงับ การกระทำนี้ย้อนกลับไม่ได้",
+                    confirmText: "ยกเลิกรอบ",
+                    destructive: true,
+                  });
+                  if (ok) cancel.mutate(detail.id);
+                }}
+                disabled={cancel.isPending}
+              >
                 ยกเลิกรอบ
               </Button>
-              <Button onClick={async () => {
-                const ok = await confirm({
-                  title: "ยืนยันออกรอบส่ง?",
-                  description: "ระบบจะหยิบสินค้าแบบ FEFO และตัดสต๊อกทุกใบส่งในเที่ยวนี้",
-                  confirmText: "ออกรอบ",
-                });
-                if (ok) depart.mutate(detail.id);
-              }} disabled={depart.isPending}>
+              <Button
+                onClick={async () => {
+                  const ok = await confirm({
+                    title: "ยืนยันออกรอบส่ง?",
+                    description: "ระบบจะหยิบสินค้าแบบ FEFO และตัดสต๊อกทุกใบส่งในเที่ยวนี้",
+                    confirmText: "ออกรอบ",
+                  });
+                  if (ok) depart.mutate(detail.id);
+                }}
+                disabled={depart.isPending}
+              >
                 <Truck /> ออกรอบ (ส่งทุกใบ)
               </Button>
             </DialogFooter>
@@ -334,7 +438,13 @@ export default function TripsPage() {
                   });
                   if (ok) complete.mutate(detail.id);
                 }}
-                disabled={complete.isPending || (detail?.dispatches ?? []).some((d: any) => d.status !== "RECEIVED" && d.status !== "CANCELLED")}
+                disabled={
+                  complete.isPending ||
+                  (detail?.dispatches ?? []).some(
+                    (d: any) =>
+                      d.status !== "RECEIVED" && d.status !== "CANCELLED",
+                  )
+                }
               >
                 จบรอบ (ทุกใบตรวจรับแล้ว)
               </Button>

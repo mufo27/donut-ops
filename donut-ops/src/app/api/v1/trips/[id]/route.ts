@@ -13,7 +13,9 @@ async function loadTrip(id: string) {
       dispatches: {
         include: {
           toOutlet: { select: { name: true } },
-          items: { include: { product: { select: { name: true, sku: true } } } },
+          items: {
+            include: { product: { select: { name: true, sku: true } } },
+          },
         },
       },
     },
@@ -71,7 +73,11 @@ export const PATCH = handler(
       });
       for (const d of dos) {
         if (d.fromHubId !== trip.dcId || d.status !== "DRAFT" || d.tripId)
-          throw new ApiError("VALIDATION", `ใบ ${d.code} ผูกเข้ารอบนี้ไม่ได้ (ต้องเป็นร่างจาก DC เดียวกันและยังไม่ผูกรอบ)`, 422);
+          throw new ApiError(
+            "VALIDATION",
+            `ใบ ${d.code} ผูกเข้ารอบนี้ไม่ได้ (ต้องเป็นร่างจาก DC เดียวกันและยังไม่ผูกรอบ)`,
+            422,
+          );
       }
     }
     if (body.removeDispatchIds?.length) {
@@ -84,12 +90,22 @@ export const PATCH = handler(
       await tx.deliveryTrip.update({
         where: { id: trip.id },
         data: {
-          ...(body.routeName !== undefined ? { routeName: body.routeName } : {}),
-          ...(body.scheduledDate !== undefined ? { scheduledDate: body.scheduledDate } : {}),
-          ...(body.driverName !== undefined ? { driverName: body.driverName } : {}),
+          ...(body.routeName !== undefined
+            ? { routeName: body.routeName }
+            : {}),
+          ...(body.scheduledDate !== undefined
+            ? { scheduledDate: body.scheduledDate }
+            : {}),
+          ...(body.driverName !== undefined
+            ? { driverName: body.driverName }
+            : {}),
           ...(body.note !== undefined ? { note: body.note } : {}),
           ...(body.addDispatchIds?.length
-            ? { dispatches: { connect: body.addDispatchIds.map((id) => ({ id })) } }
+            ? {
+                dispatches: {
+                  connect: body.addDispatchIds.map((id) => ({ id })),
+                },
+              }
             : {}),
         },
       });
@@ -99,7 +115,12 @@ export const PATCH = handler(
           data: { tripId: null },
         });
     });
-    await audit({ userId: user.id, action: "UPDATE", entity: "deliveryTrip", entityId: trip.id });
+    await audit({
+      userId: user.id,
+      action: "UPDATE",
+      entity: "deliveryTrip",
+      entityId: trip.id,
+    });
     return ok({ updated: true });
   },
 );

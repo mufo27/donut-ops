@@ -18,13 +18,15 @@ const schema = z.object({
 // hub อนุมัติใบสั่งสินค้า → สร้างใบส่งสินค้า  สถานะ DRAFT เพื่อส่งต่อ
 export const POST = handler(
   async (req: Request, { params }: { params: { id: string } }) => {
-    const user = await requirePerm("stockrequest.write");
+    const user = await requirePerm("stockrequest.review");
     const body = schema.parse(await req.json().catch(() => ({})));
     const rec = await prisma.stockRequest.findUnique({
       where: { id: params.id },
       include: { items: true },
     });
     if (!rec) throw new ApiError("NOT_FOUND", "ไม่พบใบสั่งสินค้า", 404);
+    if (user.scopeOutlets && !user.scopeOutlets.includes(rec.hubId))
+      throw new ApiError("OUT_OF_SCOPE", "ไม่มีสิทธิ์จัดการคำขอของศูนย์นี้", 403);
     if (rec.status === "CONVERTED")
       throw new ApiError(
         "IDEMPOTENT_CONFLICT",
@@ -34,8 +36,6 @@ export const POST = handler(
     if (rec.status !== "PENDING")
       throw new ApiError("VALIDATION", "อนุมัติได้เฉพาะสถานะรอดำเนินการ", 422);
     // ต้องเป็น hub ที่รับใบสั่งนี้ (global ผ่านได้)
-    if (user.scopeOutlets && !user.scopeOutlets.includes(rec.hubId))
-      throw new ApiError("OUT_OF_SCOPE", "ไม่ใช่ใบสั่งสินค้าศูนย์กระจายสินค้าของคุณ", 403);
 
     const approved = (it: { productId: string; qty: any }) => {
       const a = body.items?.find(

@@ -1,4 +1,5 @@
 "use client";
+import { useQueryStatus } from "@/components/QueryStatus";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -69,16 +70,20 @@ function fmtUptime(s: number) {
 
 export function AdminConsole() {
   const router = useRouter();
-  const { data: d, isLoading } = useQuery({
+  const dQuery = useQuery({
     queryKey: ["admin-console"],
     queryFn: () => api("/admin/console"),
   });
+  const { data: d, isLoading } = dQuery;
   const c = d?.counts ?? {};
   const w = d?.workflow ?? {};
   const h = d?.health ?? {};
 
+  const status = useQueryStatus([dQuery]);
+  if (status.blocked) return status.notice;
   return (
     <div className="space-y-6">
+      {status.notice}
       <div className="flex items-end justify-between gap-4 flex-wrap">
         <div>
           <h1 className="text-xl font-semibold tracking-tight flex items-center gap-2">

@@ -12,7 +12,7 @@ const schema = z.object({
   lotId: z.string(),
   mode: z.enum(["delta", "set"]),
   value: z.coerce.number(),
-  reason: z.string().optional(),
+  reason: z.string().trim().min(1).max(500),
 });
 
 export const POST = handler(async (req: Request) => {

@@ -37,7 +37,9 @@ export const GET = handler(async (req: Request) => {
     daysLeft: Math.ceil((l.expiryDate.getTime() - now) / 86400000),
     expired: l.expiryDate.getTime() <= now,
     qty: num(l.qty),
-    unitCost: num(l.unitCost),
+    unitCost: user.permissions.includes("cost.read")
+      ? num(l.unitCost)
+      : undefined,
     sourceType: l.sourceType,
     receivedAt: l.receivedAt.toISOString(),
   }));

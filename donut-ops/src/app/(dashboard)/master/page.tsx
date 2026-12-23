@@ -13,8 +13,9 @@ import { bath } from "@/lib/utils";
 export default function MasterPage() {
   const { data: session } = useSession();
   const perms = (session?.user as any)?.permissions ?? [];
-  const canWrite =
-    perms.includes("master.write") || perms.includes("franchise.write");
+  const canWrite = perms.includes("master.write");
+  const canDelete = perms.includes("master.delete");
+  const canFranchiseWrite = perms.includes("franchise.write");
   const canFranchise = perms.includes("franchise.read");
   const { data: units } = useQuery({
     queryKey: ["units"],
@@ -26,6 +27,7 @@ export default function MasterPage() {
   });
   const { data: franchises } = useQuery({
     queryKey: ["franchisees"],
+    enabled: canFranchise,
     queryFn: () => api("/franchisees"),
   });
   const { data: hubs } = useQuery({
@@ -67,7 +69,7 @@ export default function MasterPage() {
           <TabsTrigger value="supplierPrices">ราคาซื้อ</TabsTrigger>
           <TabsTrigger value="products">สินค้า</TabsTrigger>
           <TabsTrigger value="promotions">โปรโมชั่น</TabsTrigger>
-          <TabsTrigger value="import">Import</TabsTrigger>
+          {canWrite && <TabsTrigger value="import">นำเข้า</TabsTrigger>}
         </TabsList>
         {canFranchise && (
           <>
@@ -75,7 +77,8 @@ export default function MasterPage() {
               <CrudTable
                 apiBase="outlets"
                 title="สาขา / ศูนย์กระจายสินค้า"
-                canWrite={canWrite}
+                canWrite={canFranchiseWrite}
+                canDelete={canFranchiseWrite}
                 columns={[
                   { header: "โค้ด", cell: (r) => r.code },
                   { header: "ชื่อ", cell: (r) => r.name },
@@ -128,7 +131,8 @@ export default function MasterPage() {
               <CrudTable
                 apiBase="franchisees"
                 title="แฟรนไชส์ซี"
-                canWrite={canWrite}
+                canWrite={canFranchiseWrite}
+                canDelete={canFranchiseWrite}
                 columns={[
                   { header: "ชื่อ", cell: (r) => r.name },
                   { header: "จังหวัด", cell: (r) => r.province ?? "—" },
@@ -171,6 +175,7 @@ export default function MasterPage() {
             apiBase="units"
             title="หน่วยนับ"
             canWrite={canWrite}
+            canDelete={canDelete}
             columns={[{ header: "ชื่อหน่วย", cell: (r) => r.name }]}
             fields={[{ name: "name", label: "ชื่อหน่วย", required: true }]}
           />
@@ -180,6 +185,7 @@ export default function MasterPage() {
             apiBase="categories"
             title="หมวดหมู่"
             canWrite={canWrite}
+            canDelete={canDelete}
             columns={[{ header: "หมวดหมู่", cell: (r) => r.name }]}
             fields={[{ name: "name", label: "ชื่อหมวด", required: true }]}
           />
@@ -189,6 +195,7 @@ export default function MasterPage() {
             apiBase="suppliers"
             title="ซัพพลายเออร์"
             canWrite={canWrite}
+            canDelete={canDelete}
             columns={[
               { header: "ชื่อ", cell: (r) => r.name },
               { header: "โทร", cell: (r) => r.phone ?? "—" },
@@ -211,6 +218,7 @@ export default function MasterPage() {
             apiBase="products"
             title="สินค้า"
             canWrite={canWrite}
+            canDelete={canDelete}
             columns={[
               { header: "SKU", cell: (r) => r.sku },
               { header: "Barcode", cell: (r) => r.barcode ?? "—" },
@@ -256,6 +264,7 @@ export default function MasterPage() {
             apiBase="promotions"
             title="โปรโมชั่น"
             canWrite={canWrite}
+            canDelete={canDelete}
             columns={[
               { header: "ชื่อ", cell: (r) => r.name },
               {
@@ -313,9 +322,7 @@ export default function MasterPage() {
             ]}
           />
         </TabsContent>
-        <TabsContent value="import">
-          <ImportPanel />
-        </TabsContent>
+        <TabsContent value="import">{canWrite && <ImportPanel />}</TabsContent>
       </Tabs>
     </div>
   );

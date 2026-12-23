@@ -5,7 +5,7 @@ const { spawn } = require("node:child_process");
 const { setTimeout: delay } = require("node:timers/promises");
 const base = "http://127.0.0.1:33147";
 
-async function signIn(name) {
+async function signIn(name, context) {
   const csrf = await fetch(base + "/api/auth/csrf");
   const cookie = (res) =>
     res.headers
@@ -25,12 +25,29 @@ async function signIn(name) {
   });
   const session = cookie(res);
   assert.ok(session.includes("session-token"), "Sign-in failed");
+  if (context)
+    await context.addCookies(
+      session
+        .split("; ")
+        .filter((c) => c.includes("session-token"))
+        .map((c) => ({
+          name: c.split("=")[0],
+          value: c.slice(c.indexOf("=") + 1),
+          url: base,
+        })),
+    );
   return async (path, body, expected = 200, method = body ? "POST" : "GET") => {
     const r = await fetch(base + "/api/v1/" + path, {
       headers: { cookie: session, "Content-Type": "application/json" },
       method,
       body: JSON.stringify(body),
     });
+    if (path === "reports/export" && r.ok) {
+      assert.equal(r.status, expected);
+      const workbook = new (require("exceljs").Workbook)();
+      await workbook.xlsx.load(await r.arrayBuffer());
+      return workbook.getWorksheet("เครือข่ายสาขา").getColumn(1).values.slice(2);
+    }
     const json = await r.json();
     if (expected)
       assert.equal(r.status, expected, path + " " + JSON.stringify(json.error));
@@ -38,7 +55,7 @@ async function signIn(name) {
   };
 }
 
-test("seeded BranchFlow transactions", { timeout: 90000 }, async (t) => {
+test("seeded BranchFlow transactions", { timeout: 180000 }, async (t) => {
   const url = new URL(process.env.DATABASE_URL);
   assert.equal(url.hostname, "127.0.0.1");
   assert.equal(url.pathname, "/branchflow_test");
@@ -77,6 +94,33 @@ test("seeded BranchFlow transactions", { timeout: 90000 }, async (t) => {
   const call = await signIn("cashier");
   const manager = await signIn("sm-ud-01");
   const outletId = "out_ud1";
+  const all = ["out_dc", "out_ud1", "out_ud2", "out_kk1", "out_kk2"];
+  for (const [login, ids, exportAllowed, purchaseAllowed] of [
+    ["admin", all, true, true],
+    ["exec", all, true, false],
+    ["account", all, true, true],
+    ["manager", ["out_ud1", "out_ud2"], true, true],
+    ["produce", ["out_dc"], false, true],
+    ["sm-ud-01", [outletId], false, false],
+    ["cashier", [outletId], false, false],
+  ]) {
+    await t.test(`scope and export: ${login}`, async () => {
+      const api = await signIn(login);
+      const { outlets } = await api("outlets/mine");
+      assert.deepEqual(outlets.map((o) => o.id).sort(), [...ids].sort());
+      const rows = await api("stock?outletId=" + ids[0]);
+      assert.ok(rows.length && rows.every((r) => r.outletId === ids[0]));
+      await api("purchase-orders", undefined, purchaseAllowed ? 200 : 403);
+      const outside = all.find((id) => !ids.includes(id));
+      if (outside) {
+        await api("stock?outletId=" + outside, undefined, 403);
+        await api("reports/export", { outletId: outside }, 403);
+      }
+      const names = await api("reports/export", {}, exportAllowed ? 200 : 403);
+      if (exportAllowed)
+        assert.deepEqual(names.sort(), outlets.map((o) => o.name).sort());
+    });
+  }
   await call("sales?outletId=out_ud2", undefined, 403);
   const suggestions = await manager(
     "replenishment/suggest?outletId=" + outletId + "&days=14&horizon=3",
@@ -140,12 +184,19 @@ test("seeded BranchFlow transactions", { timeout: 90000 }, async (t) => {
       ).qty,
     );
   const initial = await stock();
+  const { total: expectedTotal } = await call("promotions/preview", {
+    items: [{ productId, qty: 1 }],
+  });
   const sale = () => ({
+    expectedTotal,
     outletId,
     shiftId: shift.id,
     requestId: crypto.randomUUID(),
     items: [{ productId, qty: 1 }],
   });
+  await call("sales", { ...sale(), expectedTotal: expectedTotal + 1 }, 409);
+  await call("sales", { ...sale(), expectedTotal: undefined }, 422);
+  assert.equal(await stock(), initial);
   const orders = await Promise.all(
     Array.from({ length: 4 }, () => call("sales", sale(), 201)),
   );
@@ -161,7 +212,10 @@ test("seeded BranchFlow transactions", { timeout: 90000 }, async (t) => {
   const order = await db.saleOrder.findUniqueOrThrow({
     where: { code: orders[0].code },
   });
-  const voidSale = () => call("sales/" + order.id + "/void", {}, 0);
+  await call("sales/" + order.id + "/void", {}, 400);
+  assert.equal(await stock(), initial - 5);
+  const voidSale = () =>
+    call("sales/" + order.id + "/void", { reason: "integration" }, 0);
   assert.deepEqual(
     (await Promise.all([voidSale(), voidSale()])).sort(),
     [200, 409],
@@ -172,6 +226,34 @@ test("seeded BranchFlow transactions", { timeout: 90000 }, async (t) => {
     _sum: { qty: true },
   });
   assert.equal(Number(lots._sum.qty), await stock());
+  const anotherShift = await manager("shifts", {
+    outletId,
+    action: "open",
+    amount: 0,
+  });
+  const anotherSale = await manager(
+    "sales",
+    { ...sale(), shiftId: anotherShift.id },
+    201,
+  );
+  const otherBill = await db.saleOrder.findUniqueOrThrow({
+    where: { code: anotherSale.code },
+  });
+  const ownBills = await call("sales");
+  assert.equal(ownBills.length, 5);
+  await call("sales/" + otherBill.id + "/void", { reason: "test" }, 403);
+  assert.ok(!ownBills.some((s) => s.id === otherBill.id));
+  await manager("sales/" + otherBill.id + "/void", { reason: "test" });
+  await manager("shifts", {
+    action: "close",
+    id: anotherShift.id,
+    outletId,
+    amount: 0,
+  });
+  const openOrder = ownBills.find((b) => b.canVoid);
+  assert.ok(
+    (await manager("sales")).some((b) => b.id === openOrder.id && b.canVoid),
+  );
   const current = await call("shifts?outletId=" + outletId);
   assert.equal(current.active.expected, 130 + current.active.cash);
   const close = () =>
@@ -187,9 +269,104 @@ test("seeded BranchFlow transactions", { timeout: 90000 }, async (t) => {
     );
   assert.deepEqual((await Promise.all([close(), close()])).sort(), [200, 409]);
   await call("sales", sale(), 409);
+  assert.equal((await call("sales")).length, 0);
+  await manager("sales/" + openOrder.id + "/void", { reason: "test" }, 409);
+  assert.equal(await stock(), initial - 4);
   await call("shifts", { action: "approve", outletId, id: shift.id }, 403);
   await manager("shifts", { action: "approve", outletId, id: shift.id });
   const dc = await signIn("produce");
+  const admin = await signIn("admin");
+  const region = await signIn("manager");
+  await manager("reports/purchase-by-supplier?outletId=out_dc", undefined, 403);
+  const account = await signIn("account");
+  const closed = (await account("shifts?outletId=" + outletId)).history;
+  assert.ok(closed.some((s) => s.id === shift.id && !s.canApprove));
+  await account("shifts", { action: "open", outletId, amount: 0 }, 403);
+  await call("waste", { outletId, productId, qty: 1 }, 400);
+  await manager(
+    "stock/adjust",
+    { outletId, productId, lotId: row.id, mode: "delta", value: 1 },
+    400,
+  );
+  await account("expenses", { outletId, category: "test", amount: 10 }, 400);
+  await account(
+    "expenses",
+    { outletId, category: "test", amount: 10, note: "test" },
+    201,
+  );
+  assert.equal(await stock(), initial - 4);
+  const log = await region("audit-logs?entity=saleOrder");
+  assert.ok(log.some((l) => l.action === "VOID" && l.reason === "integration"));
+  const otherRegion = await signIn("manager2");
+  assert.ok(
+    !(await otherRegion("audit-logs")).some((l) => l.entityId === order.code),
+  );
+  assert.ok(!("costPrice" in (await call("products"))[0]));
+  assert.ok(!("unitCost" in (await manager("stock/lots"))[0]));
+  assert.ok(!("grossProfit" in (await manager("reports/summary"))));
+  assert.ok("grossProfit" in (await account("reports/summary")));
+  await dc("products", {}, 403);
+  await dc("promotions", {}, 403);
+  await dc("import/jobs", undefined, 403);
+  await dc("import/products", {}, 403);
+  await dc("products");
+  const supplier = await db.supplier.findFirstOrThrow();
+  const po = await dc(
+    "purchase-orders",
+    {
+      outletId: "out_dc",
+      supplierId: supplier.id,
+      items: [{ productId, qty: 2 }],
+    },
+    201,
+  );
+  const path = "purchase-orders/" + po.id;
+  await region(path, undefined, 403);
+  await region(path + "/approve", {}, 403, "PATCH");
+  await dc(path + "/approve", {}, 403, "PATCH");
+  assert.equal((await dc(path)).status, "DRAFT");
+  const approve = () => admin(path + "/approve", {}, 0, "PATCH");
+  assert.deepEqual(
+    (await Promise.all([approve(), approve()])).sort(),
+    [200, 409],
+  );
+  assert.equal((await dc(path)).status, "APPROVED");
+  const createPO = (actor, outletId) =>
+    actor(
+      "purchase-orders",
+      {
+        supplierId: supplier.id,
+        outletId,
+        items: [{ productId, qty: 1, unitCost: 7 }],
+      },
+      201,
+    );
+  const own = await createPO(admin, "out_dc");
+  await admin("purchase-orders/" + own.id + "/approve", {}, 403, "PATCH");
+  const second = await db.outlet.create({
+    data: {
+      code: "TEST-" + crypto.randomUUID(),
+      name: "ศูนย์ทดสอบ",
+      type: "DISTRIBUTION_CENTER",
+      region: "อุดรธานี",
+    },
+  });
+  const assigned = await createPO(admin, second.id);
+  const assignedPath = "purchase-orders/" + assigned.id;
+  await dc(assignedPath, undefined, 403);
+  await dc("stock?outletId=" + second.id, undefined, 403);
+  assert.deepEqual(
+    (await dc("outlets/hubs")).map((d) => d.id),
+    ["out_dc"],
+  );
+  await otherRegion(assignedPath + "/approve", {}, 403, "PATCH");
+  assert.ok(
+    (await region("purchase-orders")).some(
+      (p) => p.id === assigned.id && p.canApprove,
+    ),
+  );
+  await region(assignedPath + "/approve", {}, 200, "PATCH");
+  assert.equal((await region(assignedPath)).status, "APPROVED");
   const sku = "p_D003";
   const balance = async (location) =>
     Number(
@@ -210,6 +387,22 @@ test("seeded BranchFlow transactions", { timeout: 90000 }, async (t) => {
     },
     201,
   );
+  const otherStore = await signIn("sm-ud-02");
+  await otherStore("dispatch/" + doc.id, undefined, 403);
+  await manager("dispatch/" + doc.id);
+  await dc("dispatch/" + doc.id);
+  await region("dispatch/" + doc.id);
+  await region("dispatch/" + doc.id + "/dispatch", {}, 403, "PATCH");
+  await region("dispatch", {}, 403);
+  await dc(
+    "dispatch",
+    {
+      fromHubId: second.id,
+      toOutletId: outletId,
+      items: [{ productId: sku, qty: 1 }],
+    },
+    403,
+  );
   const send = () => dc("dispatch/" + doc.id + "/dispatch", {}, 0, "PATCH");
   assert.deepEqual((await Promise.all([send(), send()])).sort(), [200, 409]);
   assert.equal(await balance("out_dc"), origin - 3);
@@ -228,6 +421,20 @@ test("seeded BranchFlow transactions", { timeout: 90000 }, async (t) => {
     [200, 409],
   );
   assert.equal(await balance(outletId), dest + 2);
+  await region("forecast/purchase?dcId=out_dc", undefined, 403);
+  await dc("forecast/purchase?dcId=out_ud1", undefined, 403);
+  await dc("forecast/purchase?dcId=out_dc");
+  const requestBody = { outletId, items: [{ productId: sku, qty: 1 }] };
+  await otherStore("stock-requests", requestBody, 403);
+  await dc("stock-requests", requestBody, 403);
+  const request = await manager("stock-requests", requestBody, 201);
+  const sr = "stock-requests/" + request.id;
+  await manager(sr + "/convert", {}, 403);
+  await manager(sr + "/reject", {}, 403);
+  await otherStore(sr, {}, 403, "PATCH");
+  await dc(sr + "/reject", {});
+  await dc(sr + "/convert", {}, 422);
+  assert.equal(await balance(outletId), dest + 2);
   const generate = () =>
     manager(
       "replenishment/generate",
@@ -238,6 +445,66 @@ test("seeded BranchFlow transactions", { timeout: 90000 }, async (t) => {
     (await Promise.all([generate(), generate()])).sort(),
     [201, 422],
   );
+  await t.test("two registers compete for the final unit", async () => {
+    const productId = "p_D001";
+    const lots = await db.stockLot.findMany({
+      where: {
+        productId,
+        outletId,
+        expiryDate: { gt: new Date() },
+        qty: { gt: 0 },
+      },
+    });
+    assert.ok(lots.length);
+    for (const [index, lot] of lots.entries()) {
+      const delta = (index === 0 ? 1 : 0) - Number(lot.qty);
+      await db.stockLot.update({
+        where: { id: lot.id },
+        data: { qty: { increment: delta } },
+      });
+      await db.stock.update({
+        where: { outletId_productId: { productId, outletId } },
+        data: { qty: { increment: delta } },
+      });
+    }
+    const items = [{ productId, qty: 1 }];
+    const { total } = await call("promotions/preview", { items });
+    const registers = await Promise.all(
+      [manager, call].map(async (api) => {
+        const { id } = await api("shifts", {
+          action: "open",
+          amount: 0,
+          outletId,
+        });
+        return () =>
+          api(
+            "sales",
+            {
+              items,
+              outletId,
+              requestId: crypto.randomUUID(),
+              shiftId: id,
+              expectedTotal: total,
+            },
+            0,
+          );
+      }),
+    );
+    const outcomes = (
+      await Promise.all(registers.map((sell) => sell()))
+    ).sort();
+    assert.equal(outcomes[0], 201);
+    assert.ok([400, 409, 422].includes(outcomes[1]));
+    const check = (await call("stock?outletId=" + outletId)).find(
+      (s) => s.productId === productId,
+    );
+    assert.equal(check.available, 0);
+    assert.equal(check.mismatch, false);
+  });
+  if (process.env.BRANCHFLOW_BROWSER === "1")
+    await t.test("browser states and carts", () =>
+      require("./browser.cjs")(base, signIn),
+    );
   const exec = await signIn("exec");
   const report = await exec("reports/executive?days=7");
   assert.ok(report.branches.length > 0);

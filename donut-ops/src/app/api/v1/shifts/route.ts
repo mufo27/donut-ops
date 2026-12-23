@@ -21,7 +21,7 @@ const schema = z.discriminatedUnion("action", [
 ]);
 
 export const GET = handler(async (req: Request) => {
-  const user = await requirePerm("sales.write");
+  const user = await requirePerm("shift.read");
   const outletId = z
     .string()
     .min(1)
@@ -37,7 +37,9 @@ export const GET = handler(async (req: Request) => {
       where: {
         outletId,
         closedAt: { not: null },
-        ...(canApprove ? {} : { cashierId: user.id }),
+        ...(canApprove || user.roleName === "ACCOUNTANT"
+          ? {}
+          : { cashierId: user.id }),
       },
       orderBy: { closedAt: "desc" },
       take: 20,
@@ -122,6 +124,10 @@ export const POST = handler(async (req: Request) => {
     action: "SHIFT_" + input.action.toUpperCase(),
     entity: "cashShift",
     entityId: result.id,
+    meta: {
+      outletId,
+      reason: input.action === "entry" ? input.note : undefined,
+    },
   });
   return ok({ id: result.id });
 });

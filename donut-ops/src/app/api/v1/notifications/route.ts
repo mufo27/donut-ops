@@ -12,6 +12,9 @@ export const GET = handler(async () => {
     orderBy: { createdAt: "desc" },
     take: 100,
   });
-  const data = rows.map(({ reads, ...n }) => ({ ...n, read: reads.length > 0 }));
+  const data = rows.map(({ reads, ...n }) => ({
+    ...n,
+    read: reads.length > 0,
+  }));
   return ok(data);
 });

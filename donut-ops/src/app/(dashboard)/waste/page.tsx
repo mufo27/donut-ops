@@ -50,6 +50,7 @@ export default function WastePage() {
   const qc = useQueryClient();
   const { data: session } = useSession();
   const perms = (session?.user as any)?.permissions ?? [];
+  const showCost = hasPerm(perms, "finance.read");
   const canWrite = hasPerm(perms, "waste.write");
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<any>({});
@@ -95,7 +96,11 @@ export default function WastePage() {
         }),
       }),
     onSuccess: (r: any) => {
-      toast.success(`บันทึกของเสียแล้ว — มูลค่าความเสียหาย ${bath(r.cost)}`);
+      toast.success(
+        !showCost
+          ? "บันทึกของเสียแล้ว"
+          : `บันทึกของเสียแล้ว — มูลค่าความเสียหาย ${bath(r.cost)}`,
+      );
       setOpen(false);
       setForm({});
       qc.invalidateQueries({ queryKey: ["waste"] });
@@ -129,17 +134,19 @@ export default function WastePage() {
         )}
       </div>
 
-      <Card>
-        <CardContent className="p-5 flex items-center justify-between">
-          <span className="text-sm text-muted-foreground">
-            มูลค่าความเสียหายรวม ({fmt(rows.length)} รายการ
-            {outlet ? " · สาขาที่เลือก" : " · ทั้งหมด"})
-          </span>
-          <span className="text-2xl font-semibold num tracking-tight text-destructive">
-            {bath(totalCost)}
-          </span>
-        </CardContent>
-      </Card>
+      {showCost && (
+        <Card>
+          <CardContent className="p-5 flex items-center justify-between">
+            <span className="text-sm text-muted-foreground">
+              มูลค่าความเสียหายรวม ({fmt(rows.length)} รายการ
+              {outlet ? " · สาขาที่เลือก" : " · ทั้งหมด"})
+            </span>
+            <span className="text-2xl font-semibold num tracking-tight text-destructive">
+              {bath(totalCost)}
+            </span>
+          </CardContent>
+        </Card>
+      )}
 
       <Card>
         <div className="flex items-center justify-between gap-3 border-b px-5 py-3">
@@ -161,7 +168,9 @@ export default function WastePage() {
               <TableHead>รายการ</TableHead>
               <TableHead>ล็อต</TableHead>
               <TableHead className="text-right">จำนวน</TableHead>
-              <TableHead className="text-right">มูลค่าเสียหาย</TableHead>
+              {showCost && (
+                <TableHead className="text-right">มูลค่าเสียหาย</TableHead>
+              )}
               <TableHead>เหตุผล</TableHead>
               <TableHead>ผู้บันทึก</TableHead>
             </TableRow>
@@ -178,9 +187,11 @@ export default function WastePage() {
                   {r.lotCode ?? "หลายล็อต"}
                 </TableCell>
                 <TableCell className="text-right num">{fmt(r.qty)}</TableCell>
-                <TableCell className="text-right num text-destructive">
-                  {bath(r.cost)}
-                </TableCell>
+                {showCost && (
+                  <TableCell className="text-right num text-destructive">
+                    {bath(r.cost)}
+                  </TableCell>
+                )}
                 <TableCell className="text-muted-foreground text-xs">
                   {r.reason ?? "—"}
                 </TableCell>
@@ -234,7 +245,9 @@ export default function WastePage() {
                 <label className="text-sm font-medium">สาขา</label>
                 <Select
                   value={form.outletId ?? ""}
-                  onValueChange={(v) => setForm({ ...form, outletId: v, lotId: undefined })}
+                  onValueChange={(v) =>
+                    setForm({ ...form, outletId: v, lotId: undefined })
+                  }
                 >
                   <SelectTrigger className="mt-1">
                     <SelectValue placeholder="เลือกสาขา" />
@@ -253,7 +266,9 @@ export default function WastePage() {
               <label className="text-sm font-medium">สินค้า</label>
               <Select
                 value={form.productId ?? ""}
-                onValueChange={(v) => setForm({ ...form, productId: v, lotId: undefined })}
+                onValueChange={(v) =>
+                  setForm({ ...form, productId: v, lotId: undefined })
+                }
               >
                 <SelectTrigger className="mt-1">
                   <SelectValue placeholder="เลือกสินค้า" />
@@ -326,6 +341,7 @@ export default function WastePage() {
               onClick={() => create.mutate()}
               disabled={
                 create.isPending ||
+                !form.reason ||
                 !form.productId ||
                 !(Number(form.qty) > 0) ||
                 !wasteOutlet

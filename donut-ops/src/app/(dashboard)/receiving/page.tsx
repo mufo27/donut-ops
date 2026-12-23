@@ -63,7 +63,8 @@ export default function ReceivingPage() {
 
   const { data: pos } = useQuery({
     queryKey: ["po", outlet],
-    queryFn: () => api(`/purchase-orders${outlet ? `?outletId=${outlet}` : ""}`),
+    queryFn: () =>
+      api(`/purchase-orders${outlet ? `?outletId=${outlet}` : ""}`),
   });
   const { data: suppliers } = useQuery({
     queryKey: ["suppliers"],
@@ -81,7 +82,8 @@ export default function ReceivingPage() {
   });
   const dcId =
     outlet ??
-    (mine?.outlets ?? []).find((o: any) => o.type === "DISTRIBUTION_CENTER")?.id;
+    (mine?.outlets ?? []).find((o: any) => o.type === "DISTRIBUTION_CENTER")
+      ?.id;
 
   const rows = (pos ?? []) as any[];
   const search = useSearch(rows);
@@ -96,13 +98,21 @@ export default function ReceivingPage() {
   const approve = useMutation({
     mutationFn: (id: string) =>
       api(`/purchase-orders/${id}/approve`, { method: "PATCH" }),
-    onSuccess: () => { toast.success("อนุมัติใบสั่งซื้อเรียบร้อย", { description: "สถานะเป็น “อนุมัติแล้ว รอรับ” พร้อมรับเข้าคลัง" }); invalidate(); },
+    onSuccess: () => {
+      toast.success("อนุมัติใบสั่งซื้อเรียบร้อย", {
+        description: "สถานะเป็น “อนุมัติแล้ว รอรับ” พร้อมรับเข้าคลัง",
+      });
+      invalidate();
+    },
     onError: (e: any) => toast.error(e.message),
   });
   const cancel = useMutation({
     mutationFn: (id: string) =>
       api(`/purchase-orders/${id}`, { method: "PATCH" }),
-    onSuccess: () => { toast.success("ยกเลิกใบสั่งซื้อแล้ว"); invalidate(); },
+    onSuccess: () => {
+      toast.success("ยกเลิกใบสั่งซื้อแล้ว");
+      invalidate();
+    },
     onError: (e: any) => toast.error(e.message),
   });
 
@@ -153,11 +163,18 @@ export default function ReceivingPage() {
           outletId: dcId,
           items: form.items
             .filter((i: any) => i.productId && Number(i.qty) > 0)
-            .map((i: any) => ({ productId: i.productId, qty: Number(i.qty) })),
+            .map((i: any) => ({
+              productId: i.productId,
+              qty: Number(i.qty),
+              unitCost:
+                i.unitCost == null || i.unitCost === ""
+                  ? undefined
+                  : Number(i.unitCost),
+            })),
         }),
       }),
     onSuccess: () => {
-      toast.success("สร้างใบสั่งซื้อแล้ว (ราคาซื้อเติมอัตโนมัติจากรายที่เลือก)");
+      toast.success("สร้างใบสั่งซื้อแล้ว");
       setCreateOpen(false);
       setForm({ supplierId: "", items: [] });
       invalidate();
@@ -177,7 +194,12 @@ export default function ReceivingPage() {
           </p>
         </div>
         {canWrite && dcId && (
-          <Button onClick={() => { setForm({ supplierId: "", items: [{ productId: "", qty: 1 }] }); setCreateOpen(true); }}>
+          <Button
+            onClick={() => {
+              setForm({ supplierId: "", items: [{ productId: "", qty: 1 }] });
+              setCreateOpen(true);
+            }}
+          >
             <Plus /> สร้างใบสั่งซื้อ
           </Button>
         )}
@@ -212,36 +234,56 @@ export default function ReceivingPage() {
               <TableRow key={r.id}>
                 <TableCell className="font-mono text-xs">{r.code}</TableCell>
                 <TableCell className="font-medium">{r.supplier}</TableCell>
-                <TableCell className="text-muted-foreground">{r.outlet}</TableCell>
-                <TableCell className="text-right num">{bath(r.totalCost)}</TableCell>
-                <TableCell><Badge variant={ST[r.status]?.v}>{ST[r.status]?.t}</Badge></TableCell>
-                <TableCell className="text-xs text-muted-foreground">{dt(r.createdAt)}</TableCell>
+                <TableCell className="text-muted-foreground">
+                  {r.outlet}
+                </TableCell>
+                <TableCell className="text-right num">
+                  {bath(r.totalCost)}
+                </TableCell>
+                <TableCell>
+                  <Badge variant={ST[r.status]?.v}>{ST[r.status]?.t}</Badge>
+                </TableCell>
+                <TableCell className="text-xs text-muted-foreground">
+                  {dt(r.createdAt)}
+                </TableCell>
                 <TableCell className="text-right space-x-1">
-                  {r.status === "DRAFT" && canApprove && (
-                    <Button size="sm" variant="outline" onClick={async () => {
-                      const ok = await confirm({
-                        title: "อนุมัติใบสั่งซื้อนี้?",
-                        description: "สถานะจะเปลี่ยนเป็น “อนุมัติแล้ว รอรับ” และพร้อมรับเข้าคลัง",
-                        confirmText: "อนุมัติ",
-                      });
-                      if (ok) approve.mutate(r.id);
-                    }} disabled={approve.isPending}>
+                  {r.status === "DRAFT" && canApprove && r.canApprove && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={async () => {
+                        const ok = await confirm({
+                          title: "อนุมัติใบสั่งซื้อนี้?",
+                          description:
+                            "สถานะจะเปลี่ยนเป็น “อนุมัติแล้ว รอรับ” และพร้อมรับเข้าคลัง",
+                          confirmText: "อนุมัติ",
+                        });
+                        if (ok) approve.mutate(r.id);
+                      }}
+                      disabled={approve.isPending}
+                    >
                       อนุมัติ
                     </Button>
                   )}
                   {r.status === "APPROVED" && canReceive && (
-                    <Button size="sm" onClick={() => openReceive(r)}>รับเข้า</Button>
+                    <Button size="sm" onClick={() => openReceive(r)}>
+                      รับเข้า
+                    </Button>
                   )}
                   {r.status === "DRAFT" && canWrite && (
-                    <Button size="sm" variant="ghost" onClick={async () => {
-                      const ok = await confirm({
-                        title: "ยกเลิกใบสั่งซื้อนี้?",
-                        description: "ใบสั่งซื้อร่างนี้จะถูกยกเลิกและย้อนกลับไม่ได้",
-                        confirmText: "ยกเลิกใบสั่งซื้อ",
-                        destructive: true,
-                      });
-                      if (ok) cancel.mutate(r.id);
-                    }}>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={async () => {
+                        const ok = await confirm({
+                          title: "ยกเลิกใบสั่งซื้อนี้?",
+                          description: "ใบสั่งซื้อร่างนี้จะถูกยกเลิกและย้อนกลับไม่ได้",
+                          confirmText: "ยกเลิกใบสั่งซื้อ",
+                          destructive: true,
+                        });
+                        if (ok) cancel.mutate(r.id);
+                      }}
+                    >
                       <Trash2 className="h-4 w-4" />
                     </Button>
                   )}
@@ -250,21 +292,32 @@ export default function ReceivingPage() {
             ))}
             {rows.length === 0 && (
               <TableRow>
-                <TableCell colSpan={7} className="text-center text-muted-foreground py-8">
+                <TableCell
+                  colSpan={7}
+                  className="text-center text-muted-foreground py-8"
+                >
                   ยังไม่มีใบสั่งซื้อ
                 </TableCell>
               </TableRow>
             )}
             {rows.length > 0 && search.rows.length === 0 && (
               <TableRow>
-                <TableCell colSpan={7} className="text-center text-muted-foreground py-8">
+                <TableCell
+                  colSpan={7}
+                  className="text-center text-muted-foreground py-8"
+                >
                   ไม่พบข้อมูลที่ตรงกับคำว่า “{search.q}”
                 </TableCell>
               </TableRow>
             )}
           </TableBody>
         </Table>
-        <Pager page={pg.page} pages={pg.pages} total={pg.total} onPage={pg.setPage} />
+        <Pager
+          page={pg.page}
+          pages={pg.pages}
+          total={pg.total}
+          onPage={pg.setPage}
+        />
       </Card>
 
       {/* สร้าง PO */}
@@ -273,40 +326,55 @@ export default function ReceivingPage() {
           <DialogHeader>
             <DialogTitle>สร้างใบสั่งซื้อ (สินค้าสำเร็จ)</DialogTitle>
             <DialogDescription>
-              ราคาซื้อต่อหน่วยเติมอัตโนมัติจากตารางราคาของซัพพลายเออร์ที่เลือก
+              กรอกราคาซื้อต่อหน่วย หรือเว้นว่างเพื่อใช้ราคาซัพพลายเออร์หรือราคาทุนอ้างอิง
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
             <div>
               <label className="text-sm font-medium">ซัพพลายเออร์</label>
-              <Select value={form.supplierId} onValueChange={(v) => setForm({ ...form, supplierId: v })}>
-                <SelectTrigger className="mt-1"><SelectValue placeholder="เลือกซัพพลายเออร์" /></SelectTrigger>
+              <Select
+                value={form.supplierId}
+                onValueChange={(v) => setForm({ ...form, supplierId: v })}
+              >
+                <SelectTrigger className="mt-1">
+                  <SelectValue placeholder="เลือกซัพพลายเออร์" />
+                </SelectTrigger>
                 <SelectContent>
                   {((suppliers ?? []) as any[]).map((s) => (
-                    <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
+                    <SelectItem key={s.id} value={s.id}>
+                      {s.name}
+                    </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
             {form.items.map((it: any, idx: number) => (
-              <div key={idx} className="grid grid-cols-[1fr_100px_40px] gap-2 items-center">
+              <div
+                key={idx}
+                className="grid grid-cols-[1fr_40px] sm:grid-cols-[minmax(0,1fr)_64px_100px_40px] gap-2 items-center"
+              >
                 <Select
                   value={it.productId}
                   onValueChange={(v) => {
                     const items = [...form.items];
-                    items[idx] = { ...it, productId: v };
+                    items[idx] = { ...it, productId: v, unitCost: "" };
                     setForm({ ...form, items });
                   }}
                 >
-                  <SelectTrigger><SelectValue placeholder="เลือกสินค้า" /></SelectTrigger>
+                  <SelectTrigger>
+                    <SelectValue placeholder="เลือกสินค้า" />
+                  </SelectTrigger>
                   <SelectContent>
                     {((products ?? []) as any[]).map((p) => (
-                      <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+                      <SelectItem key={p.id} value={p.id}>
+                        {p.name}
+                      </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
                 <Input
                   type="number"
+                  aria-label="จำนวน"
                   value={it.qty}
                   onChange={(e) => {
                     const items = [...form.items];
@@ -314,10 +382,33 @@ export default function ReceivingPage() {
                     setForm({ ...form, items });
                   }}
                 />
+                <Input
+                  aria-label="ราคาซื้อต่อหน่วย"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  placeholder="ราคาอัตโนมัติ"
+                  value={it.unitCost ?? ""}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      items: form.items.map((row: any, i: number) =>
+                        i === idx ? { ...row, unitCost: e.target.value } : row,
+                      ),
+                    })
+                  }
+                />
                 <Button
                   size="sm"
                   variant="ghost"
-                  onClick={() => setForm({ ...form, items: form.items.filter((_: any, i: number) => i !== idx) })}
+                  onClick={() =>
+                    setForm({
+                      ...form,
+                      items: form.items.filter(
+                        (_: any, i: number) => i !== idx,
+                      ),
+                    })
+                  }
                 >
                   <Trash2 className="h-4 w-4" />
                 </Button>
@@ -326,16 +417,27 @@ export default function ReceivingPage() {
             <Button
               size="sm"
               variant="outline"
-              onClick={() => setForm({ ...form, items: [...form.items, { productId: "", qty: 1 }] })}
+              onClick={() =>
+                setForm({
+                  ...form,
+                  items: [...form.items, { productId: "", qty: 1 }],
+                })
+              }
             >
               <Plus /> เพิ่มรายการ
             </Button>
           </div>
           <DialogFooter>
-            <Button variant="ghost" onClick={() => setCreateOpen(false)}>ยกเลิก</Button>
+            <Button variant="ghost" onClick={() => setCreateOpen(false)}>
+              ยกเลิก
+            </Button>
             <Button
               onClick={() => create.mutate()}
-              disabled={create.isPending || !form.supplierId || !form.items.some((i: any) => i.productId && Number(i.qty) > 0)}
+              disabled={
+                create.isPending ||
+                !form.supplierId ||
+                !form.items.some((i: any) => i.productId && Number(i.qty) > 0)
+              }
             >
               สร้างใบสั่งซื้อ
             </Button>
@@ -356,11 +458,16 @@ export default function ReceivingPage() {
             {recvRows.map((r, idx) => (
               <div key={r.itemId} className="rounded-lg border p-3 space-y-2">
                 <div className="text-sm font-medium">
-                  {r.name} <span className="text-muted-foreground">· สั่ง {fmt(r.qty, 0)}</span>
+                  {r.name}{" "}
+                  <span className="text-muted-foreground">
+                    · สั่ง {fmt(r.qty, 0)}
+                  </span>
                 </div>
                 <div className="grid grid-cols-3 gap-2">
                   <div>
-                    <label className="text-xs text-muted-foreground">เลขล็อต</label>
+                    <label className="text-xs text-muted-foreground">
+                      เลขล็อต
+                    </label>
                     <Input
                       value={r.lotCode}
                       onChange={(e) => {
@@ -371,7 +478,9 @@ export default function ReceivingPage() {
                     />
                   </div>
                   <div>
-                    <label className="text-xs text-muted-foreground">วันหมดอายุ</label>
+                    <label className="text-xs text-muted-foreground">
+                      วันหมดอายุ
+                    </label>
                     <Input
                       type="date"
                       value={r.expiryDate}
@@ -383,7 +492,9 @@ export default function ReceivingPage() {
                     />
                   </div>
                   <div>
-                    <label className="text-xs text-muted-foreground">รับจริง</label>
+                    <label className="text-xs text-muted-foreground">
+                      รับจริง
+                    </label>
                     <Input
                       type="number"
                       value={r.qtyReceived}
@@ -399,12 +510,17 @@ export default function ReceivingPage() {
             ))}
           </div>
           <DialogFooter>
-            <Button variant="ghost" onClick={() => setRecvFor(null)}>ยกเลิก</Button>
+            <Button variant="ghost" onClick={() => setRecvFor(null)}>
+              ยกเลิก
+            </Button>
             <Button
               onClick={() => receive.mutate()}
               disabled={
                 receive.isPending ||
-                recvRows.some((r) => !r.lotCode || !r.expiryDate || !(Number(r.qtyReceived) > 0))
+                recvRows.some(
+                  (r) =>
+                    !r.lotCode || !r.expiryDate || !(Number(r.qtyReceived) > 0),
+                )
               }
             >
               รับเข้าคลัง

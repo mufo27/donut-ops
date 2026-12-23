@@ -39,7 +39,10 @@ export type UserGroup = {
   subs?: { id: string; name: string; type: string; people: any[] }[];
 };
 
-export function buildGroups(list: any[], provinceOrder: string[] = []): UserGroup[] {
+export function buildGroups(
+  list: any[],
+  provinceOrder: string[] = [],
+): UserGroup[] {
   const groups: UserGroup[] = [];
 
   const central = list
@@ -93,7 +96,8 @@ export function buildGroups(list: any[], provinceOrder: string[] = []): UserGrou
 
     const outletIds: string[] = [];
     for (const u of inProv)
-      if (u.outletId && !outletIds.includes(u.outletId)) outletIds.push(u.outletId);
+      if (u.outletId && !outletIds.includes(u.outletId))
+        outletIds.push(u.outletId);
     // เรียงร้านตามรหัสสาขา (UD-01 ก่อน UD-02) ไม่ใช่ตามชื่อคนที่เจอก่อน
     outletIds.sort((a, b) => {
       const ca = inProv.find((u) => u.outletId === a)?.outletCode ?? a;
@@ -106,9 +110,7 @@ export function buildGroups(list: any[], provinceOrder: string[] = []): UserGrou
         id,
         name: owner?.outlet ?? id,
         type: owner?.outletType ?? "",
-        people: inProv
-          .filter((u) => u.outletId === id)
-          .sort(byRank),
+        people: inProv.filter((u) => u.outletId === id).sort(byRank),
       };
     });
     groups.push({
@@ -124,7 +126,9 @@ export function buildGroups(list: any[], provinceOrder: string[] = []): UserGrou
 }
 
 export function groupSize(g: UserGroup) {
-  return g.people.length + (g.subs ?? []).reduce((a, s) => a + s.people.length, 0);
+  return (
+    g.people.length + (g.subs ?? []).reduce((a, s) => a + s.people.length, 0)
+  );
 }
 
 // แบ่งหน้าโดยไม่ให้กลุ่มขาดกลาง

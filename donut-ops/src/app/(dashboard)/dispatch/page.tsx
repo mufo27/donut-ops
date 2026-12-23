@@ -68,7 +68,7 @@ export default function DispatchPage() {
   const { data: session } = useSession();
   const perms = (session?.user as any)?.permissions ?? [];
   const scope = (session?.user as any)?.scopeOutlets as string[] | null;
-  const role = (session?.user as any)?.roleName as string;
+
   const canDispatch = hasPerm(perms, "dispatch.write");
   const canReceive = hasPerm(perms, "dispatch.receive");
   const qc = useQueryClient();
@@ -92,7 +92,7 @@ export default function DispatchPage() {
   const { data: outlets } = useQuery({
     queryKey: ["outlets-dispatchable"],
     queryFn: () => api("/outlets/dispatchable"),
-    enabled: canDispatch,
+    enabled: canDispatch || hasPerm(perms, "stockrequest.write"),
   });
   const { data: products } = useQuery({
     queryKey: ["products"],
@@ -112,7 +112,10 @@ export default function DispatchPage() {
     if (!it?.productId || !(it.qty > 0) || !dcLots) return null;
     const today = new Date().toISOString().slice(0, 10);
     const lots = ((dcLots ?? []) as any[])
-      .filter((l) => l.productId === it.productId && l.qty > 0 && l.expiryDate > today)
+      .filter(
+        (l) =>
+          l.productId === it.productId && l.qty > 0 && l.expiryDate > today,
+      )
       .sort((a, b) => a.expiryDate.localeCompare(b.expiryDate));
     const used: Record<string, number> = {};
     for (let j = 0; j < idx; j++) {
@@ -150,15 +153,11 @@ export default function DispatchPage() {
   const count = (k: string) =>
     k === "ALL" ? rows.length : rows.filter((r) => r.status === k).length;
 
-  // ปุ่มส่ง: ต้องอยู่ใน scope (hub=ศูนย์ตัวเอง, manager=สาขาปลายทางในโซน)
   const mayDispatch = (d: any) =>
-    canDispatch &&
-    (scope === null ||
-      (role === "DC_STAFF"
-        ? scope.includes(d.fromHubId)
-        : role === "NETWORK_MANAGER"
-          ? scope.includes(d.toOutletId)
-          : scope.includes(d.fromHubId) || scope.includes(d.toOutletId)));
+    canDispatch && (scope === null || scope.includes(d.fromHubId));
+  const canRequest =
+    hasPerm(perms, "stockrequest.write") &&
+    outlets?.some((d: any) => d.id === outlet && d.hubId);
   const mayReceive = (d: any) =>
     canReceive && (scope === null || scope.includes(d.toOutletId));
 
@@ -232,19 +231,27 @@ export default function DispatchPage() {
     0,
   );
 
-  const dests = (outlets ?? []).filter((o: any) => o.type !== "DISTRIBUTION_CENTER");
+  const dests = (outlets ?? []).filter(
+    (o: any) => o.type !== "DISTRIBUTION_CENTER" && o.hubId === form.fromHubId,
+  );
 
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
           <h1 className="text-xl font-semibold tracking-tight">
-            ส่งสินค้า (Dispatch)
+            {canDispatch
+              ? "จัดส่งสินค้า"
+              : canReceive
+                ? "ตรวจรับสินค้า"
+                : "ติดตามการจัดส่ง"}
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
             {canDispatch
               ? "ศูนย์กระจายสินค้าส่งให้สาขา → สาขาตรวจรับ · คลิกแถวเพื่อดูรายการและผู้ดำเนินการ"
-              : 'ใบส่งสินค้าที่ส่งมาที่ร้าน — กดตรวจรับ · ต้องการสั่งสินค้าเข้าร้าน ใช้เมนู "สั่งสินค้า"'}
+              : canReceive
+                ? "ตรวจสอบจำนวนสินค้าที่รับจริงก่อนบันทึก"
+                : "ติดตามสถานะการจัดส่งของสาขาในเขต"}
           </p>
         </div>
         {canDispatch ? (
@@ -261,9 +268,11 @@ export default function DispatchPage() {
             <Plus /> สร้างใบส่งสินค้า
           </Button>
         ) : (
-          <Button onClick={() => router.push("/stock-requests")}>
-            <ClipboardList /> สั่งสินค้าเข้าร้าน
-          </Button>
+          canRequest && (
+            <Button onClick={() => router.push("/stock-requests")}>
+              <ClipboardList /> สั่งสินค้าเข้าร้าน
+            </Button>
+          )
         )}
       </div>
 
@@ -532,71 +541,71 @@ export default function DispatchPage() {
               <label className="text-sm font-medium">รายการสินค้า</label>
               {form.items.map((it: any, i: number) => (
                 <div key={i} className="space-y-1">
-                <div className="flex gap-2">
-                  <Select
-                    value={it.productId}
-                    onValueChange={(v) => {
-                      const n = [...form.items];
-                      n[i].productId = v;
-                      setForm({ ...form, items: n });
-                    }}
-                  >
-                    <SelectTrigger className="flex-1">
-                      <SelectValue placeholder="สินค้า" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {(products ?? []).map((p: any) => (
-                        <SelectItem key={p.id} value={p.id}>
-                          {p.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <Input
-                    type="number"
-                    className="w-24"
-                    placeholder="จำนวน"
-                    value={it.qty || ""}
-                    onChange={(e) => {
-                      const n = [...form.items];
-                      n[i].qty = Number(e.target.value);
-                      setForm({ ...form, items: n });
-                    }}
-                  />
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() =>
-                      setForm({
-                        ...form,
-                        items: form.items.filter(
-                          (_: any, x: number) => x !== i,
-                        ),
-                      })
-                    }
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </div>
-                {(() => {
-                  const pv = fefoPreview(i);
-                  if (!pv) return null;
-                  return (
-                    <p
-                      className={`text-xs px-1 ${pv.short ? "text-destructive" : "text-muted-foreground"}`}
+                  <div className="flex gap-2">
+                    <Select
+                      value={it.productId}
+                      onValueChange={(v) => {
+                        const n = [...form.items];
+                        n[i].productId = v;
+                        setForm({ ...form, items: n });
+                      }}
                     >
-                      {pv.short
-                        ? "สต๊อก DC ไม่พอ (หรือเหลือแต่ lot หมดอายุ) — "
-                        : "ระบบจะหยิบ (FEFO): "}
-                      {pv.picks
-                        .map(
-                          (p) =>
-                            `${p.lotCode} ×${fmt(p.qty)} (หมดอายุ ${p.expiryDate})`,
-                        )
-                        .join(" + ") || "ไม่มี lot ใช้ได้"}
-                    </p>
-                  );
-                })()}
+                      <SelectTrigger className="flex-1">
+                        <SelectValue placeholder="สินค้า" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {(products ?? []).map((p: any) => (
+                          <SelectItem key={p.id} value={p.id}>
+                            {p.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <Input
+                      type="number"
+                      className="w-24"
+                      placeholder="จำนวน"
+                      value={it.qty || ""}
+                      onChange={(e) => {
+                        const n = [...form.items];
+                        n[i].qty = Number(e.target.value);
+                        setForm({ ...form, items: n });
+                      }}
+                    />
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() =>
+                        setForm({
+                          ...form,
+                          items: form.items.filter(
+                            (_: any, x: number) => x !== i,
+                          ),
+                        })
+                      }
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                  {(() => {
+                    const pv = fefoPreview(i);
+                    if (!pv) return null;
+                    return (
+                      <p
+                        className={`text-xs px-1 ${pv.short ? "text-destructive" : "text-muted-foreground"}`}
+                      >
+                        {pv.short
+                          ? "สต๊อก DC ไม่พอ (หรือเหลือแต่ lot หมดอายุ) — "
+                          : "ระบบจะหยิบ (FEFO): "}
+                        {pv.picks
+                          .map(
+                            (p) =>
+                              `${p.lotCode} ×${fmt(p.qty)} (หมดอายุ ${p.expiryDate})`,
+                          )
+                          .join(" + ") || "ไม่มี lot ใช้ได้"}
+                      </p>
+                    );
+                  })()}
                 </div>
               ))}
               <Button

@@ -14,7 +14,7 @@ export const PATCH = handler(
     if (rec.status !== "PENDING")
       throw new ApiError("VALIDATION", "ยกเลิกได้เฉพาะสถานะรอดำเนินการ");
     const upd = await prisma.stockRequest.update({
-      where: { id: rec.id },
+      where: { id: rec.id, status: "PENDING" },
       data: { status: "CANCELLED", handledAt: new Date(), handledBy: user.id },
     });
     await audit({
@@ -22,6 +22,7 @@ export const PATCH = handler(
       action: "CANCEL",
       entity: "stockRequest",
       entityId: rec.code,
+      meta: { outletId: rec.outletId },
     });
     return ok({ status: upd.status });
   },

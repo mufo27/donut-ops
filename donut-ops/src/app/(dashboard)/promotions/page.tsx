@@ -1,4 +1,5 @@
 "use client";
+import { useSession } from "next-auth/react";
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -65,6 +66,8 @@ function detail(p: any) {
 }
 
 export default function PromotionsPage() {
+  const { data: session } = useSession();
+  const perms = session?.user.permissions ?? [];
   const qc = useQueryClient();
   const confirm = useConfirm();
   const [open, setOpen] = useState(false);
@@ -118,6 +121,7 @@ export default function PromotionsPage() {
   });
 
   const pg = usePagination(list ?? [], 10);
+  if (!perms.includes("master.write")) return <p>ไม่มีสิทธิ์จัดการโปรโมชั่น</p>;
 
   return (
     <div className="space-y-5">
@@ -176,22 +180,24 @@ export default function PromotionsPage() {
                   />
                 </TableCell>
                 <TableCell className="text-right">
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="text-destructive"
-                    onClick={async () => {
-                      const ok = await confirm({
-                        title: `ลบโปรโมชั่น “${p.name}”?`,
-                        description: "โปรโมชั่นนี้จะถูกลบและย้อนกลับไม่ได้",
-                        confirmText: "ลบ",
-                        destructive: true,
-                      });
-                      if (ok) del.mutate(p.id);
-                    }}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
+                  {perms.includes("master.delete") && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="text-destructive"
+                      onClick={async () => {
+                        const ok = await confirm({
+                          title: `ลบโปรโมชั่น “${p.name}”?`,
+                          description: "โปรโมชั่นนี้จะถูกลบและย้อนกลับไม่ได้",
+                          confirmText: "ลบ",
+                          destructive: true,
+                        });
+                        if (ok) del.mutate(p.id);
+                      }}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  )}
                 </TableCell>
               </TableRow>
             ))}

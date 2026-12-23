@@ -38,7 +38,7 @@ const schema = z.object({
   outletId: z.string(),
   category: z.string().min(1),
   amount: z.coerce.number().positive(),
-  note: z.string().optional(),
+  note: z.string().trim().min(1).max(500),
   date: z.string().optional(),
 });
 
@@ -61,6 +61,7 @@ export const POST = handler(async (req: Request) => {
     action: "CREATE",
     entity: "expense",
     entityId: e.id,
+    meta: { outletId: e.outletId, reason: e.note },
   });
   return ok(e, 201);
 });

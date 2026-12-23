@@ -72,11 +72,16 @@ const ROLE_ORDER = [
   "ACCOUNTANT",
 ];
 
-const STATUS_META: Record<string, { label: string; dot: string; badge: any }> = {
-  ACTIVE: { label: "ทำงาน", dot: "bg-success", badge: "success" },
-  RESIGNED: { label: "ลาออก", dot: "bg-muted-foreground", badge: "muted" },
-  TERMINATED: { label: "เลิกจ้าง", dot: "bg-destructive", badge: "destructive" },
-};
+const STATUS_META: Record<string, { label: string; dot: string; badge: any }> =
+  {
+    ACTIVE: { label: "ทำงาน", dot: "bg-success", badge: "success" },
+    RESIGNED: { label: "ลาออก", dot: "bg-muted-foreground", badge: "muted" },
+    TERMINATED: {
+      label: "เลิกจ้าง",
+      dot: "bg-destructive",
+      badge: "destructive",
+    },
+  };
 
 function useGroupPages(groups: UserGroup[], minPer = 10) {
   const [page, setPage] = useState(0);
@@ -84,7 +89,6 @@ function useGroupPages(groups: UserGroup[], minPer = 10) {
   const safe = Math.min(page, Math.max(0, pages.length - 1));
   return { pages, page: safe, setPage, current: pages[safe] ?? [] };
 }
-
 
 const EDUCATION = ["ม.6 / เท่าเทียม", "ปวช.", "ปวส.", "ป.ตรี", "ป.โท", "อื่น ๆ"];
 
@@ -151,7 +155,11 @@ export default function SettingsPage() {
     const key = q.trim().toLowerCase();
     return src.filter((u) => {
       if (roleFilter !== "ALL" && u.role !== roleFilter) return false;
-      if (view === "active" && statusFilter !== "ALL" && u.status !== statusFilter)
+      if (
+        view === "active" &&
+        statusFilter !== "ALL" &&
+        u.status !== statusFilter
+      )
         return false;
       if (!key) return true;
       return [u.name, u.email, u.phone, placeOf(u)]
@@ -162,7 +170,9 @@ export default function SettingsPage() {
 
   const outletOrder = useMemo(
     () =>
-      ((outlets ?? []) as any[]).map((o) => o.province).filter(Boolean) as string[],
+      ((outlets ?? []) as any[])
+        .map((o) => o.province)
+        .filter(Boolean) as string[],
     [outlets],
   );
   const groups = useMemo(
@@ -171,7 +181,6 @@ export default function SettingsPage() {
   );
   const gp = useGroupPages(groups, 10);
   const pgAudit = usePagination((audit ?? []) as any[], 15);
-
 
   const refreshUsers = () => {
     qc.invalidateQueries({ queryKey: ["users"] });
@@ -348,7 +357,11 @@ export default function SettingsPage() {
 
             {gp.current.map((g) => {
               const Icon =
-                g.kind === "hub" ? Factory : g.kind === "province" ? Store : Building2;
+                g.kind === "hub"
+                  ? Factory
+                  : g.kind === "province"
+                    ? Store
+                    : Building2;
               const total =
                 g.people.length +
                 (g.subs ?? []).reduce((a, s) => a + s.people.length, 0);
@@ -541,7 +554,9 @@ export default function SettingsPage() {
                 />
                 <Field
                   label="วันที่เริ่มงาน"
-                  value={detail.startDate ? dt(detail.startDate, false) : "ไม่ระบุ"}
+                  value={
+                    detail.startDate ? dt(detail.startDate, false) : "ไม่ระบุ"
+                  }
                 />
                 <Field
                   label="วันที่สิ้นสุดการทำงาน"
@@ -561,7 +576,11 @@ export default function SettingsPage() {
                     (roleOptions as any[])?.find((r) => r.name === detail.role)
                       ?.permissions ?? []
                   ).map((p: string) => (
-                    <Badge key={p} variant="muted" className="font-normal text-[11px]">
+                    <Badge
+                      key={p}
+                      variant="muted"
+                      className="font-normal text-[11px]"
+                    >
                       {p}
                     </Badge>
                   ))}
@@ -601,7 +620,9 @@ export default function SettingsPage() {
             <FormCol label="ชื่อ">
               <Input
                 value={form.firstName ?? ""}
-                onChange={(e) => setForm({ ...form, firstName: e.target.value })}
+                onChange={(e) =>
+                  setForm({ ...form, firstName: e.target.value })
+                }
                 placeholder="เช่น วิไล"
               />
             </FormCol>
@@ -620,7 +641,9 @@ export default function SettingsPage() {
                 placeholder="name@donutops.test"
               />
             </FormCol>
-            <FormCol label={editing ? "ตั้งรหัสผ่านใหม่ (เว้นว่าง = ไม่เปลี่ยน)" : "รหัสผ่าน"}>
+            <FormCol
+              label={editing ? "ตั้งรหัสผ่านใหม่ (เว้นว่าง = ไม่เปลี่ยน)" : "รหัสผ่าน"}
+            >
               <Input
                 value={form.password ?? ""}
                 onChange={(e) => setForm({ ...form, password: e.target.value })}
@@ -724,7 +747,9 @@ export default function SettingsPage() {
               <Input
                 type="date"
                 value={form.startDate ?? ""}
-                onChange={(e) => setForm({ ...form, startDate: e.target.value })}
+                onChange={(e) =>
+                  setForm({ ...form, startDate: e.target.value })
+                }
               />
             </FormCol>
             {form.status && form.status !== "ACTIVE" && (
@@ -732,7 +757,9 @@ export default function SettingsPage() {
                 <Input
                   type="date"
                   value={form.endDate ?? ""}
-                  onChange={(e) => setForm({ ...form, endDate: e.target.value })}
+                  onChange={(e) =>
+                    setForm({ ...form, endDate: e.target.value })
+                  }
                 />
               </FormCol>
             )}
@@ -791,7 +818,6 @@ function FormCol({
     </div>
   );
 }
-
 
 function UserRow({
   u,

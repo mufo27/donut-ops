@@ -3,7 +3,7 @@ import { handler, ok, requirePerm, ApiError, num } from "@/lib/api";
 
 // ค้นหาสินค้าด้วย barcode (POS / รับเข้า)
 export const GET = handler(async (req: Request) => {
-  await requirePerm("master.read");
+  const user = await requirePerm("master.read");
   const url = new URL(req.url);
   const barcode = (url.searchParams.get("barcode") ?? "").trim();
   if (!barcode) throw new ApiError("VALIDATION", "ต้องระบุ barcode", 422);
@@ -20,7 +20,9 @@ export const GET = handler(async (req: Request) => {
     name: p.name,
     categoryId: p.categoryId,
     category: p.category?.name,
-    costPrice: num(p.costPrice),
+    costPrice: user.permissions.includes("cost.read")
+      ? num(p.costPrice)
+      : undefined,
     retailPrice: num(p.retailPrice),
     wholesalePrice: num(p.wholesalePrice),
     packSize: p.packSize,

@@ -18,8 +18,12 @@ export const PERMISSIONS = [
   "trip.write",
   "stockrequest.read",
   "stockrequest.write",
+  "stockrequest.review",
   "replenishment.read",
   "replenishment.write",
+  "finance.read",
+  "cost.read",
+  "shift.read",
   "sales.read",
   "sales.write",
   "sales.void",
@@ -48,6 +52,8 @@ export const ROLE_PERMISSIONS: Record<string, PermissionKey[]> = {
   HQ_ADMIN: [...PERMISSIONS],
   // ผู้บริหาร: cockpit รายงานภาพรวม + เจาะข้อมูลเพื่อตัดสินใจ (อ่านอย่างเดียว, ไม่มีเมนูปฏิบัติการ/ตั้งค่า)
   EXECUTIVE: [
+    "finance.read",
+    "cost.read",
     "executive.read",
     "stock.read",
     "lot.read",
@@ -57,6 +63,8 @@ export const ROLE_PERMISSIONS: Record<string, PermissionKey[]> = {
     "notification.read",
   ],
   NETWORK_MANAGER: [
+    "finance.read",
+    "cost.read",
     "master.read",
     "franchise.read",
     "purchase.read",
@@ -64,7 +72,6 @@ export const ROLE_PERMISSIONS: Record<string, PermissionKey[]> = {
     "stock.read",
     "lot.read",
     "dispatch.read",
-    "dispatch.write",
     "trip.read",
     "stockrequest.read",
     "replenishment.read",
@@ -80,8 +87,9 @@ export const ROLE_PERMISSIONS: Record<string, PermissionKey[]> = {
   ],
   // เจ้าหน้าที่ศูนย์กระจายสินค้า: ซื้อ/รับเข้า lot/อนุมัติใบขอ/หยิบ FEFO/รอบส่ง (ไม่ขาย)
   DC_STAFF: [
+    "cost.read",
     "master.read",
-    "master.write",
+
     "purchase.read",
     "purchase.write",
     "purchase.receive",
@@ -93,7 +101,7 @@ export const ROLE_PERMISSIONS: Record<string, PermissionKey[]> = {
     "trip.read",
     "trip.write",
     "stockrequest.read",
-    "stockrequest.write",
+    "stockrequest.review",
     "replenishment.read",
     "waste.read",
     "waste.write",
@@ -103,6 +111,7 @@ export const ROLE_PERMISSIONS: Record<string, PermissionKey[]> = {
     "notification.read",
   ],
   STORE_MANAGER: [
+    "shift.read",
     "master.read",
     "stock.read",
     "stock.adjust",
@@ -125,6 +134,7 @@ export const ROLE_PERMISSIONS: Record<string, PermissionKey[]> = {
     "notification.read",
   ],
   CASHIER: [
+    "shift.read",
     "master.read",
     "stock.read",
     "lot.read",
@@ -138,6 +148,9 @@ export const ROLE_PERMISSIONS: Record<string, PermissionKey[]> = {
     "notification.read",
   ],
   ACCOUNTANT: [
+    "finance.read",
+    "cost.read",
+    "shift.read",
     "purchase.read",
     "stock.read",
     "lot.read",

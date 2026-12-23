@@ -1,4 +1,5 @@
 "use client";
+import { useQueryStatus } from "@/components/QueryStatus";
 import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -90,7 +91,7 @@ export default function ExecutivePage() {
   const canExport = ((session?.user as any)?.permissions ?? []).includes(
     "report.export",
   );
-  const { data: d, isLoading } = useQuery({
+  const dQuery = useQuery({
     queryKey: ["executive", outlet, days],
     queryFn: () =>
       api(
@@ -98,6 +99,7 @@ export default function ExecutivePage() {
       ),
   });
 
+  const { data: d, isLoading } = dQuery;
   const doExport = async () => {
     try {
       const res = await fetch("/api/v1/reports/export", {
@@ -138,8 +140,11 @@ export default function ExecutivePage() {
     revenue: c.revenue,
   }));
 
+  const status = useQueryStatus([dQuery]);
+  if (status.blocked) return status.notice;
   return (
     <div className="space-y-6">
+      {status.notice}
       <div className="flex items-end justify-between gap-4 flex-wrap">
         <div>
           <h1 className="text-xl font-semibold tracking-tight flex items-center gap-2">

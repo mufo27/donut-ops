@@ -1,4 +1,5 @@
 "use client";
+import { useQueryStatus } from "@/components/QueryStatus";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -69,10 +70,11 @@ export default function CrudTable({
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<any>(null);
   const [form, setForm] = useState<Record<string, any>>({});
-  const { data, isLoading } = useQuery({
+  const dataQuery = useQuery({
     queryKey: [apiBase],
     queryFn: () => api("/" + apiBase),
   });
+  const { data, isLoading } = dataQuery;
   const search = useSearch((data ?? []) as any[]);
   const pg = usePagination(search.rows, 10, search.q);
   const totalRows = (data ?? []).length;
@@ -175,8 +177,11 @@ export default function CrudTable({
     );
   };
 
+  const status = useQueryStatus([dataQuery]);
+  if (status.blocked) return status.notice;
   return (
     <Card className="overflow-hidden">
+      {status.notice}
       <div className="flex items-center justify-between gap-3 border-b px-5 py-3.5">
         <div className="text-sm font-semibold">{title}</div>
         <div className="flex items-center gap-2">

@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { handler, ok, requirePerm } from "@/lib/api";
 
 export const GET = handler(async () => {
-  await requirePerm("master.read");
+  await requirePerm("master.write");
   const rows = await prisma.importJob.findMany({
     orderBy: { createdAt: "desc" },
     take: 50,

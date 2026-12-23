@@ -33,7 +33,7 @@ export const GET = handler(async (req: Request) => {
       name: r.product?.name,
       lotCode: r.lot?.lotCode ?? null,
       qty: num(r.qty),
-      cost: num(r.cost),
+      cost: user.permissions.includes("finance.read") ? num(r.cost) : undefined,
       reason: r.reason,
       recordedBy: r.user?.name ?? null,
     })),
@@ -45,7 +45,7 @@ const schema = z.object({
   productId: z.string(),
   lotId: z.string().optional(), // ไม่ระบุ = หักแบบ FEFO
   qty: z.coerce.number().positive(),
-  reason: z.string().optional(),
+  reason: z.string().trim().min(1).max(500),
 });
 
 export const POST = handler(async (req: Request) => {
@@ -54,7 +54,7 @@ export const POST = handler(async (req: Request) => {
   assertScope(user, body.outletId);
   let cost = 0;
   let lotId: string | null = body.lotId ?? null;
-  await prisma.$transaction(async (tx) => {
+  const waste = await prisma.$transaction(async (tx) => {
     const mv = {
       type: "WASTE" as const,
       refType: "WASTE",
@@ -64,7 +64,11 @@ export const POST = handler(async (req: Request) => {
     if (body.lotId) {
       const r = await consumeLot(
         tx,
-        { outletId: body.outletId, productId: body.productId, lotId: body.lotId },
+        {
+          outletId: body.outletId,
+          productId: body.productId,
+          lotId: body.lotId,
+        },
         body.qty,
         mv,
       );
@@ -79,7 +83,7 @@ export const POST = handler(async (req: Request) => {
       cost = allocationCost(allocations);
       lotId = allocations.length === 1 ? allocations[0].lotId : null;
     }
-    await tx.wasteLog.create({
+    return tx.wasteLog.create({
       data: {
         outletId: body.outletId,
         productId: body.productId,
@@ -95,7 +99,13 @@ export const POST = handler(async (req: Request) => {
     userId: user.id,
     action: "WASTE",
     entity: "wasteLog",
+    entityId: waste.id,
     meta: body,
   });
-  return ok({ cost: +cost.toFixed(2) }, 201);
+  return ok(
+    user.permissions.includes("finance.read")
+      ? { cost: +cost.toFixed(2) }
+      : { done: true },
+    201,
+  );
 });

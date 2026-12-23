@@ -84,22 +84,21 @@ const schema = z.object({
 export const POST = handler(async (req: Request) => {
   const user = await requirePerm("dispatch.write");
   const body = schema.parse(await req.json());
-  // scope: global ผ่าน · hub ต้องส่งจาก hub ที่ตัวเองดูแล · manager ต้องส่งไปสาขาในโซนที่ตัวเองดูแล
-  if (user.scopeOutlets) {
-    const hubIn = user.scopeOutlets.includes(body.fromHubId);
-    const destIn = user.scopeOutlets.includes(body.toOutletId);
-    if (user.roleName === "DC_STAFF" && !hubIn)
-      throw new ApiError("OUT_OF_SCOPE", "ส่งได้เฉพาะจากศูนย์กระจายสินค้าของคุณ", 403);
-    if (user.roleName === "NETWORK_MANAGER" && !destIn)
-      throw new ApiError("OUT_OF_SCOPE", "ส่งได้เฉพาะสาขาในโซนที่คุณดูแล", 403);
-    if (
-      user.roleName !== "DC_STAFF" &&
-      user.roleName !== "NETWORK_MANAGER" &&
-      !hubIn &&
-      !destIn
-    )
-      throw new ApiError("OUT_OF_SCOPE", "ไม่มีสิทธิ์ส่งสินค้าระหว่างสาขานี้", 403);
-  }
+  assertScope(user, body.fromHubId);
+  const destination = await prisma.outlet.findFirst({
+    where: {
+      id: body.toOutletId,
+      active: true,
+      hubId: body.fromHubId,
+      hub: { type: "DISTRIBUTION_CENTER", active: true },
+    },
+  });
+  if (!destination)
+    throw new ApiError(
+      "OUT_OF_SCOPE",
+      "สาขาปลายทางไม่ได้อยู่ในความรับผิดชอบของศูนย์นี้",
+      403,
+    );
   if (body.tripId) {
     const trip = await prisma.deliveryTrip.findUnique({
       where: { id: body.tripId },
@@ -130,6 +129,7 @@ export const POST = handler(async (req: Request) => {
     action: "CREATE",
     entity: "dispatchOrder",
     entityId: doRec.id,
+    meta: { outletId: doRec.toOutletId },
   });
   return ok(doRec, 201);
 });

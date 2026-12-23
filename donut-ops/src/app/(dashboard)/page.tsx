@@ -1,4 +1,5 @@
 "use client";
+import { useQueryStatus } from "@/components/QueryStatus";
 import { useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -215,50 +216,58 @@ function RoleDashboard({ role }: { role: string }) {
     }
   };
 
-  const { data: sum } = useQuery({
+  const sumQuery = useQuery({
     queryKey: ["summary", outlet],
     queryFn: () =>
       api(`/reports/summary${outlet ? `?outletId=${outlet}` : ""}`),
     enabled: canReport,
   });
-  const { data: net } = useQuery({
+  const netQuery = useQuery({
     queryKey: ["network", outlet],
     queryFn: () =>
       api(`/reports/network${outlet ? `?outletId=${outlet}` : ""}`),
     enabled: canReport,
   });
-  const { data: dispatch } = useQuery({
+  const dispatchQuery = useQuery({
     queryKey: ["dispatch", outlet],
     queryFn: () => api(`/dispatch${outlet ? `?outletId=${outlet}` : ""}`),
     enabled: canDispatch,
   });
-  const { data: expiring } = useQuery({
+  const expiringQuery = useQuery({
     queryKey: ["expiring", outlet],
     queryFn: () => api(`/stock/expiring${outlet ? `?outletId=${outlet}` : ""}`),
     enabled: canStock,
   });
-  const { data: po } = useQuery({
+  const poQuery = useQuery({
     queryKey: ["po", outlet],
     queryFn: () =>
       api(`/purchase-orders${outlet ? `?outletId=${outlet}` : ""}`),
     enabled: canPurchase,
   });
-  const { data: unread } = useQuery({
+  const unreadQuery = useQuery({
     queryKey: ["unread-count"],
     queryFn: () => api<{ count: number }>("/notifications/unread-count"),
     refetchInterval: 20000,
   });
-  const { data: srList } = useQuery({
+  const srListQuery = useQuery({
     queryKey: ["stock-requests", outlet],
     queryFn: () => api(`/stock-requests${outlet ? `?outletId=${outlet}` : ""}`),
     enabled: canSR,
   });
-  const { data: forecast } = useQuery({
+  const forecastQuery = useQuery({
     queryKey: ["forecast-purchase", outlet],
     queryFn: () => api(`/forecast/purchase${outlet ? `?dcId=${outlet}` : ""}`),
     enabled: canForecast && role === "DC_STAFF",
   });
 
+  const { data: sum } = sumQuery;
+  const { data: net } = netQuery;
+  const { data: dispatch } = dispatchQuery;
+  const { data: expiring } = expiringQuery;
+  const { data: po } = poQuery;
+  const { data: unread } = unreadQuery;
+  const { data: srList } = srListQuery;
+  const { data: forecast } = forecastQuery;
   const dList = (dispatch ?? []) as any[];
   const toReceive = dList.filter((x) => x.status === "DISPATCHED");
   const doDraft = dList.filter((x) => x.status === "DRAFT");
@@ -285,8 +294,20 @@ function RoleDashboard({ role }: { role: string }) {
     ACCOUNTANT: "ภาพรวมการเงิน",
   };
 
+  const status = useQueryStatus([
+    ...(canReport ? [sumQuery] : []),
+    ...(canReport ? [netQuery] : []),
+    ...(canDispatch ? [dispatchQuery] : []),
+    ...(canStock ? [expiringQuery] : []),
+    ...(canPurchase ? [poQuery] : []),
+    unreadQuery,
+    ...(canSR ? [srListQuery] : []),
+    ...(canForecast && role === "DC_STAFF" ? [forecastQuery] : []),
+  ]);
+  if (status.blocked) return status.notice;
   return (
     <div className="space-y-6">
+      {status.notice}
       <div className="flex items-end justify-between gap-4 flex-wrap">
         <div>
           <h1 className="text-xl font-semibold tracking-tight flex items-center gap-2">
@@ -332,7 +353,11 @@ function RoleDashboard({ role }: { role: string }) {
               icon={DollarSign}
               label="ยอดขายวันนี้"
               value={bath(sum?.revenue ?? 0)}
-              sub={<span>กำไร {bath(sum?.grossProfit ?? 0)}</span>}
+              sub={
+                hasPerm(perms, "finance.read") && (
+                  <span>กำไร {bath(sum?.grossProfit ?? 0)}</span>
+                )
+              }
               tone="text-success"
             />
             <Stat
@@ -346,21 +371,28 @@ function RoleDashboard({ role }: { role: string }) {
                 </span>
               }
             />
-            <Stat
-              icon={Trash2}
-              label="Waste"
-              value={`${sum?.wastePct ?? 0}%`}
-              sub={<span>{bath(sum?.wasteValue ?? 0)}</span>}
-              tone={
-                sum?.wastePct > 6 ? "text-destructive" : "text-muted-foreground"
-              }
-            />
-            <Stat
-              icon={Boxes}
-              label="มูลค่าสต๊อก"
-              value={bath(sum?.inventoryValue ?? 0)}
-              sub={<span>ใกล้หมดอายุ {sum?.expiring?.length ?? 0}</span>}
-            />
+            {hasPerm(perms, "finance.read") && (
+              <>
+                {" "}
+                <Stat
+                  icon={Trash2}
+                  label="ของเสีย"
+                  value={`${sum?.wastePct ?? 0}%`}
+                  sub={<span>{bath(sum?.wasteValue ?? 0)}</span>}
+                  tone={
+                    sum?.wastePct > 6
+                      ? "text-destructive"
+                      : "text-muted-foreground"
+                  }
+                />
+                <Stat
+                  icon={Boxes}
+                  label="มูลค่าสต๊อก"
+                  value={bath(sum?.inventoryValue ?? 0)}
+                  sub={<span>ใกล้หมดอายุ {sum?.expiring?.length ?? 0}</span>}
+                />
+              </>
+            )}
           </>
         ) : (
           <>
@@ -395,7 +427,7 @@ function RoleDashboard({ role }: { role: string }) {
       </div>
 
       {/* branches (roles that see network) */}
-      {canReport && branches.length > 1 && (
+      {hasPerm(perms, "finance.read") && branches.length > 1 && (
         <BranchTable
           rows={branches}
           cols={role === "ACCOUNTANT" ? "profit" : "sales"}

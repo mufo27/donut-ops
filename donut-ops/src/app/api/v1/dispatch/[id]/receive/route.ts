@@ -20,9 +20,14 @@ export const POST = handler(
       include: { items: true },
     });
     if (!doRec) throw new ApiError("NOT_FOUND", "ไม่พบใบส่งสินค้า", 404);
-    if (doRec.status !== "DISPATCHED")
-      throw new ApiError("IDEMPOTENT_CONFLICT", "ต้องส่งสินค้าก่อนตรวจรับ (ตรวจรับซ้ำไม่ได้)", 409);
     assertScope(user, doRec.toOutletId);
+    if (doRec.status !== "DISPATCHED")
+      throw new ApiError(
+        "IDEMPOTENT_CONFLICT",
+        "ต้องส่งสินค้าก่อนตรวจรับ (ตรวจรับซ้ำไม่ได้)",
+        409,
+      );
+
     const merged = doRec.items.map((i) => ({
       id: i.id,
       productId: i.productId,
@@ -41,6 +46,7 @@ export const POST = handler(
       action: "RECEIVE",
       entity: "dispatchOrder",
       entityId: doRec.code,
+      meta: { outletId: doRec.toOutletId },
     });
     return ok({ status: "RECEIVED", variance });
   },

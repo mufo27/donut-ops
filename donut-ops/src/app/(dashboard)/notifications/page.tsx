@@ -79,16 +79,24 @@ export default function NotificationsPage() {
             variant={onlyUnread ? "default" : "outline"}
             onClick={() => setOnlyUnread(!onlyUnread)}
           >
-            ยังไม่อ่าน {unreadCount > 0 && <Badge variant="secondary" className="ml-1.5">{unreadCount}</Badge>}
+            ยังไม่อ่าน{" "}
+            {unreadCount > 0 && (
+              <Badge variant="secondary" className="ml-1.5">
+                {unreadCount}
+              </Badge>
+            )}
           </Button>
-          <Button variant="outline" onClick={async () => {
-            const ok = await confirm({
-              title: "ทำเครื่องหมายอ่านทั้งหมด?",
-              description: "การแจ้งเตือนที่ยังไม่อ่านทั้งหมดจะถูกระบุว่าอ่านแล้ว",
-              confirmText: "อ่านทั้งหมด",
-            });
-            if (ok) readAll.mutate();
-          }}>
+          <Button
+            variant="outline"
+            onClick={async () => {
+              const ok = await confirm({
+                title: "ทำเครื่องหมายอ่านทั้งหมด?",
+                description: "การแจ้งเตือนที่ยังไม่อ่านทั้งหมดจะถูกระบุว่าอ่านแล้ว",
+                confirmText: "อ่านทั้งหมด",
+              });
+              if (ok) readAll.mutate();
+            }}
+          >
             <CheckCheck /> อ่านทั้งหมด
           </Button>
         </div>
@@ -164,7 +172,12 @@ export default function NotificationsPage() {
               );
             })}
           </div>
-          <Pager page={pg.page} pages={pg.pages} total={pg.total} onPage={pg.setPage} />
+          <Pager
+            page={pg.page}
+            pages={pg.pages}
+            total={pg.total}
+            onPage={pg.setPage}
+          />
         </CardContent>
       </Card>
     </div>

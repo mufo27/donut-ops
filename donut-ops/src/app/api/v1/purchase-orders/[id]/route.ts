@@ -24,7 +24,9 @@ export const GET = handler(
         qty: num(i.qty),
         unitCost: num(i.unitCost),
         qtyReceived: i.qtyReceived === null ? null : num(i.qtyReceived),
-        expiryDate: i.expiryDate ? i.expiryDate.toISOString().slice(0, 10) : null,
+        expiryDate: i.expiryDate
+          ? i.expiryDate.toISOString().slice(0, 10)
+          : null,
       })),
     });
   },
@@ -33,7 +35,9 @@ export const GET = handler(
 export const PATCH = handler(
   async (_req: Request, { params }: { params: { id: string } }) => {
     const user = await requirePerm("purchase.write");
-    const po = await prisma.purchaseOrder.findUnique({ where: { id: params.id } });
+    const po = await prisma.purchaseOrder.findUnique({
+      where: { id: params.id },
+    });
     if (!po) throw new ApiError("NOT_FOUND", "ไม่พบใบสั่งซื้อ", 404);
     assertScope(user, po.outletId);
     if (po.status === "RECEIVED")
@@ -41,7 +45,7 @@ export const PATCH = handler(
     if (po.status === "CANCELLED")
       throw new ApiError("IDEMPOTENT_CONFLICT", "ยกเลิกไปแล้ว", 409);
     const updated = await prisma.purchaseOrder.update({
-      where: { id: params.id },
+      where: { id: params.id, status: po.status },
       data: { status: "CANCELLED" },
     });
     await audit({
@@ -49,6 +53,7 @@ export const PATCH = handler(
       action: "CANCEL",
       entity: "purchaseOrder",
       entityId: po.id,
+      meta: { outletId: po.outletId },
     });
     return ok(updated);
   },

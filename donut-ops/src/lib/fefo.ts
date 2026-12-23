@@ -1,6 +1,11 @@
 import { Prisma, PrismaClient } from "@prisma/client";
 import { num, ApiError } from "@/lib/api";
-import { bumpStock, type StockKey, type MovementRef, type LotAllocation } from "@/lib/stock";
+import {
+  bumpStock,
+  type StockKey,
+  type MovementRef,
+  type LotAllocation,
+} from "@/lib/stock";
 
 type Tx = Prisma.TransactionClient;
 type Client = PrismaClient | Tx;

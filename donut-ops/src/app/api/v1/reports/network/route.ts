@@ -127,6 +127,11 @@ export const GET = handler(async (req: Request) => {
   const totalRetail = rows.reduce((s, r) => s + r.retail, 0);
   const totalWholesale = rows.reduce((s, r) => s + r.wholesale, 0);
   const totalWaste = Object.values(wasteByOutlet).reduce((s, v) => s + v, 0);
+  if (!user.permissions.includes("finance.read"))
+    return ok({
+      totalRevenue: +totalRevenue.toFixed(2),
+      outlets: rows.map(({ grossProfit, wastePct, flag, ...outlet }) => outlet),
+    });
   return ok({
     totalRevenue: +totalRevenue.toFixed(2),
     retailShare: totalRevenue ? +(totalRetail / totalRevenue).toFixed(3) : 0,

@@ -303,7 +303,9 @@ export default function ExpensesPage() {
                 />
               </div>
               <div>
-                <label className="text-sm font-medium">หมายเหตุ</label>
+                <label className="text-sm font-medium">
+                  เหตุผลรายจ่าย (จำเป็น)
+                </label>
                 <Input
                   className="mt-1"
                   value={form.note ?? ""}
@@ -322,6 +324,7 @@ export default function ExpensesPage() {
                 create.isPending ||
                 !form.outletId ||
                 !form.category ||
+                !form.note?.trim() ||
                 !(Number(form.amount) > 0)
               }
             >

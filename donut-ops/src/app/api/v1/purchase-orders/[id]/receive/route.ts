@@ -100,11 +100,6 @@ export const POST = handler(
             qtyReceived: it.qtyReceived,
           },
         });
-        // ราคาทุนอ้างอิงของสินค้า = ราคาซื้อล่าสุด
-        await tx.product.update({
-          where: { id: poItem.productId },
-          data: { costPrice: poItem.unitCost },
-        });
       }
       await tx.purchaseOrder.update({
         where: { id: po.id },

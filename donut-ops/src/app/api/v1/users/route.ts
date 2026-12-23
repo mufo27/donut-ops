@@ -76,7 +76,9 @@ export const POST = handler(async (req: Request) => {
 
   // rule: HQ_ADMIN must be unique (นับเฉพาะบัญชีที่ยังใช้งานอยู่)
   if (role.name === "HQ_ADMIN") {
-    const existing = await prisma.user.findFirst({ where: { roleId: role.id, ...ACTIVE_WHERE } });
+    const existing = await prisma.user.findFirst({
+      where: { roleId: role.id, ...ACTIVE_WHERE },
+    });
     if (existing)
       throw new ApiError(
         "VALIDATION",
