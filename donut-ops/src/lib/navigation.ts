@@ -22,6 +22,8 @@ import {
   ClipboardCheck,
   Bell,
   Code2,
+  Clock,
+  FileText,
   Settings,
 } from "lucide-react";
 type NavItem = {
@@ -140,6 +142,24 @@ const NAV: NavItem[] = [
     roles: ["HQ_ADMIN", "NETWORK_MANAGER", "STORE_MANAGER", "ACCOUNTANT"],
   },
   {
+    key: "/sales",
+    label: "ประวัติบิลขาย",
+    icon: FileText,
+    perm: "sales.read",
+    section: "ปฏิบัติการ",
+    ops: true,
+    roles: ["HQ_ADMIN", "ACCOUNTANT"],
+  },
+  {
+    key: "/shifts",
+    label: "ประวัติกะเงินสด",
+    icon: Clock,
+    perm: "shift.read",
+    section: "ปฏิบัติการ",
+    ops: true,
+    roles: ["HQ_ADMIN", "ACCOUNTANT"],
+  },
+  {
     key: "/receiving",
     label: "รับเข้าสินค้า",
     icon: PackageCheck,
@@ -195,6 +215,7 @@ const NAV: NavItem[] = [
       "DC_STAFF",
       "STORE_MANAGER",
       "CASHIER",
+      "ACCOUNTANT",
     ],
   },
   {
@@ -305,7 +326,11 @@ const names: Record<string, Record<string, string>> = {
     CASHIER: "เช็กสินค้า",
   },
   "/wholesale": { ACCOUNTANT: "รายได้ขายส่ง", NETWORK_MANAGER: "รายงานขายส่ง" },
-  "/waste": { NETWORK_MANAGER: "รายงานของเสีย", CASHIER: "บันทึกของเสีย" },
+  "/waste": {
+    NETWORK_MANAGER: "รายงานของเสีย",
+    CASHIER: "บันทึกของเสีย",
+    ACCOUNTANT: "รายงานของเสีย",
+  },
   "/approvals": {
     HQ_ADMIN: "งานและการอนุมัติ",
     NETWORK_MANAGER: "อนุมัติและติดตามงาน",

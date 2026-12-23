@@ -154,6 +154,8 @@ export const ROLE_PERMISSIONS: Record<string, PermissionKey[]> = {
     "purchase.read",
     "stock.read",
     "lot.read",
+    "sales.read",
+    "waste.read",
     "expense.read",
     "expense.write",
     "report.read",

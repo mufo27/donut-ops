@@ -7,10 +7,17 @@ import { audit } from "@/lib/audit";
 export const GET = handler(async (req: Request) => {
   const user = await requirePerm("expense.read");
   const url = new URL(req.url);
-  const filter = outletFilter(
+  const filter: Record<string, any> = outletFilter(
     user,
     url.searchParams.get("outletId") || undefined,
   );
+  const from = url.searchParams.get("from");
+  const to = url.searchParams.get("to");
+  if (from || to) {
+    filter.date = {};
+    if (from) filter.date.gte = new Date(from + "T00:00:00+07:00");
+    if (to) filter.date.lte = new Date(to + "T23:59:59.999+07:00");
+  }
   const rows = await prisma.expense.findMany({
     where: filter,
     include: {

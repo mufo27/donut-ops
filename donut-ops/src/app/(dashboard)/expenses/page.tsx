@@ -1,5 +1,4 @@
 "use client";
-import { FinanceTable } from "@/components/FinanceTable";
 import { PageHeader } from "@/components/PageHeader";
 import { useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
@@ -59,10 +58,18 @@ export default function ExpensesPage() {
   const canExport = hasPerm(perms, "report.export");
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<any>({});
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+
+  const params = new URLSearchParams();
+  if (outlet) params.set("outletId", outlet);
+  if (from) params.set("from", from);
+  if (to) params.set("to", to);
+  const qs = params.toString();
 
   const { data: list } = useQuery({
-    queryKey: ["expenses", outlet],
-    queryFn: () => api(`/expenses${outlet ? `?outletId=${outlet}` : ""}`),
+    queryKey: ["expenses", outlet, from, to],
+    queryFn: () => api(`/expenses${qs ? `?${qs}` : ""}`),
   });
   const { data: mine } = useQuery({
     queryKey: ["outlets-mine"],
@@ -122,9 +129,6 @@ export default function ExpensesPage() {
 
   return (
     <div className="space-y-5">
-      <FinanceTable
-        period={outlet ? "?outletId=" + encodeURIComponent(outlet) : ""}
-      />
       <div className="flex items-end justify-between gap-4 flex-wrap">
         <div>
           <PageHeader />
@@ -165,8 +169,37 @@ export default function ExpensesPage() {
       </Card>
 
       <Card>
-        <div className="flex items-center justify-between gap-3 border-b px-5 py-3">
-          <div className="text-sm font-semibold">รายการรายจ่าย</div>
+        <div className="flex items-center justify-between gap-3 border-b px-5 py-3 flex-wrap">
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="text-sm font-semibold mr-2">รายการรายจ่าย</div>
+            <Input
+              type="date"
+              value={from}
+              onChange={(e) => setFrom(e.target.value)}
+              className="h-8 w-36 text-xs"
+              aria-label="ตั้งแต่วันที่"
+            />
+            <span className="text-xs text-muted-foreground">ถึง</span>
+            <Input
+              type="date"
+              value={to}
+              onChange={(e) => setTo(e.target.value)}
+              className="h-8 w-36 text-xs"
+              aria-label="ถึงวันที่"
+            />
+            {(from || to) && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setFrom("");
+                  setTo("");
+                }}
+              >
+                ล้างวันที่
+              </Button>
+            )}
+          </div>
           {rows.length > 0 && (
             <SearchInput
               value={search.q}

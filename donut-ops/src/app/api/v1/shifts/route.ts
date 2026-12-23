@@ -22,39 +22,64 @@ const schema = z.discriminatedUnion("action", [
 
 export const GET = handler(async (req: Request) => {
   const user = await requirePerm("shift.read");
-  const outletId = z
-    .string()
-    .min(1)
-    .parse(new URL(req.url).searchParams.get("outletId"));
-  assertScope(user, outletId);
+  const rawOutletId = new URL(req.url).searchParams.get("outletId") || "";
+  const isGlobalViewer = ["HQ_ADMIN", "ACCOUNTANT"].includes(user.roleName);
+  if (!rawOutletId && !isGlobalViewer)
+    throw new ApiError("VALIDATION", "กรุณาระบุสาขา", 400);
+  const outletId = rawOutletId || undefined;
+  if (outletId) assertScope(user, outletId);
   const canApprove = manager(user.roleName);
   const [active, history] = await Promise.all([
-    prisma.cashShift.findUnique({
-      where: { openKey: outletId + ":" + user.id },
-      include: shiftDetails,
-    }),
+    outletId
+      ? prisma.cashShift.findUnique({
+          where: { openKey: outletId + ":" + user.id },
+          include: shiftDetails,
+        })
+      : Promise.resolve(null),
     prisma.cashShift.findMany({
       where: {
-        outletId,
+        ...(outletId ? { outletId } : {}),
         closedAt: { not: null },
         ...(canApprove || user.roleName === "ACCOUNTANT"
           ? {}
           : { cashierId: user.id }),
       },
       orderBy: { closedAt: "desc" },
-      take: 20,
+      take: 100,
       include: shiftDetails,
     }),
   ]);
-  const names = await prisma.user.findMany({
-    where: { id: { in: history.map((s) => s.cashierId) } },
-    select: { id: true, name: true },
-  });
+  const userIds = Array.from(
+    new Set(
+      history
+        .flatMap((s) => [s.cashierId, s.approvedBy])
+        .filter((x): x is string => Boolean(x)),
+    ),
+  );
+  const outletIds = Array.from(new Set(history.map((s) => s.outletId)));
+  const [names, outlets] = await Promise.all([
+    userIds.length
+      ? prisma.user.findMany({
+          where: { id: { in: userIds } },
+          select: { id: true, name: true },
+        })
+      : Promise.resolve([]),
+    outletIds.length
+      ? prisma.outlet.findMany({
+          where: { id: { in: outletIds } },
+          select: { id: true, name: true },
+        })
+      : Promise.resolve([]),
+  ]);
+  const nameMap = new Map(names.map((n) => [n.id, n.name]));
+  const outletMap = new Map(outlets.map((o) => [o.id, o.name]));
   return ok({
     active: active ? summarizeShift(active) : null,
     history: history.map((s) => ({
       ...summarizeShift(s),
-      cashier: names.find((n) => n.id === s.cashierId)?.name,
+      outlet: outletMap.get(s.outletId) ?? null,
+      cashier: nameMap.get(s.cashierId) ?? null,
+      approver: s.approvedBy ? (nameMap.get(s.approvedBy) ?? null) : null,
       canApprove: canApprove && s.cashierId !== user.id && !s.approvedAt,
     })),
   });
