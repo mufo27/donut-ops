@@ -75,33 +75,32 @@ function Tile({ icon: Icon, label, value, sub, tone }: any) {
 
 export default function ExecutiveStoresPage() {
   const [days, setDays] = useState(30);
-  const [franchiseeId, setFranchiseeId] = useState("");
+  const [region, setRegion] = useState("");
   const [storeId, setStoreId] = useState("");
   const [orderType, setOrderType] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
 
   const params = new URLSearchParams({ days: String(days) });
   if (storeId) params.set("outletId", storeId);
-  if (franchiseeId) params.set("franchiseeId", franchiseeId);
+  if (region) params.set("region", region);
   if (orderType) params.set("orderType", orderType);
 
   const dQuery = useQuery({
-    queryKey: ["executive-stores", storeId, franchiseeId, orderType, days],
+    queryKey: ["executive-stores", storeId, region, orderType, days],
     queryFn: () => api(`/reports/executive?${params.toString()}`),
   });
 
   const { data: d } = dQuery;
   const pnl = d?.pnl ?? {};
   const g = d?.growth ?? {};
-  const franchisees: { id: string; name: string }[] =
-    d?.filters?.franchisees ?? [];
+  const regions: string[] = d?.filters?.regions ?? [];
   const allStores: {
     id: string;
     name: string;
-    franchiseeId: string | null;
+    region: string | null;
   }[] = d?.filters?.stores ?? [];
-  const storeOptions = franchiseeId
-    ? allStores.filter((s) => s.franchiseeId === franchiseeId)
+  const storeOptions = region
+    ? allStores.filter((s) => s.region === region)
     : allStores;
   const selectedStoreName = allStores.find((s) => s.id === storeId)?.name;
 
@@ -113,9 +112,7 @@ export default function ExecutiveStoresPage() {
     : rawBranches;
   const pgBranch = usePagination(branches, 10);
 
-  const hasFilter = Boolean(
-    franchiseeId || storeId || orderType || statusFilter,
-  );
+  const hasFilter = Boolean(region || storeId || orderType || statusFilter);
 
   const status = useQueryStatus([dQuery]);
   if (status.blocked) return status.notice;
@@ -168,27 +165,27 @@ export default function ExecutiveStoresPage() {
       <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-card p-3">
         <div className="flex items-center gap-2">
           <span className="text-xs font-medium text-muted-foreground whitespace-nowrap">
-            เครือข่าย
+            เขต
           </span>
           <select
-            value={franchiseeId}
+            value={region}
             onChange={(e) => {
               const next = e.target.value;
-              setFranchiseeId(next);
+              setRegion(next);
               if (
                 next &&
                 storeId &&
-                allStores.find((s) => s.id === storeId)?.franchiseeId !== next
+                allStores.find((s) => s.id === storeId)?.region !== next
               ) {
                 setStoreId("");
               }
             }}
             className="h-8 min-w-[160px] rounded-md border bg-background px-2.5 text-xs"
           >
-            <option value="">ทุกเครือข่าย</option>
-            {franchisees.map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.name}
+            <option value="">ทุกเขต</option>
+            {regions.map((r) => (
+              <option key={r} value={r}>
+                {r}
               </option>
             ))}
           </select>
@@ -264,7 +261,7 @@ export default function ExecutiveStoresPage() {
             size="sm"
             className="h-8 text-xs ml-auto"
             onClick={() => {
-              setFranchiseeId("");
+              setRegion("");
               setStoreId("");
               setOrderType("");
               setStatusFilter("");
@@ -375,7 +372,7 @@ export default function ExecutiveStoresPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead>สาขา</TableHead>
-                  <TableHead>เครือข่าย</TableHead>
+                  <TableHead>เขต</TableHead>
                   <TableHead className="text-right">ยอดขาย</TableHead>
                   <TableHead className="text-right">กำไรดำเนินงาน</TableHead>
                   <TableHead className="text-right">ค่าสิทธิ์ประมาณการ</TableHead>
@@ -400,7 +397,7 @@ export default function ExecutiveStoresPage() {
                       </div>
                     </TableCell>
                     <TableCell className="text-muted-foreground">
-                      {b.franchisee}
+                      {b.region ?? "-"}
                     </TableCell>
                     <TableCell className="text-right num">
                       {bath(b.revenue)}

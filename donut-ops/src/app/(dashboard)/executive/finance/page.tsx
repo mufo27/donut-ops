@@ -69,7 +69,7 @@ function Tile({ icon: Icon, label, value, sub, tone }: any) {
 
 export default function ExecutiveFinancePage() {
   const [days, setDays] = useState(30);
-  const [franchiseeId, setFranchiseeId] = useState("");
+  const [region, setRegion] = useState("");
   const [orderType, setOrderType] = useState("");
   const { data: session } = useSession();
   const canExport = ((session?.user as any)?.permissions ?? []).includes(
@@ -77,11 +77,11 @@ export default function ExecutiveFinancePage() {
   );
 
   const params = new URLSearchParams({ days: String(days) });
-  if (franchiseeId) params.set("franchiseeId", franchiseeId);
+  if (region) params.set("region", region);
   if (orderType) params.set("orderType", orderType);
 
   const dQuery = useQuery({
-    queryKey: ["executive-finance", days, franchiseeId, orderType],
+    queryKey: ["executive-finance", days, region, orderType],
     queryFn: () => api(`/reports/executive?${params.toString()}`),
   });
 
@@ -104,11 +104,7 @@ export default function ExecutiveFinancePage() {
   const { data: d } = dQuery;
   const pnl = d?.pnl ?? {};
   const g = d?.growth ?? {};
-  const franchisees: { id: string; name: string }[] =
-    d?.filters?.franchisees ?? [];
-  const selectedNetworkName = franchisees.find(
-    (f) => f.id === franchiseeId,
-  )?.name;
+  const regions: string[] = d?.filters?.regions ?? [];
   const branches: any[] = (d?.branches ?? []).filter(
     (b: any) => b.type !== "DISTRIBUTION_CENTER",
   );
@@ -116,7 +112,7 @@ export default function ExecutiveFinancePage() {
     (s, b) => s + (b.royaltyEstimate ?? 0),
     0,
   );
-  const hasFilter = Boolean(franchiseeId || orderType);
+  const hasFilter = Boolean(region || orderType);
 
   const trendData = (trendQuery.data ?? []).map((t: any) => ({
     date: t.date.slice(5),
@@ -126,7 +122,7 @@ export default function ExecutiveFinancePage() {
 
   const allowedBranchIds = new Set(branches.map((b: any) => b.id));
   const finRows = (finQuery.data ?? []).filter((r: any) =>
-    franchiseeId ? allowedBranchIds.has(r.id) : true,
+    region ? allowedBranchIds.has(r.id) : true,
   );
 
   const doExport = async () => {
@@ -173,7 +169,7 @@ export default function ExecutiveFinancePage() {
             <PageHeader />
             <Badge variant="muted" className="gap-1">
               <BadgeDollarSign className="h-3 w-3" />{" "}
-              {selectedNetworkName ?? "ทุกเครือข่าย"}
+              {region ? `เขต${region}` : "ทุกเขต"}
             </Badge>
           </div>
           <p className="text-sm text-muted-foreground mt-1">
@@ -191,17 +187,17 @@ export default function ExecutiveFinancePage() {
       <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-card p-3">
         <div className="flex items-center gap-2">
           <span className="text-xs font-medium text-muted-foreground whitespace-nowrap">
-            เครือข่าย
+            เขต
           </span>
           <select
-            value={franchiseeId}
-            onChange={(e) => setFranchiseeId(e.target.value)}
-            className="h-8 min-w-[180px] rounded-md border bg-background px-2.5 text-xs"
+            value={region}
+            onChange={(e) => setRegion(e.target.value)}
+            className="h-8 min-w-[160px] rounded-md border bg-background px-2.5 text-xs"
           >
-            <option value="">ทุกเครือข่าย</option>
-            {franchisees.map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.name}
+            <option value="">ทุกเขต</option>
+            {regions.map((r) => (
+              <option key={r} value={r}>
+                {r}
               </option>
             ))}
           </select>
@@ -242,7 +238,7 @@ export default function ExecutiveFinancePage() {
             size="sm"
             className="h-8 text-xs ml-auto"
             onClick={() => {
-              setFranchiseeId("");
+              setRegion("");
               setOrderType("");
             }}
           >

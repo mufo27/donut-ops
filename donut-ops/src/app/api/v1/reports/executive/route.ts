@@ -231,6 +231,7 @@ export const GET = handler(async (req: Request) => {
         id: o.id,
         name: o.name,
         type: o.type,
+        region: o.region,
         franchisee: o.franchisee?.name ?? "บริษัท",
         revenue: +a.revenue.toFixed(2),
         operatingProfit: +(gp - wv - (branchExpense.get(o.id) ?? 0)).toFixed(2),

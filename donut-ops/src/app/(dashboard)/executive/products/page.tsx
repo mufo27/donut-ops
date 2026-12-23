@@ -66,19 +66,19 @@ function Tile({ icon: Icon, label, value, sub, tone }: any) {
 
 export default function ExecutiveProductsPage() {
   const [days, setDays] = useState(30);
-  const [franchiseeId, setFranchiseeId] = useState("");
+  const [region, setRegion] = useState("");
   const [storeId, setStoreId] = useState("");
   const [orderType, setOrderType] = useState("");
   const [tab, setTab] = useState<"all" | "low" | "dead">("all");
   const [q, setQ] = useState("");
 
   const params = new URLSearchParams({ days: String(days) });
-  if (franchiseeId) params.set("franchiseeId", franchiseeId);
+  if (region) params.set("region", region);
   if (storeId) params.set("outletId", storeId);
   if (orderType) params.set("orderType", orderType);
 
   const pQuery = useQuery({
-    queryKey: ["executive-products", days, franchiseeId, storeId, orderType],
+    queryKey: ["executive-products", days, region, storeId, orderType],
     queryFn: () => api(`/reports/products-performance?${params.toString()}`),
   });
 
@@ -89,15 +89,14 @@ export default function ExecutiveProductsPage() {
 
   const { data: d } = pQuery;
   const s = d?.summary ?? {};
-  const franchisees: { id: string; name: string }[] =
-    d?.filters?.franchisees ?? [];
+  const regions: string[] = d?.filters?.regions ?? [];
   const allStores: {
     id: string;
     name: string;
-    franchiseeId: string | null;
+    region: string | null;
   }[] = d?.filters?.stores ?? [];
-  const storeOptions = franchiseeId
-    ? allStores.filter((st) => st.franchiseeId === franchiseeId)
+  const storeOptions = region
+    ? allStores.filter((st) => st.region === region)
     : allStores;
 
   const suppliers = supQuery.data ?? [];
@@ -121,7 +120,7 @@ export default function ExecutiveProductsPage() {
     : sourceList;
   const pg = usePagination(filteredList, 10);
 
-  const hasFilter = Boolean(franchiseeId || storeId || orderType || q.trim());
+  const hasFilter = Boolean(region || storeId || orderType || q.trim());
 
   const status = useQueryStatus([pQuery]);
   if (status.blocked) return status.notice;
@@ -148,27 +147,27 @@ export default function ExecutiveProductsPage() {
       <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-card p-3">
         <div className="flex items-center gap-2">
           <span className="text-xs font-medium text-muted-foreground whitespace-nowrap">
-            เครือข่าย
+            เขต
           </span>
           <select
-            value={franchiseeId}
+            value={region}
             onChange={(e) => {
               const next = e.target.value;
-              setFranchiseeId(next);
+              setRegion(next);
               if (
                 next &&
                 storeId &&
-                allStores.find((st) => st.id === storeId)?.franchiseeId !== next
+                allStores.find((st) => st.id === storeId)?.region !== next
               ) {
                 setStoreId("");
               }
             }}
             className="h-8 min-w-[160px] rounded-md border bg-background px-2.5 text-xs"
           >
-            <option value="">ทุกเครือข่าย</option>
-            {franchisees.map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.name}
+            <option value="">ทุกเขต</option>
+            {regions.map((r) => (
+              <option key={r} value={r}>
+                {r}
               </option>
             ))}
           </select>
@@ -226,7 +225,7 @@ export default function ExecutiveProductsPage() {
             size="sm"
             className="h-8 text-xs ml-auto"
             onClick={() => {
-              setFranchiseeId("");
+              setRegion("");
               setStoreId("");
               setOrderType("");
               setQ("");

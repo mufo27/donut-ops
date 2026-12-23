@@ -78,7 +78,7 @@ function Tile({ icon: Icon, label, value, sub, tone }: any) {
 
 export default function ExecutiveNetworkPage() {
   const [days, setDays] = useState(30);
-  const [franchiseeId, setFranchiseeId] = useState("");
+  const [region, setRegion] = useState("");
   const [orderType, setOrderType] = useState("");
   const { data: session } = useSession();
   const canExport = ((session?.user as any)?.permissions ?? []).includes(
@@ -86,21 +86,17 @@ export default function ExecutiveNetworkPage() {
   );
 
   const params = new URLSearchParams({ days: String(days) });
-  if (franchiseeId) params.set("franchiseeId", franchiseeId);
+  if (region) params.set("region", region);
   if (orderType) params.set("orderType", orderType);
 
   const dQuery = useQuery({
-    queryKey: ["executive-network", days, franchiseeId, orderType],
+    queryKey: ["executive-network", days, region, orderType],
     queryFn: () => api(`/reports/executive?${params.toString()}`),
   });
 
   const { data: d, isLoading } = dQuery;
-  const franchisees: { id: string; name: string }[] =
-    d?.filters?.franchisees ?? [];
-  const selectedNetworkName = franchisees.find(
-    (f) => f.id === franchiseeId,
-  )?.name;
-  const hasFilter = Boolean(franchiseeId || orderType);
+  const regions: string[] = d?.filters?.regions ?? [];
+  const hasFilter = Boolean(region || orderType);
 
   const doExport = async () => {
     try {
@@ -154,7 +150,7 @@ export default function ExecutiveNetworkPage() {
           <div className="flex items-center gap-2 flex-wrap">
             <PageHeader />
             <Badge variant="muted" className="gap-1">
-              <Globe className="h-3 w-3" /> {selectedNetworkName ?? "ทุกเครือข่าย"}
+              <Globe className="h-3 w-3" /> {region ? `เขต${region}` : "ทุกเขต"}
             </Badge>
           </div>
           <p className="text-sm text-muted-foreground mt-1">
@@ -173,17 +169,17 @@ export default function ExecutiveNetworkPage() {
       <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-card p-3">
         <div className="flex items-center gap-2">
           <span className="text-xs font-medium text-muted-foreground whitespace-nowrap">
-            เครือข่าย
+            เขต
           </span>
           <select
-            value={franchiseeId}
-            onChange={(e) => setFranchiseeId(e.target.value)}
-            className="h-8 min-w-[180px] rounded-md border bg-background px-2.5 text-xs"
+            value={region}
+            onChange={(e) => setRegion(e.target.value)}
+            className="h-8 min-w-[160px] rounded-md border bg-background px-2.5 text-xs"
           >
-            <option value="">ทุกเครือข่าย</option>
-            {franchisees.map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.name}
+            <option value="">ทุกเขต</option>
+            {regions.map((r) => (
+              <option key={r} value={r}>
+                {r}
               </option>
             ))}
           </select>
@@ -224,7 +220,7 @@ export default function ExecutiveNetworkPage() {
             size="sm"
             className="h-8 text-xs ml-auto"
             onClick={() => {
-              setFranchiseeId("");
+              setRegion("");
               setOrderType("");
             }}
           >

@@ -7,7 +7,7 @@ export const GET = handler(async (req: Request) => {
   const user = await requirePerm("executive.read");
   const url = new URL(req.url);
   const days = Math.max(1, Number(url.searchParams.get("days") || 30));
-  const franchiseeParam = url.searchParams.get("franchiseeId") || "";
+  const regionParam = url.searchParams.get("region") || "";
   const orderTypeParam = url.searchParams.get("orderType") || "";
   const orderTypeFilter: { orderType?: "RETAIL" | "WHOLESALE" } =
     orderTypeParam === "RETAIL" || orderTypeParam === "WHOLESALE"
@@ -28,8 +28,7 @@ export const GET = handler(async (req: Request) => {
     active: true,
     ...(ids ? { id: { in: ids } } : {}),
   };
-  if (franchiseeParam === "COMPANY") outletWhere.franchiseeId = null;
-  else if (franchiseeParam) outletWhere.franchiseeId = franchiseeParam;
+  if (regionParam) outletWhere.region = regionParam;
 
   const allAccessible = await prisma.outlet.findMany({
     where: {
@@ -37,14 +36,12 @@ export const GET = handler(async (req: Request) => {
       type: { not: "DISTRIBUTION_CENTER" },
       ...(user.scopeOutlets ? { id: { in: user.scopeOutlets } } : {}),
     },
-    include: { franchisee: true },
+    select: { id: true, name: true, region: true },
     orderBy: { code: "asc" },
   });
-  const franchiseeMap = new Map<string, string>();
+  const regionSet = new Set<string>();
   for (const o of allAccessible) {
-    if (o.franchiseeId && o.franchisee) {
-      franchiseeMap.set(o.franchiseeId, o.franchisee.name);
-    }
+    if (o.region) regionSet.add(o.region);
   }
 
   const targetOutlets = await prisma.outlet.findMany({
@@ -132,11 +129,11 @@ export const GET = handler(async (req: Request) => {
   return ok({
     period: { from: from.toISOString(), to: to.toISOString(), days },
     filters: {
-      franchisees: Array.from(franchiseeMap, ([id, name]) => ({ id, name })),
+      regions: Array.from(regionSet).sort(),
       stores: allAccessible.map((o) => ({
         id: o.id,
         name: o.name,
-        franchiseeId: o.franchiseeId,
+        region: o.region,
       })),
     },
     summary: {

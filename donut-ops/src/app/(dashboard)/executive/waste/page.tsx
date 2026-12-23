@@ -72,15 +72,15 @@ function Tile({ icon: Icon, label, value, sub, tone }: any) {
 export default function ExecutiveWastePage() {
   const [days, setDays] = useState(30);
   const [expDays, setExpDays] = useState(5);
-  const [franchiseeId, setFranchiseeId] = useState("");
+  const [region, setRegion] = useState("");
   const [storeId, setStoreId] = useState("");
 
   const params = new URLSearchParams({ days: String(days) });
-  if (franchiseeId) params.set("franchiseeId", franchiseeId);
+  if (region) params.set("region", region);
   if (storeId) params.set("outletId", storeId);
 
   const dQuery = useQuery({
-    queryKey: ["executive-waste", days, franchiseeId, storeId],
+    queryKey: ["executive-waste", days, region, storeId],
     queryFn: () => api(`/reports/executive?${params.toString()}`),
   });
 
@@ -94,15 +94,14 @@ export default function ExecutiveWastePage() {
   const { data: d } = dQuery;
   const pnl = d?.pnl ?? {};
   const exp = expQuery.data ?? {};
-  const franchisees: { id: string; name: string }[] =
-    d?.filters?.franchisees ?? [];
+  const regions: string[] = d?.filters?.regions ?? [];
   const allStores: {
     id: string;
     name: string;
-    franchiseeId: string | null;
+    region: string | null;
   }[] = d?.filters?.stores ?? [];
-  const storeOptions = franchiseeId
-    ? allStores.filter((st) => st.franchiseeId === franchiseeId)
+  const storeOptions = region
+    ? allStores.filter((st) => st.region === region)
     : allStores;
 
   const branches = (d?.branches ?? [])
@@ -119,7 +118,7 @@ export default function ExecutiveWastePage() {
   }));
 
   const pgLots = usePagination(exp.lots ?? [], 10);
-  const hasFilter = Boolean(franchiseeId || storeId);
+  const hasFilter = Boolean(region || storeId);
 
   const status = useQueryStatus([dQuery, expQuery]);
   if (status.blocked) return status.notice;
@@ -145,27 +144,27 @@ export default function ExecutiveWastePage() {
       <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-card p-3">
         <div className="flex items-center gap-2">
           <span className="text-xs font-medium text-muted-foreground whitespace-nowrap">
-            เครือข่าย
+            เขต
           </span>
           <select
-            value={franchiseeId}
+            value={region}
             onChange={(e) => {
               const next = e.target.value;
-              setFranchiseeId(next);
+              setRegion(next);
               if (
                 next &&
                 storeId &&
-                allStores.find((st) => st.id === storeId)?.franchiseeId !== next
+                allStores.find((st) => st.id === storeId)?.region !== next
               ) {
                 setStoreId("");
               }
             }}
             className="h-8 min-w-[160px] rounded-md border bg-background px-2.5 text-xs"
           >
-            <option value="">ทุกเครือข่าย</option>
-            {franchisees.map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.name}
+            <option value="">ทุกเขต</option>
+            {regions.map((r) => (
+              <option key={r} value={r}>
+                {r}
               </option>
             ))}
           </select>
@@ -228,7 +227,7 @@ export default function ExecutiveWastePage() {
             size="sm"
             className="h-8 text-xs ml-auto"
             onClick={() => {
-              setFranchiseeId("");
+              setRegion("");
               setStoreId("");
             }}
           >
