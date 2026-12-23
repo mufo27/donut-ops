@@ -1,4 +1,11 @@
 import {
+  buildCacheKey,
+  getCacheDriver,
+  getOrSetCache,
+  timeBucket,
+  type CacheStore,
+} from "../src/lib/cache";
+import {
   canSeed,
   loginEnabled,
   demoEnabled,
@@ -119,4 +126,81 @@ test("errors discard sensitive metadata", () => {
   assert.ok(event.id);
   assert.doesNotMatch(JSON.stringify(event), /private/);
   assert.equal(errorEvent("audit", { code: "private" }).code, "INTERNAL");
+});
+
+test("cache driver selects upstash, redis, or none", () => {
+  assert.equal(getCacheDriver({}), "none");
+  assert.equal(
+    getCacheDriver({ REDIS_URL: "redis://127.0.0.1:6379" }),
+    "redis",
+  );
+  assert.equal(
+    getCacheDriver({
+      REDIS_URL: "redis://127.0.0.1:6379",
+      UPSTASH_REDIS_REST_URL: "https://example.upstash.io",
+      UPSTASH_REDIS_REST_TOKEN: "tok",
+    }),
+    "upstash",
+  );
+});
+
+test("cache keys isolate env, scope, permission, and params", () => {
+  const base = {
+    resource: "reports:summary",
+    env: { BRANCHFLOW_ENV: "production" },
+    scope: ["b", "a"],
+    perm: "fin",
+    params: { days: 30, region: "BKK" },
+  };
+  const sameScopeOrder = buildCacheKey({ ...base, scope: ["a", "b"] });
+  assert.equal(buildCacheKey(base), sameScopeOrder);
+  assert.notEqual(
+    buildCacheKey(base),
+    buildCacheKey({ ...base, env: { BRANCHFLOW_ENV: "staging" } }),
+  );
+  assert.notEqual(buildCacheKey(base), buildCacheKey({ ...base, scope: null }));
+  assert.notEqual(
+    buildCacheKey(base),
+    buildCacheKey({ ...base, perm: "nofin" }),
+  );
+  assert.notEqual(
+    buildCacheKey(base),
+    buildCacheKey({ ...base, params: { days: 7, region: "BKK" } }),
+  );
+  assert.equal(timeBucket("2026-12-01", 60, 125_000), "2026-12-01");
+  assert.equal(timeBucket(null, 60, 125_000), "120000");
+});
+
+test("cache helper handles HIT, MISS, and fail-open BYPASS", async () => {
+  const mem = new Map<string, unknown>();
+  const store: CacheStore = {
+    async get<T>(key: string) {
+      return (mem.get(key) as T) ?? null;
+    },
+    async set(key: string, value: unknown) {
+      mem.set(key, value);
+    },
+  };
+  let calls = 0;
+  const load = async () => ({ count: ++calls });
+
+  const miss = await getOrSetCache("k1", 60, load, { store });
+  assert.deepEqual(miss, { data: { count: 1 }, status: "MISS" });
+  const hit = await getOrSetCache("k1", 60, load, { store });
+  assert.deepEqual(hit, { data: { count: 1 }, status: "HIT" });
+  assert.equal(calls, 1);
+
+  const bypass = await getOrSetCache("k2", 60, load, { store: null });
+  assert.deepEqual(bypass, { data: { count: 2 }, status: "BYPASS" });
+
+  const broken: CacheStore = {
+    async get() {
+      throw new Error("redis down");
+    },
+    async set() {
+      throw new Error("redis down");
+    },
+  };
+  const fallback = await getOrSetCache("k3", 60, load, { store: broken });
+  assert.deepEqual(fallback, { data: { count: 3 }, status: "BYPASS" });
 });

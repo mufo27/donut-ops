@@ -4,6 +4,10 @@ services:
     container_name: branchflow-test-pg
     ports: !override
       - "127.0.0.1:5433:5432"
+  redis:
+    container_name: branchflow-test-redis
+    ports: !override
+      - "127.0.0.1:6379:6379"
   app:
     container_name: branchflow-test-app
     ports: !override

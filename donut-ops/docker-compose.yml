@@ -16,11 +16,26 @@ services:
       timeout: 5s
       retries: 10
 
+  redis:
+    image: redis:7-alpine
+    container_name: donutops-redis
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - donutops_redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   app:
     build: .
     container_name: donutops-app
     environment:
       DATABASE_URL: "postgresql://donut:donut@postgres:5432/donutops?schema=public"
+      REDIS_URL: "redis://redis:6379"
       BRANCHFLOW_ENV: "demo"
       BRANCHFLOW_SEED_DEMO: "1"
       NEXTAUTH_SECRET: "change-me-in-prod-please"
@@ -29,6 +44,8 @@ services:
       - "3000:3000"
     depends_on:
       postgres:
+        condition: service_healthy
+      redis:
         condition: service_healthy
 
   pgadmin:
@@ -51,4 +68,5 @@ services:
 
 volumes:
   donutops_pgdata:
+  donutops_redisdata:
   donutops_pgadmin:
