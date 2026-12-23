@@ -1,5 +1,10 @@
 "use client";
 import { FinanceTable } from "@/components/FinanceTable";
+import {
+  RegionSummaryTable,
+  AccountantShiftVoidPanels,
+} from "@/components/AccountantDashboardPanels";
+import { scopeParams } from "@/lib/outletStore";
 import { useQueryStatus } from "@/components/QueryStatus";
 import { PageHeader } from "@/components/PageHeader";
 import { useEffect, useState } from "react";
@@ -284,6 +289,23 @@ function RoleDashboard({ role }: { role: string }) {
     queryFn: () => api<any[]>("/reports/finance" + period),
     enabled: role === "ACCOUNTANT",
   });
+  const accScopeQs = scopeParams(viewScope).toString();
+  const isAccStoreOrRegion =
+    role === "ACCOUNTANT" &&
+    (viewScope.kind === "region" || viewScope.kind === "store");
+  const accShiftsQuery = useQuery({
+    queryKey: ["shifts-history", accScopeQs],
+    queryFn: () =>
+      api<{ active: any; history: any[] }>(
+        `/shifts${accScopeQs ? `?${accScopeQs}` : ""}`,
+      ),
+    enabled: isAccStoreOrRegion,
+  });
+  const accSalesQuery = useQuery({
+    queryKey: ["sales-audit", accScopeQs],
+    queryFn: () => api<any[]>(`/sales${accScopeQs ? `?${accScopeQs}` : ""}`),
+    enabled: isAccStoreOrRegion,
+  });
   const forecastQuery = useQuery({
     queryKey: ["forecast-purchase", outlet],
     queryFn: () => api(`/forecast/purchase${outlet ? `?dcId=${outlet}` : ""}`),
@@ -303,6 +325,11 @@ function RoleDashboard({ role }: { role: string }) {
   );
   const isDcView =
     role === "ACCOUNTANT" && curOutletObj?.type === "DISTRIBUTION_CENTER";
+  const isAccAll = role === "ACCOUNTANT" && viewScope.kind === "all";
+  const accVoidSales = ((accSalesQuery.data ?? []) as any[]).filter(
+    (o) => o.status === "VOID",
+  );
+  const accShifts = (accShiftsQuery.data?.history ?? []) as any[];
   const dcFinanceRow = isDcView
     ? ((financeQuery.data ?? []) as any[]).find(
         (r) => r.name === curOutletObj?.name,
@@ -572,13 +599,32 @@ function RoleDashboard({ role }: { role: string }) {
       </div>
 
       {role === "ACCOUNTANT" && <FinanceTable period={period} />}
-      {/* branches (roles that see network) */}
-      {hasPerm(perms, "finance.read") && branches.length > 1 && (
-        <BranchTable
-          rows={[...branches].sort((a, b) => b.revenue - a.revenue)}
-          cols={role === "ACCOUNTANT" ? "profit" : "sales"}
+      {isAccAll && (
+        <RegionSummaryTable
+          financeRows={(financeQuery.data ?? []) as any[]}
+          outlets={(mineQuery.data?.outlets ?? []) as any[]}
         />
       )}
+      {isAccStoreOrRegion && !isDcView && (
+        <AccountantShiftVoidPanels
+          shifts={accShifts}
+          voidSales={accVoidSales}
+          scopeText={
+            viewScope.kind === "region" && viewScope.region
+              ? `เขต${viewScope.region}`
+              : (curOutletObj?.name ?? "สาขาที่เลือก")
+          }
+        />
+      )}
+      {/* branches (roles that see network, excluding Accountant who has FinanceTable) */}
+      {hasPerm(perms, "finance.read") &&
+        role !== "ACCOUNTANT" &&
+        branches.length > 1 && (
+          <BranchTable
+            rows={[...branches].sort((a, b) => b.revenue - a.revenue)}
+            cols="sales"
+          />
+        )}
 
       {/* role-specific tasks */}
       <div className="grid lg:grid-cols-2 gap-4">
@@ -698,7 +744,7 @@ function RoleDashboard({ role }: { role: string }) {
             }))}
           />
         )}
-        {role === "ACCOUNTANT" && (
+        {role === "ACCOUNTANT" && (isDcView || isAccAll) && (
           <TaskList
             title="ยอดซื้อตามซัพพลายเออร์"
             icon={Receipt}
@@ -707,6 +753,18 @@ function RoleDashboard({ role }: { role: string }) {
               code: x.supplier ?? "-",
               sub: `${x.code} · ${x.status}`,
               right: bath(x.totalCost),
+            }))}
+          />
+        )}
+        {isDcView && (
+          <TaskList
+            title="ล็อตใกล้หมดอายุในคลัง"
+            icon={AlertTriangle}
+            empty="ไม่มีล็อตใกล้หมดอายุ"
+            items={exp.slice(0, 6).map((x) => ({
+              code: x.name,
+              sub: `เหลือ ${x.daysLeft} วัน`,
+              right: `${fmt(x.qty, 1)} ${x.unit}`,
             }))}
           />
         )}
