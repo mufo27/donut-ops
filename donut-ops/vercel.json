@@ -1,0 +1,7 @@
+{
+  "framework": "nextjs",
+  "regions": ["sin1"],
+  "env": {
+    "BRANCHFLOW_PORTFOLIO": "1"
+  }
+}

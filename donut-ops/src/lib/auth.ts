@@ -81,7 +81,12 @@ export const authOptions: NextAuthOptions = {
           u!.outletId,
           u!.region,
         );
-        token.permissions = permissionsForRole(u!.role.name);
+        const permissions = permissionsForRole(u!.role.name);
+        // Keep shared demo logins intact while visitors test business workflows.
+        token.permissions =
+          process.env.BRANCHFLOW_PORTFOLIO === "1"
+            ? permissions.filter((key) => key !== "user.write" && key !== "user.delete")
+            : permissions;
         token.name = u!.name;
         token.email = u!.email;
       }

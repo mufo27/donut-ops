@@ -1,0 +1,17 @@
+.env*
+.next/
+node_modules/
+*.log
+*.tsbuildinfo
+*.dump
+*.sql
+docker/
+docker-compose.yml
+compose.test.yaml
+Dockerfile
+docker-entrypoint.sh
+tests/
+prisma/portfolio.cjs
+prisma/seed.ts
+prisma/seed-check.js
+prisma/wait-db.js
