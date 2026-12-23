@@ -8,11 +8,15 @@ export type NotifUser = {
   scopeOutlets: string[] | null; // null = global
 };
 
-// เงื่อนไขมองเห็นแจ้งเตือนตามบทบาท + ขอบเขตสาขา
+// เงื่อนไขมองเห็นแจ้งเตือนตามบทบาท + ขอบเขตสาขา (ต้องระบุ userId หรือ roles ชัดเจน)
 export function notifWhere(user: NotifUser): Prisma.NotificationWhereInput {
   const and: Prisma.NotificationWhereInput[] = [
-    { OR: [{ userId: user.id }, { userId: null }] },
-    { OR: [{ roles: { isEmpty: true } }, { roles: { has: user.roleName } }] },
+    {
+      OR: [
+        { userId: user.id },
+        { userId: null, roles: { has: user.roleName } },
+      ],
+    },
   ];
   if (user.scopeOutlets !== null) {
     and.push({
@@ -60,11 +64,11 @@ export async function notify(opts: {
   return created;
 }
 
-// บทบาทที่ควรเห็นแจ้งเตือนสต๊อกของ DC vs สาขา
+// บทบาทที่ควรเห็นแจ้งเตือนสต๊อกของ DC vs สาขา (เฉพาะผู้รับผิดชอบตรง)
 function stockAlertRoles(outletType?: OutletType) {
   return outletType === "DISTRIBUTION_CENTER"
-    ? ["DC_STAFF", "HQ_ADMIN"]
-    : ["STORE_MANAGER", "NETWORK_MANAGER", "HQ_ADMIN"];
+    ? ["DC_STAFF"]
+    : ["STORE_MANAGER", "NETWORK_MANAGER"];
 }
 
 export async function scanStockAlerts(withinDays = 5) {
@@ -139,7 +143,7 @@ export async function notifyStockRequestCreated(
 ) {
   await notify({
     outletId: hubId,
-    roles: ["DC_STAFF", "HQ_ADMIN"],
+    roles: ["DC_STAFF"],
     type: NotifType.PO_PENDING,
     severity: Severity.WARN,
     title: `ใบขอสินค้ารออนุมัติ: ${srNo}`,
@@ -157,7 +161,7 @@ export async function notifyDispatched(
 ) {
   await notify({
     outletId: toOutletId,
-    roles: ["STORE_MANAGER", "CASHIER", "HQ_ADMIN"],
+    roles: ["STORE_MANAGER", "CASHIER"],
     type: NotifType.DO_PENDING,
     severity: Severity.INFO,
     title: `รอตรวจรับ: ${doNo}`,
