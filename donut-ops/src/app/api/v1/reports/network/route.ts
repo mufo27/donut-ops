@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { handler, ok, requirePerm, num } from "@/lib/api";
 import { cogsMap, soldCost } from "@/lib/calc";
-import { outletFilter } from "@/lib/scope";
+import { resolveScopeFilter } from "@/lib/scope";
 
 export const GET = handler(async (req: Request) => {
   const user = await requirePerm("report.read");
@@ -13,7 +13,11 @@ export const GET = handler(async (req: Request) => {
     ? new Date(url.searchParams.get("to")!)
     : new Date();
 
-  const f = outletFilter(user, url.searchParams.get("outletId") || undefined);
+  const f = await resolveScopeFilter(
+    user,
+    url.searchParams.get("outletId") || undefined,
+    url.searchParams.get("region") || undefined,
+  );
   let ids: string[] | null;
   if (typeof f.outletId === "string") ids = [f.outletId];
   else if (f.outletId && (f.outletId as any).in) ids = (f.outletId as any).in;

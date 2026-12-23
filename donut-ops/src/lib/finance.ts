@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { soldCost, cogsMap } from "@/lib/calc";
-import { outletFilter } from "@/lib/scope";
+import { resolveScopeFilter } from "@/lib/scope";
 import type { Session } from "next-auth";
 import { ApiError } from "@/lib/api";
 
@@ -15,6 +15,7 @@ export async function financialRows(
   outletId: string | undefined,
   from: Date,
   to: Date,
+  region?: string,
 ) {
   if (!user.permissions.includes("finance.read"))
     throw new ApiError("FORBIDDEN", "ไม่มีสิทธิ์ดูต้นทุน", 403);
@@ -24,7 +25,7 @@ export async function financialRows(
     from > to
   )
     throw new ApiError("VALIDATION", "ช่วงวันที่ไม่ถูกต้อง", 422);
-  const filter = outletFilter(user, outletId);
+  const filter = await resolveScopeFilter(user, outletId, region);
   const range = { gte: from, lte: to };
   const [outlets, orders, waste, expenses, shifts, prices] = await Promise.all([
     prisma.outlet.findMany({

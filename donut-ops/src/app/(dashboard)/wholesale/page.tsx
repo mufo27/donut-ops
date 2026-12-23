@@ -40,7 +40,8 @@ import {
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
 import { api } from "@/lib/client";
-import { useOutlet } from "@/hooks/useOutlet";
+import { useOutlet, useViewScope } from "@/hooks/useOutlet";
+import { scopeParams } from "@/lib/outletStore";
 import { hasPerm } from "@/lib/rbac";
 import { bath, dt, fmt } from "@/lib/utils";
 import { toast } from "sonner";
@@ -59,6 +60,7 @@ const SALE_ST: Record<string, { v: any; t: string }> = {
 
 export default function WholesalePage() {
   const outlet = useOutlet();
+  const viewScope = useViewScope();
   const qc = useQueryClient();
   const { data: session } = useSession();
   const perms = (session?.user as any)?.permissions ?? [];
@@ -77,10 +79,12 @@ export default function WholesalePage() {
     queryFn: () => api("/products"),
     enabled: canWrite,
   });
+  const wsParams = scopeParams(viewScope);
+  wsParams.set("orderType", "WHOLESALE");
+  const wsQs = wsParams.toString();
   const { data: orders } = useQuery({
-    queryKey: ["sales-ws", outlet],
-    queryFn: () =>
-      api(`/sales?orderType=WHOLESALE${outlet ? `&outletId=${outlet}` : ""}`),
+    queryKey: ["sales-ws", wsQs],
+    queryFn: () => api(`/sales?${wsQs}`),
   });
 
   const rows = (orders ?? []) as any[];

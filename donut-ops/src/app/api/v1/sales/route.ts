@@ -6,7 +6,7 @@ import { handler, ok, requirePerm, ApiError, num } from "@/lib/api";
 import { consumeFefo } from "@/lib/fefo";
 import { unitPrice } from "@/lib/pricing";
 import { applyPromotions } from "@/lib/promo";
-import { assertScope, outletFilter } from "@/lib/scope";
+import { assertScope, resolveScopeFilter } from "@/lib/scope";
 import { audit } from "@/lib/audit";
 
 const schema = z.object({
@@ -180,7 +180,8 @@ export const GET = handler(async (req: Request) => {
     orderType === "WHOLESALE" ? "wholesale.read" : "sales.read",
   );
   const outletId = url.searchParams.get("outletId") || undefined;
-  const where: any = outletFilter(user, outletId);
+  const region = url.searchParams.get("region") || undefined;
+  const where: any = await resolveScopeFilter(user, outletId, region);
   if (orderType)
     where.orderType = z.enum(["RETAIL", "WHOLESALE"]).parse(orderType);
   if (!user.permissions.includes("wholesale.read")) where.orderType = "RETAIL";

@@ -41,7 +41,7 @@ import {
   Download,
 } from "lucide-react";
 import { api } from "@/lib/client";
-import { useOutlet } from "@/hooks/useOutlet";
+import { useOutlet, useViewScope } from "@/hooks/useOutlet";
 import { hasPerm } from "@/lib/rbac";
 import { bath, fmt } from "@/lib/utils";
 import { toast } from "sonner";
@@ -184,6 +184,7 @@ function TaskList({
 
 function RoleDashboard({ role }: { role: string }) {
   const outlet = useOutlet();
+  const viewScope = useViewScope();
   const router = useRouter();
   const { data: session } = useSession();
   const perms = (session?.user as any)?.permissions ?? [];
@@ -202,12 +203,16 @@ function RoleDashboard({ role }: { role: string }) {
       "T00:00:00+07:00",
   );
   const from = new Date(start.getTime() - (days - 1) * 86400000).toISOString();
+  const regionParam =
+    !outlet && viewScope.kind === "region" && viewScope.region
+      ? "&region=" + encodeURIComponent(viewScope.region)
+      : "";
   const period =
     "?from=" +
     encodeURIComponent(from) +
-    (outlet ? "&outletId=" + encodeURIComponent(outlet) : "");
+    (outlet ? "&outletId=" + encodeURIComponent(outlet) : regionParam);
   const trend = useQuery({
-    queryKey: ["trend", outlet, days],
+    queryKey: ["trend", outlet, viewScope.region, days],
     queryFn: () => api("/reports/sales-trend" + period + "&days=" + days),
     enabled: canReport,
   });
@@ -235,12 +240,12 @@ function RoleDashboard({ role }: { role: string }) {
   };
 
   const sumQuery = useQuery({
-    queryKey: ["summary", outlet, from],
+    queryKey: ["summary", outlet, viewScope.region, from],
     queryFn: () => api("/reports/summary" + period),
     enabled: canReport,
   });
   const netQuery = useQuery({
-    queryKey: ["network", outlet, from],
+    queryKey: ["network", outlet, viewScope.region, from],
     queryFn: () => api("/reports/network" + period),
     enabled: canReport,
   });
@@ -350,9 +355,11 @@ function RoleDashboard({ role }: { role: string }) {
           <p className="text-sm text-muted-foreground mt-1">
             {outlet
               ? `กำลังดู: ${branches[0]?.name ?? "สาขาที่เลือก"}`
-              : branches.length
-                ? `${branches.length} สาขา (ทั้งเครือข่าย)`
-                : "สาขาของคุณ"}{" "}
+              : viewScope.kind === "region" && viewScope.region
+                ? `เขต${viewScope.region} (${branches.length} สาขา)`
+                : branches.length
+                  ? `${branches.length} สาขา (ทั้งเครือข่าย)`
+                  : "สาขาของคุณ"}{" "}
             · อัปเดต{" "}
             {new Date(
               sumQuery.dataUpdatedAt || unreadQuery.dataUpdatedAt,

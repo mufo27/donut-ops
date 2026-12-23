@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { handler, requirePerm, ok, ApiError } from "@/lib/api";
-import { assertScope } from "@/lib/scope";
+import { assertScope, resolveScopeFilter } from "@/lib/scope";
 import { lockShift, shiftDetails, summarizeShift } from "@/lib/shift";
 import { audit } from "@/lib/audit";
 
@@ -22,12 +22,18 @@ const schema = z.discriminatedUnion("action", [
 
 export const GET = handler(async (req: Request) => {
   const user = await requirePerm("shift.read");
-  const rawOutletId = new URL(req.url).searchParams.get("outletId") || "";
+  const params = new URL(req.url).searchParams;
+  const rawOutletId = params.get("outletId") || "";
+  const region = params.get("region") || undefined;
   const isGlobalViewer = ["HQ_ADMIN", "ACCOUNTANT"].includes(user.roleName);
   if (!rawOutletId && !isGlobalViewer)
     throw new ApiError("VALIDATION", "กรุณาระบุสาขา", 400);
   const outletId = rawOutletId || undefined;
   if (outletId) assertScope(user, outletId);
+  const regionFilter =
+    !outletId && region
+      ? await resolveScopeFilter(user, undefined, region)
+      : {};
   const canApprove = manager(user.roleName);
   const [active, history] = await Promise.all([
     outletId
@@ -38,7 +44,7 @@ export const GET = handler(async (req: Request) => {
       : Promise.resolve(null),
     prisma.cashShift.findMany({
       where: {
-        ...(outletId ? { outletId } : {}),
+        ...(outletId ? { outletId } : regionFilter),
         closedAt: { not: null },
         ...(canApprove || user.roleName === "ACCOUNTANT"
           ? {}

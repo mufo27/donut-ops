@@ -3,15 +3,16 @@ import { prisma } from "@/lib/prisma";
 import { handler, ok, requirePerm, num } from "@/lib/api";
 import { consumeLot } from "@/lib/stock";
 import { consumeFefo, allocationCost } from "@/lib/fefo";
-import { outletFilter, assertScope } from "@/lib/scope";
+import { assertScope, resolveScopeFilter } from "@/lib/scope";
 import { audit } from "@/lib/audit";
 
 export const GET = handler(async (req: Request) => {
   const user = await requirePerm("waste.read");
   const url = new URL(req.url);
-  const filter = outletFilter(
+  const filter = await resolveScopeFilter(
     user,
     url.searchParams.get("outletId") || undefined,
+    url.searchParams.get("region") || undefined,
   );
   const rows = await prisma.wasteLog.findMany({
     where: filter,

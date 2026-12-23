@@ -30,7 +30,8 @@ import {
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/client";
-import { useOutlet } from "@/hooks/useOutlet";
+import { useOutlet, useViewScope } from "@/hooks/useOutlet";
+import { scopeParams } from "@/lib/outletStore";
 import { bath, dt, fmt } from "@/lib/utils";
 import { usePagination, Pager } from "@/components/Pager";
 import { SearchInput, useSearch } from "@/components/Search";
@@ -50,6 +51,7 @@ type SaleFilter = "ALL" | "RETAIL" | "WHOLESALE" | "VOID";
 
 export default function SalesHistoryPage() {
   const outlet = useOutlet();
+  const viewScope = useViewScope();
   const [filter, setFilter] = useState<SaleFilter>("ALL");
   const [detail, setDetail] = useState<any>(null);
 
@@ -59,13 +61,11 @@ export default function SalesHistoryPage() {
   });
   const curOutlet = (mine?.outlets ?? []).find((o: any) => o.id === outlet);
   const isDc = curOutlet?.type === "DISTRIBUTION_CENTER";
+  const qs = scopeParams(viewScope).toString();
 
   const { data } = useQuery({
-    queryKey: ["sales-audit", outlet],
-    queryFn: () =>
-      api<any[]>(
-        `/sales${outlet ? `?outletId=${encodeURIComponent(outlet)}` : ""}`,
-      ),
+    queryKey: ["sales-audit", qs],
+    queryFn: () => api<any[]>(`/sales${qs ? `?${qs}` : ""}`),
     enabled: !isDc,
   });
 

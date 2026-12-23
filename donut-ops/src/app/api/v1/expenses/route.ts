@@ -1,15 +1,16 @@
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { handler, ok, requirePerm, num } from "@/lib/api";
-import { outletFilter, assertScope } from "@/lib/scope";
+import { assertScope, resolveScopeFilter } from "@/lib/scope";
 import { audit } from "@/lib/audit";
 
 export const GET = handler(async (req: Request) => {
   const user = await requirePerm("expense.read");
   const url = new URL(req.url);
-  const filter: Record<string, any> = outletFilter(
+  const filter: Record<string, any> = await resolveScopeFilter(
     user,
     url.searchParams.get("outletId") || undefined,
+    url.searchParams.get("region") || undefined,
   );
   const from = url.searchParams.get("from");
   const to = url.searchParams.get("to");

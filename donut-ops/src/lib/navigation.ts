@@ -338,11 +338,56 @@ const names: Record<string, Record<string, string>> = {
     STORE_MANAGER: "อนุมัติกะและติดตามส่ง",
   },
 };
-export function navigation(role: string, permissions: string[], full: boolean) {
+import type { ViewKind } from "@/lib/outletStore";
+
+const ACCOUNTANT_HIDDEN_BY_VIEW: Record<ViewKind, string[]> = {
+  all: [],
+  dc: ["/sales", "/wholesale", "/shifts"],
+  region: ["/receiving"],
+  store: ["/receiving"],
+};
+
+const ACCOUNTANT_LABELS_BY_VIEW: Record<ViewKind, Record<string, string>> = {
+  all: {},
+  dc: {
+    "/": "ภาพรวมต้นทุนคลัง",
+    "/receiving": "ต้นทุนจัดซื้อ (PO)",
+    "/stock": "สต๊อกคลัง",
+    "/waste": "ของเสียคลัง",
+    "/expenses": "รายจ่ายคลัง",
+  },
+  region: {
+    "/": "สรุปการเงินเขต",
+    "/stock": "สต๊อกในเขต",
+    "/waste": "ของเสียในเขต",
+    "/expenses": "รายจ่ายเขต",
+  },
+  store: {
+    "/": "กระทบยอดสาขา",
+    "/stock": "สต๊อกสาขา",
+    "/waste": "ของเสียสาขา",
+    "/expenses": "รายจ่ายสาขา",
+  },
+};
+
+export function navigation(
+  role: string,
+  permissions: string[],
+  full: boolean,
+  viewKind: ViewKind = "all",
+) {
+  const hidden =
+    role === "ACCOUNTANT" ? ACCOUNTANT_HIDDEN_BY_VIEW[viewKind] : [];
+  const viewNames =
+    role === "ACCOUNTANT" ? ACCOUNTANT_LABELS_BY_VIEW[viewKind] : {};
   return NAV.filter(
     (n) =>
       (!n.perm || permissions.includes(n.perm)) &&
       (!n.roles || n.roles.includes(role)) &&
-      (!n.ops || role !== "HQ_ADMIN" || full),
-  ).map((n) => ({ ...n, label: names[n.key]?.[role] ?? n.label.trim() }));
+      (!n.ops || role !== "HQ_ADMIN" || full) &&
+      !hidden.includes(n.key),
+  ).map((n) => ({
+    ...n,
+    label: viewNames[n.key] ?? names[n.key]?.[role] ?? n.label.trim(),
+  }));
 }

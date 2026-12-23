@@ -27,8 +27,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { roleLabel } from "@/lib/rbac";
 import { api } from "@/lib/client";
-import { useOutlet } from "@/hooks/useOutlet";
-import { setOutlet } from "@/lib/outletStore";
+import { useOutlet, useViewScope } from "@/hooks/useOutlet";
+import { setOutlet, setViewScope, type ViewKind } from "@/lib/outletStore";
 import { useAdminFull, setAdminFull } from "@/lib/adminMode";
 import { Switch } from "@/components/ui/switch";
 import { useQuery } from "@tanstack/react-query";
@@ -69,10 +69,21 @@ export default function AppShell({
     user.outletName ?? (user.region ? `โซน${user.region}` : "ทั้งเครือข่าย");
   const identity = `${roleLabel(user.roleName)} · ${place}`;
 
-  const items = navigation(user.roleName, user.permissions, fullMode);
-  const currentPage = navigation(user.roleName, user.permissions, true).find(
-    (n) => n.key === pathname,
+  const viewScope = useViewScope();
+  const effectiveViewKind: ViewKind =
+    user.roleName === "ACCOUNTANT" ? viewScope.kind : "all";
+  const items = navigation(
+    user.roleName,
+    user.permissions,
+    fullMode,
+    effectiveViewKind,
   );
+  const currentPage = navigation(
+    user.roleName,
+    user.permissions,
+    true,
+    effectiveViewKind,
+  ).find((n) => n.key === pathname);
   const storage = "branchflow.nav." + user.id;
   const [collapsed, collapse] = useState(false);
   const [favorites, favorite] = useState<string[]>([]);
@@ -133,6 +144,35 @@ export default function AppShell({
   }, [mine, user.outletId, current, isGlobal]);
 
   const curOutlet = outlets.find((o: any) => o.id === current);
+  const isRegionView = viewScope.kind === "region" && !!viewScope.region;
+  const scopeLabel = curOutlet
+    ? curOutlet.name
+    : isRegionView
+      ? `เขต${viewScope.region}`
+      : "ทุกสาขา (เครือข่าย)";
+  const applyScope = (
+    next: { kind: ViewKind; outletId: string | null; region: string | null },
+    title: string,
+    description: string,
+  ) => {
+    setViewScope(next);
+    toast.success(title, { description });
+    if (user.roleName === "ACCOUNTANT") {
+      const nextNav = navigation(
+        user.roleName,
+        user.permissions,
+        fullMode,
+        next.kind,
+      );
+      if (
+        pathname !== "/" &&
+        pathname !== "/notifications" &&
+        !nextNav.some((n) => pathname.startsWith(n.key) && n.key !== "/")
+      ) {
+        router.push("/");
+      }
+    }
+  };
 
   const isActive = (key: string) =>
     key === "/" || key === "/executive"
@@ -176,7 +216,7 @@ export default function AppShell({
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[13px] font-medium leading-tight">
-                    {curOutlet?.name ?? "ทุกสาขา (เครือข่าย)"}
+                    {scopeLabel}
                   </span>
                   <span className="block truncate text-[11px] text-muted-foreground">
                     {curOutlet
@@ -185,7 +225,9 @@ export default function AppShell({
                         : curOutlet.region
                           ? `สาขา · เขต${curOutlet.region}`
                           : "สาขาขาย"
-                      : "ภาพรวมทั้งระบบ · เลือกมุมมอง"}
+                      : isRegionView
+                        ? "ภาพรวมรายเขต · รวมสาขาในเขต"
+                        : "ภาพรวมทั้งระบบ · เลือกมุมมอง"}
                   </span>
                 </span>
                 <ChevronDown className="h-4 w-4 text-muted-foreground" />
@@ -200,16 +242,17 @@ export default function AppShell({
               {isGlobal && (
                 <>
                   <DropdownMenuItem
-                    onClick={() => {
-                      setOutlet(null);
-                      toast.success("ดูภาพรวมทั้งเครือข่าย", {
-                        description: "แสดงสรุปรวมทุกสาขาและคลังกลางแยกตามประเภท",
-                      });
-                    }}
+                    onClick={() =>
+                      applyScope(
+                        { kind: "all", outletId: null, region: null },
+                        "ดูภาพรวมทั้งเครือข่าย",
+                        "แสดงสรุปรวมทุกสาขาและคลังกลางแยกตามประเภท",
+                      )
+                    }
                   >
                     <Globe />
                     <span className="truncate">ทุกสาขา (เครือข่าย)</span>
-                    {current === null && (
+                    {viewScope.kind === "all" && (
                       <span className="ml-auto text-xs text-muted-foreground">
                         ปัจจุบัน
                       </span>
@@ -226,12 +269,17 @@ export default function AppShell({
                   {dcs.map((o: any) => (
                     <DropdownMenuItem
                       key={o.id}
-                      onClick={() => {
-                        setOutlet(o.id);
-                        toast.success(`เปลี่ยนเป็น “${o.name}” แล้ว`, {
-                          description: "แสดงข้อมูลมุมมองต้นทุนและสต๊อกคลังกลาง",
-                        });
-                      }}
+                      onClick={() =>
+                        applyScope(
+                          {
+                            kind: "dc",
+                            outletId: o.id,
+                            region: o.region ?? null,
+                          },
+                          `เปลี่ยนเป็น “${o.name}” แล้ว`,
+                          "แสดงข้อมูลมุมมองต้นทุนและสต๊อกคลังกลาง",
+                        )
+                      }
                     >
                       <Warehouse />
                       <span className="truncate">{o.name}</span>
@@ -249,17 +297,43 @@ export default function AppShell({
                 <div key={region}>
                   {idx > 0 && <DropdownMenuSeparator />}
                   <DropdownMenuLabel className="text-[11px] font-medium text-muted-foreground py-1">
-                    สาขา · {region}
+                    เขต · {region}
                   </DropdownMenuLabel>
+                  {isGlobal && (
+                    <DropdownMenuItem
+                      onClick={() =>
+                        applyScope(
+                          { kind: "region", outletId: null, region },
+                          `ดูภาพรวมเขต “${region}”`,
+                          `รวมข้อมูลทุกสาขาขายในเขต${region}`,
+                        )
+                      }
+                    >
+                      <Globe />
+                      <span className="truncate font-medium">
+                        ทั้งเขต{region}
+                      </span>
+                      {isRegionView && viewScope.region === region && (
+                        <span className="ml-auto text-xs text-muted-foreground">
+                          ปัจจุบัน
+                        </span>
+                      )}
+                    </DropdownMenuItem>
+                  )}
                   {storesByRegion[region].map((o: any) => (
                     <DropdownMenuItem
                       key={o.id}
-                      onClick={() => {
-                        setOutlet(o.id);
-                        toast.success(`เปลี่ยนเป็น “${o.name}” แล้ว`, {
-                          description: "แดชบอร์ดและข้อมูลทุกหน้าจะแสดงตามสาขานี้",
-                        });
-                      }}
+                      onClick={() =>
+                        applyScope(
+                          {
+                            kind: "store",
+                            outletId: o.id,
+                            region: o.region ?? null,
+                          },
+                          `เปลี่ยนเป็น “${o.name}” แล้ว`,
+                          "แดชบอร์ดและข้อมูลทุกหน้าจะแสดงตามสาขานี้",
+                        )
+                      }
                     >
                       <Store />
                       <span className="truncate">{o.name}</span>

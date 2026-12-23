@@ -32,7 +32,8 @@ import { Plus, Receipt, Download } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
 import { api } from "@/lib/client";
-import { useOutlet } from "@/hooks/useOutlet";
+import { useOutlet, useViewScope } from "@/hooks/useOutlet";
+import { scopeParams } from "@/lib/outletStore";
 import { hasPerm } from "@/lib/rbac";
 import { bath, fmt } from "@/lib/utils";
 import { toast } from "sonner";
@@ -51,6 +52,7 @@ const CATEGORIES = [
 
 export default function ExpensesPage() {
   const outlet = useOutlet();
+  const viewScope = useViewScope();
   const qc = useQueryClient();
   const { data: session } = useSession();
   const perms = (session?.user as any)?.permissions ?? [];
@@ -61,14 +63,13 @@ export default function ExpensesPage() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
 
-  const params = new URLSearchParams();
-  if (outlet) params.set("outletId", outlet);
+  const params = scopeParams(viewScope);
   if (from) params.set("from", from);
   if (to) params.set("to", to);
   const qs = params.toString();
 
   const { data: list } = useQuery({
-    queryKey: ["expenses", outlet, from, to],
+    queryKey: ["expenses", qs],
     queryFn: () => api(`/expenses${qs ? `?${qs}` : ""}`),
   });
   const { data: mine } = useQuery({

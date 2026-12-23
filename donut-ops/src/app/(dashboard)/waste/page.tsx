@@ -31,7 +31,8 @@ import { Plus, Trash2 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
 import { api } from "@/lib/client";
-import { useOutlet } from "@/hooks/useOutlet";
+import { useOutlet, useViewScope } from "@/hooks/useOutlet";
+import { scopeParams } from "@/lib/outletStore";
 import { hasPerm } from "@/lib/rbac";
 import { bath, dt, fmt } from "@/lib/utils";
 import { toast } from "sonner";
@@ -48,6 +49,7 @@ const REASONS = [
 
 export default function WastePage() {
   const outlet = useOutlet();
+  const viewScope = useViewScope();
   const qc = useQueryClient();
   const { data: session } = useSession();
   const perms = (session?.user as any)?.permissions ?? [];
@@ -56,9 +58,10 @@ export default function WastePage() {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<any>({});
 
+  const wasteQs = scopeParams(viewScope).toString();
   const { data: list } = useQuery({
-    queryKey: ["waste", outlet],
-    queryFn: () => api(`/waste${outlet ? `?outletId=${outlet}` : ""}`),
+    queryKey: ["waste", wasteQs],
+    queryFn: () => api(`/waste${wasteQs ? `?${wasteQs}` : ""}`),
   });
   const { data: products } = useQuery({
     queryKey: ["products"],

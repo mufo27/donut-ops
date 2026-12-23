@@ -30,7 +30,8 @@ import {
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/client";
-import { useOutlet } from "@/hooks/useOutlet";
+import { useOutlet, useViewScope } from "@/hooks/useOutlet";
+import { scopeParams } from "@/lib/outletStore";
 import { bath, dt, fmt } from "@/lib/utils";
 import { usePagination, Pager } from "@/components/Pager";
 import { SearchInput, useSearch } from "@/components/Search";
@@ -39,6 +40,7 @@ type FilterMode = "all" | "variance" | "pending";
 
 export default function ShiftsPage() {
   const outlet = useOutlet();
+  const viewScope = useViewScope();
   const [filter, setFilter] = useState<FilterMode>("all");
   const [detail, setDetail] = useState<any>(null);
 
@@ -48,13 +50,12 @@ export default function ShiftsPage() {
   });
   const curOutlet = (mine?.outlets ?? []).find((o: any) => o.id === outlet);
   const isDc = curOutlet?.type === "DISTRIBUTION_CENTER";
+  const qs = scopeParams(viewScope).toString();
 
   const { data } = useQuery({
-    queryKey: ["shifts-history", outlet],
+    queryKey: ["shifts-history", qs],
     queryFn: () =>
-      api<{ active: any; history: any[] }>(
-        `/shifts${outlet ? `?outletId=${encodeURIComponent(outlet)}` : ""}`,
-      ),
+      api<{ active: any; history: any[] }>(`/shifts${qs ? `?${qs}` : ""}`),
     enabled: !isDc,
   });
 

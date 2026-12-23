@@ -1,4 +1,5 @@
 import { ApiError } from "@/lib/api";
+import { prisma } from "@/lib/prisma";
 
 type User = {
   outletId: string | null;
@@ -18,6 +19,28 @@ export function outletFilter(user: User, requested?: string) {
     return { outletId: requested };
   }
   return { outletId: { in: user.scopeOutlets } };
+}
+
+// returns a Prisma where fragment for outletId or region (non-DC stores only)
+export async function resolveScopeFilter(
+  user: User,
+  outletId?: string,
+  region?: string,
+) {
+  if (outletId || !region) return outletFilter(user, outletId);
+  const outlets = await prisma.outlet.findMany({
+    where: {
+      active: true,
+      region,
+      type: { not: "DISTRIBUTION_CENTER" },
+    },
+    select: { id: true },
+  });
+  let ids = outlets.map((o) => o.id);
+  if (user.scopeOutlets !== null) {
+    ids = ids.filter((id) => user.scopeOutlets!.includes(id));
+  }
+  return { outletId: { in: ids } };
 }
 
 // assert a single outlet is in scope

@@ -1,14 +1,15 @@
 import { prisma } from "@/lib/prisma";
 import { handler, ok, requirePerm, num } from "@/lib/api";
-import { outletFilter } from "@/lib/scope";
+import { resolveScopeFilter } from "@/lib/scope";
 
 export const GET = handler(async (req: Request) => {
   const user = await requirePerm("report.read");
   const url = new URL(req.url);
   const days = Number(url.searchParams.get("days") ?? 30);
-  const filter = outletFilter(
+  const filter = await resolveScopeFilter(
     user,
     url.searchParams.get("outletId") || undefined,
+    url.searchParams.get("region") || undefined,
   );
   const orders = await prisma.saleOrder.findMany({
     where: {
