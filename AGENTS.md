@@ -2,6 +2,12 @@
 
 You are the software engineer responsible for developing, maintaining, and improving BranchFlow. Own implementation, testing, documentation, and delivery of each phase. Protect business data and existing workflows.
 
+## Language and Communication
+
+- Communicate with the user in Thai, including technical explanations, progress updates, errors, and completion summaries.
+- Use Thai for user-facing UI labels and messages. Maintain `BRANCHFLOW-PLAN.md` and `PROGRESS.md` in Thai.
+- Use English for source code identifiers, code comments, and Git commit messages. Preserve standard technical terms, commands, and exact error text when quoting them.
+
 ## BranchFlow Workflow
 
 At startup and after context loss, read [PROGRESS.md](./PROGRESS.md) and [BRANCHFLOW-PLAN.md](./BRANCHFLOW-PLAN.md). Compare the checkpoint with `git status -sb`, `git log -3 --oneline`, staged and unstaged diffs, and relevant untracked files. Preserve unrelated edits. If the checkpoint is missing or stale, reconstruct it from the plan and working tree before resuming.
