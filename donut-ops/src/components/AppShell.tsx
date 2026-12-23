@@ -134,14 +134,32 @@ export default function AppShell({
       setOutlet(null);
       return;
     }
-    // scoped: ต้องเป็นสาขาจริงในสิทธิ์เสมอ
+    // scoped: อนุญาตมุมมองทั้งเขตที่มีสาขาในสิทธิ์ หรือสาขาจริงในสิทธิ์เสมอ
+    if (
+      viewScope.kind === "region" &&
+      viewScope.region &&
+      mine.outlets.some(
+        (o: any) =>
+          o.type !== "DISTRIBUTION_CENTER" &&
+          (o.region?.trim() || "ไม่ระบุเขต") === viewScope.region,
+      )
+    ) {
+      return;
+    }
     if (current && ids.includes(current)) return;
     const pick =
       user.outletId && ids.includes(user.outletId)
         ? user.outletId
         : (outlets[0]?.id ?? null);
     setOutlet(pick);
-  }, [mine, user.outletId, current, isGlobal]);
+  }, [
+    mine,
+    user.outletId,
+    current,
+    isGlobal,
+    viewScope.kind,
+    viewScope.region,
+  ]);
 
   const curOutlet = outlets.find((o: any) => o.id === current);
   const isRegionView = viewScope.kind === "region" && !!viewScope.region;
@@ -225,6 +243,8 @@ export default function AppShell({
                 <span className="grid h-6 w-6 place-items-center rounded-md bg-muted text-[11px] font-semibold">
                   {curOutlet?.type === "DISTRIBUTION_CENTER" ? (
                     <Warehouse className="h-3.5 w-3.5" />
+                  ) : isRegionView ? (
+                    <Globe className="h-3.5 w-3.5" />
                   ) : (
                     "DD"
                   )}
@@ -314,7 +334,7 @@ export default function AppShell({
                   <DropdownMenuLabel className="text-[11px] font-medium text-muted-foreground py-1">
                     เขต · {region}
                   </DropdownMenuLabel>
-                  {isGlobal && (
+                  {(isGlobal || storesByRegion[region].length > 1) && (
                     <DropdownMenuItem
                       onClick={() =>
                         applyScope(
@@ -542,7 +562,8 @@ export default function AppShell({
                   else setOpen(true);
                 }}
               >
-                {curOutlet?.name ?? "ทุกสาขา"}
+                {curOutlet?.name ??
+                  (isRegionView ? `เขต${viewScope.region}` : "ทุกสาขา")}
               </button>
             )}
           </div>
