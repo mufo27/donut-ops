@@ -20,7 +20,7 @@
 
 ## Live demo
 
-**https://donut-ops-two.vercel.app** — ปัจจุบันเป็น **v2 (ศูนย์ผลิต)** · v3 ทำงานบน branch `v3-dc` ยังไม่ deploy (รอคำสั่ง)
+[เปิด BranchFlow Portfolio](https://branchflow-portfolio.vercel.app) · เลือกบัญชีตัวอย่างที่หน้าล็อกอิน ข้อมูลสาธิตใช้ร่วมกัน กรุณาอย่ากรอกข้อมูลจริง เว็บสาธารณะปิดการเพิ่ม แก้ไข และลบบัญชีผู้ใช้
 
 ## Tech Stack
 
@@ -103,15 +103,17 @@ scope บังคับที่ backend ทุก endpoint — ขอข้า
 
 ## Deploy ขึ้น Vercel + Neon
 
-> ทำเมื่อมีคำสั่งเท่านั้น — ลำดับ: สร้าง Neon project → `prisma db push` + seed ผ่าน direct URL → import repo เข้า Vercel → ตั้ง env
+เว็บสาธิตใช้โปรเจกต์ `branchflow-portfolio` บน Vercel และ Neon ในสิงคโปร์ ฐาน Neon เป็นสำเนาจาก Docker ครั้งเดียว การเปลี่ยนข้อมูลในเครื่องจะไม่ซิงก์ขึ้นเว็บ ห้ามรัน seed ทับฐานสาธิตเพราะคำสั่งนี้ล้างข้อมูลเดิม
+
+การเผยแพร่ครั้งถัดไปให้ตรวจโปรเจกต์ที่เชื่อมด้วย `vercel project inspect branchflow-portfolio` แล้วใช้ `vercel deploy --prod` จากโฟลเดอร์ `donut-ops/` เมื่อได้รับคำสั่ง โปรเจกต์นี้ไม่ได้ตั้งให้ deploy อัตโนมัติเมื่อ push
 
 | ชื่อ | ค่า |
 | --- | --- |
-| `DATABASE_URL` | pooled URL (`?sslmode=require&pgbouncer=true&connection_limit=1`) |
+| `DATABASE_URL` | Neon pooled URL สำหรับแอป เก็บเป็น Secret บน Vercel |
 | `NEXTAUTH_SECRET` | random 32+ ตัว |
-| `NEXTAUTH_URL` | `https://<project>.vercel.app` |
+| `NEXTAUTH_URL` | ใช้ URL อัตโนมัติของ Vercel หรือกำหนดโดเมนเองเมื่อเปลี่ยนโดเมน |
 
-ข้อควรระวัง: Prisma 5.x ใช้ binaryTarget `rhel-openssl-3.0.x` · seed ผ่านเครือข่ายต้องใช้ `createMany` เป็นชุด · route หนักตั้ง `maxDuration = 60` · Neon free tier พักเมื่อไม่ใช้ ~5 นาที
+ตั้งค่า `BRANCHFLOW_PORTFOLIO=1` ใน `vercel.json` เพื่อรักษาบัญชีสาธิต ส่วน Docker ยังใช้สิทธิ์ตามบทบาทเดิม
 
 ## สถานะการทดสอบ (v3)
 
