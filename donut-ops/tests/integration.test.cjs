@@ -388,7 +388,7 @@ test("seeded BranchFlow transactions", { timeout: 180000 }, async (t) => {
   );
   await region(assignedPath + "/approve", {}, 200, "PATCH");
   assert.equal((await region(assignedPath)).status, "APPROVED");
-  const sku = "p_D003";
+  const sku = "p_N001";
   const balance = async (location) =>
     Number(
       (
@@ -430,7 +430,7 @@ test("seeded BranchFlow transactions", { timeout: 180000 }, async (t) => {
   const line = await db.dispatchOrderItem.findFirstOrThrow({
     where: { dispatchId: doc.id },
   });
-  assert.equal(line.lotAllocations[0].lotCode, "L-D003-A");
+  assert.equal(line.lotAllocations[0].lotCode, "L-N001-A");
   const receive = () =>
     manager(
       "dispatch/" + doc.id + "/receive",
@@ -563,7 +563,7 @@ test("seeded BranchFlow transactions", { timeout: 180000 }, async (t) => {
     [201, 422],
   );
   await t.test("two registers compete for the final unit", async () => {
-    const productId = "p_D001";
+    const productId = "p_K001";
     const lots = await db.stockLot.findMany({
       where: {
         productId,
