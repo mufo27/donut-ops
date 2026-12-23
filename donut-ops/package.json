@@ -13,7 +13,11 @@
     "format:check": "prettier --check .",
     "db:push": "prisma db push",
     "db:generate": "prisma generate",
-    "db:seed": "tsx prisma/seed.ts"
+    "db:seed": "tsx prisma/seed.ts",
+    "docker:up": "docker compose -f docker-compose.yml -f compose.test.yaml up -d --build",
+    "docker:down": "docker compose -f docker-compose.yml -f compose.test.yaml down",
+    "docker:logs": "docker compose -f docker-compose.yml -f compose.test.yaml logs -f",
+    "docker:ps": "docker compose -f docker-compose.yml -f compose.test.yaml ps"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

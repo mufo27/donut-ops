@@ -213,6 +213,7 @@ module.exports = async function browserChecks(base, signIn) {
       await page.screenshot({ path: "docs/pos-mobile-dark.png" });
     const { active } = await admin("shifts?outletId=out_ud1");
     assert.ok(active.cash > 0);
+    await button("จัดการกะ").click();
     await page
       .locator('select:has(option[value="close"])')
       .selectOption("close");

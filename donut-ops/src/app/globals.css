@@ -115,19 +115,56 @@
 }
 
 @media print {
+  html:has(#receipt),
+  body:has(#receipt) {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+    width: var(--receipt-width, 80mm) !important;
+  }
   body:has(#receipt) * {
     visibility: hidden;
+  }
+  [role="dialog"]:has(#receipt) {
+    position: fixed !important;
+    inset: 0 auto auto 0 !important;
+    transform: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: #fff !important;
+    width: var(--receipt-width, 80mm) !important;
+    max-width: var(--receipt-width, 80mm) !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  [role="dialog"]:has(#receipt) .no-print {
+    display: none !important;
   }
   #receipt,
   #receipt * {
     visibility: visible !important;
-    color: black !important;
+    color: #000 !important;
   }
-  [role="dialog"]:has(#receipt) {
-    position: absolute;
-    inset: 0;
-    transform: none;
-    overflow: visible;
-    max-height: none;
+  #receipt {
+    position: static !important;
+    width: var(--receipt-width, 80mm) !important;
+    max-width: var(--receipt-width, 80mm) !important;
+    margin: 0 !important;
+    padding: 3mm 4mm !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #fff !important;
+    box-sizing: border-box !important;
+  }
+  #receipt[data-paper="58"] {
+    padding: 2mm 3mm !important;
+    font-size: 11px !important;
+  }
+  #receipt[data-paper="80"] {
+    padding: 3mm 4mm !important;
+    font-size: 12px !important;
   }
 }
