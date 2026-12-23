@@ -1,4 +1,24 @@
-import {type LucideIcon,LayoutDashboard,Gauge,ShoppingCart,Truck,ClipboardList,CircleDot,PackageCheck,CalendarClock,RefreshCw,Boxes,Trash2,Database,Tag,Receipt,History,Bell,Code2,Settings} from "lucide-react";
+import {
+  type LucideIcon,
+  LayoutDashboard,
+  Gauge,
+  ShoppingCart,
+  Truck,
+  ClipboardList,
+  CircleDot,
+  PackageCheck,
+  CalendarClock,
+  RefreshCw,
+  Boxes,
+  Trash2,
+  Database,
+  Tag,
+  Receipt,
+  History,
+  Bell,
+  Code2,
+  Settings,
+} from "lucide-react";
 type NavItem = {
   key: string;
   label: string;
@@ -189,18 +209,57 @@ const NAV: NavItem[] = [
   },
 ];
 
-
-const names:Record<string,Record<string,string>>={
- "/":{HQ_ADMIN:"แดชบอร์ดระบบ",NETWORK_MANAGER:"ภาพรวมเขต",STORE_MANAGER:"ภาพรวมร้าน",DC_STAFF:"ภาพรวมคลัง",ACCOUNTANT:"ภาพรวมการเงิน",CASHIER:"ภาพรวมกะ"},
- "/dispatch":{HQ_ADMIN:"จัดส่งสินค้า",DC_STAFF:"จัดส่งสินค้า",NETWORK_MANAGER:"ติดตามการจัดส่ง",STORE_MANAGER:"ตรวจรับสินค้า",CASHIER:"ตรวจรับสินค้า"},
- "/receiving":{DC_STAFF:"จัดซื้อและรับเข้า",NETWORK_MANAGER:"อนุมัติใบสั่งซื้อ",ACCOUNTANT:"ต้นทุนจัดซื้อ"},
- "/stock-requests":{DC_STAFF:"คำขอจากสาขา",NETWORK_MANAGER:"คำขอในเขต",STORE_MANAGER:"ขอสินค้าเข้าร้าน",HQ_ADMIN:"คำขอสินค้า"},
- "/trips":{DC_STAFF:"จัดการรอบส่ง",NETWORK_MANAGER:"ติดตามรอบส่ง",STORE_MANAGER:"รอบส่งเข้าร้าน"},
- "/replenishment":{DC_STAFF:"แผนเติมสินค้า",NETWORK_MANAGER:"ติดตามการเติมสินค้า",STORE_MANAGER:"ตั้งค่าการเติมสินค้า"},
- "/stock":{DC_STAFF:"สต๊อกคลัง",STORE_MANAGER:"สต๊อกร้าน",NETWORK_MANAGER:"สต๊อกในเขต",CASHIER:"เช็กสินค้า"},
- "/wholesale":{ACCOUNTANT:"รายได้ขายส่ง",NETWORK_MANAGER:"รายงานขายส่ง"},
- "/waste":{NETWORK_MANAGER:"รายงานของเสีย",CASHIER:"บันทึกของเสีย"},
+const names: Record<string, Record<string, string>> = {
+  "/": {
+    HQ_ADMIN: "แดชบอร์ดระบบ",
+    NETWORK_MANAGER: "ภาพรวมเขต",
+    STORE_MANAGER: "ภาพรวมร้าน",
+    DC_STAFF: "ภาพรวมคลัง",
+    ACCOUNTANT: "ภาพรวมการเงิน",
+    CASHIER: "ภาพรวมกะ",
+  },
+  "/dispatch": {
+    HQ_ADMIN: "จัดส่งสินค้า",
+    DC_STAFF: "จัดส่งสินค้า",
+    NETWORK_MANAGER: "ติดตามการจัดส่ง",
+    STORE_MANAGER: "ตรวจรับสินค้า",
+    CASHIER: "ตรวจรับสินค้า",
+  },
+  "/receiving": {
+    DC_STAFF: "จัดซื้อและรับเข้า",
+    NETWORK_MANAGER: "อนุมัติใบสั่งซื้อ",
+    ACCOUNTANT: "ต้นทุนจัดซื้อ",
+  },
+  "/stock-requests": {
+    DC_STAFF: "คำขอจากสาขา",
+    NETWORK_MANAGER: "คำขอในเขต",
+    STORE_MANAGER: "ขอสินค้าเข้าร้าน",
+    HQ_ADMIN: "คำขอสินค้า",
+  },
+  "/trips": {
+    DC_STAFF: "จัดการรอบส่ง",
+    NETWORK_MANAGER: "ติดตามรอบส่ง",
+    STORE_MANAGER: "รอบส่งเข้าร้าน",
+  },
+  "/replenishment": {
+    DC_STAFF: "แผนเติมสินค้า",
+    NETWORK_MANAGER: "ติดตามการเติมสินค้า",
+    STORE_MANAGER: "ตั้งค่าการเติมสินค้า",
+  },
+  "/stock": {
+    DC_STAFF: "สต๊อกคลัง",
+    STORE_MANAGER: "สต๊อกร้าน",
+    NETWORK_MANAGER: "สต๊อกในเขต",
+    CASHIER: "เช็กสินค้า",
+  },
+  "/wholesale": { ACCOUNTANT: "รายได้ขายส่ง", NETWORK_MANAGER: "รายงานขายส่ง" },
+  "/waste": { NETWORK_MANAGER: "รายงานของเสีย", CASHIER: "บันทึกของเสีย" },
 };
-export function navigation(role:string,permissions:string[],full:boolean){
-return NAV.filter(n=>(!n.perm||permissions.includes(n.perm))&&(!n.roles||n.roles.includes(role))&&(!n.ops||role!=="HQ_ADMIN"||full)).map(n=>({...n,label:names[n.key]?.[role]??n.label.trim()}))
+export function navigation(role: string, permissions: string[], full: boolean) {
+  return NAV.filter(
+    (n) =>
+      (!n.perm || permissions.includes(n.perm)) &&
+      (!n.roles || n.roles.includes(role)) &&
+      (!n.ops || role !== "HQ_ADMIN" || full),
+  ).map((n) => ({ ...n, label: names[n.key]?.[role] ?? n.label.trim() }));
 }

@@ -1,4 +1,5 @@
 "use client";
+import { PageHeader } from "@/components/PageHeader";
 import { useMemo, useState } from "react";
 import { roleLabel } from "@/lib/rbac";
 import {
@@ -282,7 +283,7 @@ export default function SettingsPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight">ตั้งค่า / ผู้ใช้</h1>
+        <PageHeader />
         <p className="text-sm text-muted-foreground mt-1">
           RBAC 7 บทบาท · outlet scope · บัญชีที่พักใช้งานจะถูกซ่อนและไม่กระทบข้อมูลเดิม
         </p>

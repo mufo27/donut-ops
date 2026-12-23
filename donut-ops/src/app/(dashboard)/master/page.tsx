@@ -1,4 +1,5 @@
 "use client";
+import { PageHeader } from "@/components/PageHeader";
 import { useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
@@ -50,7 +51,7 @@ export default function MasterPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight">ข้อมูลหลัก</h1>
+        <PageHeader />
         <p className="text-sm text-muted-foreground mt-1">
           เครือข่าย · สินค้า · ซัพพลายเออร์/ราคาซื้อ · โปรโมชั่น · Import
         </p>

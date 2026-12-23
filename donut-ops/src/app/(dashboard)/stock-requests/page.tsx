@@ -1,4 +1,5 @@
 "use client";
+import { PageHeader } from "@/components/PageHeader";
 import { Fragment, useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -170,13 +171,7 @@ export default function StockRequestsPage() {
     <div className="space-y-5">
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">
-            {isHub
-              ? "ใบสั่งสินค้าจากสาขา"
-              : canCreate
-                ? "สั่งสินค้าเข้าร้าน"
-                : "ใบสั่งสินค้าในโซนที่ดูแล"}
-          </h1>
+          <PageHeader />
           <p className="text-sm text-muted-foreground mt-1">
             {isHub
               ? "สาขาสั่งสินค้าเข้ามา → คุณอนุมัติเป็นใบส่งสินค้า → ส่ง → สาขาตรวจรับ"

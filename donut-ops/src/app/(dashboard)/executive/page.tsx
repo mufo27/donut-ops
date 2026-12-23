@@ -1,4 +1,5 @@
 "use client";
+import { PageHeader } from "@/components/PageHeader";
 import { useQueryStatus } from "@/components/QueryStatus";
 import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -147,9 +148,7 @@ export default function ExecutivePage() {
       {status.notice}
       <div className="flex items-end justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight flex items-center gap-2">
-            <Gauge className="h-5 w-5" /> ภาพรวมผู้บริหาร
-          </h1>
+          <PageHeader />
           <p className="text-sm text-muted-foreground mt-1">
             {outlet ? "เจาะรายสาขา" : "ภาพรวมทั้งเครือข่าย"} ·{" "}
             {d?.branches?.length ?? 0} สาขา · อ่านอย่างเดียว

@@ -1,4 +1,5 @@
 "use client";
+import { PageHeader } from "@/components/PageHeader";
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -52,9 +53,7 @@ export default function AuditPage() {
     <div className="space-y-5">
       <div className="flex items-end justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight flex items-center gap-2">
-            <History className="h-5 w-5" /> ประวัติกิจกรรม
-          </h1>
+          <PageHeader />
           <p className="text-sm text-muted-foreground mt-1">
             Audit log — ใครทำอะไร เมื่อไร (ตรวจสอบ/trace)
           </p>

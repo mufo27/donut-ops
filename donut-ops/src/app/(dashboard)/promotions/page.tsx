@@ -1,4 +1,5 @@
 "use client";
+import { PageHeader } from "@/components/PageHeader";
 import { useSession } from "next-auth/react";
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
@@ -127,9 +128,7 @@ export default function PromotionsPage() {
     <div className="space-y-5">
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight flex items-center gap-2">
-            <Tag className="h-5 w-5" /> โปรโมชั่น &amp; ราคา
-          </h1>
+          <PageHeader />
           <p className="text-sm text-muted-foreground mt-1">
             กฎส่วนลด/โปร (ซื้อ X แถม Y, ลด %, ราคาเหมา) ที่ POS ใช้คำนวณอัตโนมัติ
           </p>

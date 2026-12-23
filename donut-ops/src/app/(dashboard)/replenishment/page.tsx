@@ -1,4 +1,5 @@
 "use client";
+import { PageHeader } from "@/components/PageHeader";
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -148,9 +149,7 @@ export default function ReplenishmentPage() {
     <div className="space-y-5">
       <div className="flex items-end justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight flex items-center gap-2">
-            <RefreshCw className="h-5 w-5" /> เติมสต๊อกอัตโนมัติ
-          </h1>
+          <PageHeader />
           <p className="text-sm text-muted-foreground mt-1">
             หักยอดพร้อมขายและของกำลังมา · โหมดคาดการณ์ใช้ยอดเฉลี่ย × จำนวนวัน บวกขั้นต่ำ
             และปัดตามแพ็กเมื่อไม่เกินเพดาน

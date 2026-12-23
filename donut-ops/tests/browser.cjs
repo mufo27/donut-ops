@@ -24,7 +24,7 @@ module.exports = async function browserChecks(base, signIn) {
     assert.equal(await page.getByText("ยังไม่มีกิจกรรม").count(), 0);
     await page.unroute("**/admin/console");
     await retry.click();
-    await page.getByText("แดชบอร์ดระบบ").waitFor();
+    await page.getByText("แดชบอร์ดระบบ").first().waitFor();
     await page.goto(base + "/pos");
     const product = page
       .locator("button:enabled")
@@ -83,16 +83,61 @@ module.exports = async function browserChecks(base, signIn) {
     await page.locator("html.dark").waitFor();
     await product.waitFor();
     await page.screenshot({ path: "docs/pos-mobile-dark.png" });
-    await page.route("**/outlets", fail);
+    await page.route("**/outlets?**", fail);
     await page.goto(base + "/master");
     await page.getByRole("tab", { name: "สาขา" }).click();
     await retry.first().waitFor();
-    await page.unroute("**/outlets");
+    await page.unroute("**/outlets?**");
     await retry.first().click();
     await page
       .getByRole("cell", { name: /ตลาดบ้านห้วย/ })
       .first()
       .waitFor();
+    await page.keyboard.press("Control+k");
+    await page.getByPlaceholder("ชื่อเมนูหรือกลุ่มงาน").fill("ข้อมูลหลัก");
+    await page.getByRole("button", { name: "รายการโปรด ข้อมูลหลัก" }).click();
+    await page.keyboard.press("Escape");
+    await page.setViewportSize({ width: 1366, height: 850 });
+    await page.getByText("เมนูโปรด").waitFor();
+    await page.getByRole("button", { name: "ย่อแถบเมนู" }).click();
+    await page.reload();
+    await page.getByRole("button", { name: "แสดงแถบเมนู" }).waitFor();
+    await page.getByRole("button", { name: "แสดงแถบเมนู" }).click();
+    await page.getByRole("tab", { name: "สินค้า", exact: true }).click();
+    await page.getByPlaceholder("ค้นหาในตาราง…").fill("D003");
+    await page.getByRole("cell", { name: "D003", exact: true }).waitFor();
+    const file = await context.request.get(
+      base + "/api/v1/products?page=1&q=D003&export=csv",
+    );
+    assert.equal(file.status(), 200);
+    assert.match(await file.text(), /D003/);
+    assert.doesNotMatch(await file.text(), /D002/);
+    await page.screenshot({ path: "docs/master-dark.png" });
+    for (const [login, path, label] of [
+      ["exec", "executive", "ภาพรวมผู้บริหาร"],
+      ["account", "receiving", "ต้นทุนจัดซื้อ"],
+      ["manager", "dispatch", "ติดตามการจัดส่ง"],
+      ["produce", "stock-requests", "คำขอจากสาขา"],
+      ["sm-ud-01", "stock", "สต๊อกร้าน"],
+      ["cashier", "dispatch", "ตรวจรับสินค้า"],
+    ]) {
+      const c = await browser.newContext({
+        viewport: { width: 1366, height: 850 },
+      });
+      await signIn(login, c);
+      const p = await c.newPage();
+      p.setDefaultTimeout(8000);
+      await p.goto(base + "/" + path);
+      await p.getByRole("heading", { name: label, exact: true }).waitFor();
+      await p.locator("nav").getByText(label, { exact: true }).waitFor();
+      assert.equal(await p.locator("nav").getByText("เอกสาร API").count(), 0);
+      if (login === "cashier" || login === "manager")
+        assert.equal(
+          await p.getByText("สั่งสินค้าเข้าร้าน", { exact: true }).count(),
+          0,
+        );
+      await c.close();
+    }
   } finally {
     await browser.close();
   }

@@ -1,4 +1,5 @@
 "use client";
+import { PageHeader } from "@/components/PageHeader";
 import { Fragment, useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -203,13 +204,19 @@ export default function WholesalePage() {
     </Card>
   );
 
-  if (!canWrite) return <div className="space-y-5">{listCard}</div>;
+  if (!canWrite)
+    return (
+      <div className="space-y-5">
+        <PageHeader />
+        {listCard}
+      </div>
+    );
 
   return (
     <div className="grid lg:grid-cols-12 gap-4">
       <Card className="lg:col-span-5 self-start">
         <div className="border-b px-5 py-3.5 font-semibold text-sm">
-          สร้างใบสั่งขายส่ง
+          <PageHeader />
         </div>
         <CardContent className="p-4 space-y-4">
           <div>

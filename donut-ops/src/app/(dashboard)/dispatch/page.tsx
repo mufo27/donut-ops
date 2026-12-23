@@ -1,4 +1,5 @@
 "use client";
+import { PageHeader } from "@/components/PageHeader";
 import { Fragment, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -239,13 +240,7 @@ export default function DispatchPage() {
     <div className="space-y-5">
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">
-            {canDispatch
-              ? "จัดส่งสินค้า"
-              : canReceive
-                ? "ตรวจรับสินค้า"
-                : "ติดตามการจัดส่ง"}
-          </h1>
+          <PageHeader />
           <p className="text-sm text-muted-foreground mt-1">
             {canDispatch
               ? "ศูนย์กระจายสินค้าส่งให้สาขา → สาขาตรวจรับ · คลิกแถวเพื่อดูรายการและผู้ดำเนินการ"

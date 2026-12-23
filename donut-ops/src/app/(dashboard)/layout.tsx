@@ -12,7 +12,8 @@ export default async function DashboardLayout({
   return (
     <AppShell
       user={{
-        id:user.id,name: user.name,
+        id: user.id,
+        name: user.name,
         roleName: user.roleName,
         outletId: user.outletId,
         outletName: user.outletName ?? null,

@@ -10,5 +10,10 @@ export async function GET() {
       { error: { code: "UNAUTHORIZED", message: "ต้องเข้าสู่ระบบก่อนดู API docs" } },
       { status: 401 },
     );
-  if(!user.permissions.includes("admin.view"))return NextResponse.json({error:{code:"FORBIDDEN",message:"เฉพาะผู้ดูแลระบบ"}},{status:403});return NextResponse.json(buildOpenApi());
+  if (!user.permissions.includes("admin.view"))
+    return NextResponse.json(
+      { error: { code: "FORBIDDEN", message: "เฉพาะผู้ดูแลระบบ" } },
+      { status: 403 },
+    );
+  return NextResponse.json(buildOpenApi());
 }

@@ -1,6 +1,7 @@
 "use client";
 import { useQueryStatus } from "@/components/QueryStatus";
-import { useState } from "react";
+import { useSession } from "next-auth/react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -31,9 +32,9 @@ import { Plus, Pencil, Trash2 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/client";
 import { toast } from "sonner";
-import { usePagination, Pager } from "@/components/Pager";
+import { Pager } from "@/components/Pager";
 import { useConfirm } from "@/components/confirm";
-import { SearchInput, useSearch } from "@/components/Search";
+import { SearchInput } from "@/components/Search";
 
 export type Field = {
   name: string;
@@ -50,7 +51,7 @@ export type Col = {
 
 export default function CrudTable({
   apiBase,
-  columns,
+  columns: all,
   fields,
   canWrite = true,
   canDelete = true,
@@ -70,15 +71,39 @@ export default function CrudTable({
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<any>(null);
   const [form, setForm] = useState<Record<string, any>>({});
-  const dataQuery = useQuery({
-    queryKey: [apiBase],
-    queryFn: () => api("/" + apiBase),
+  const { data: session } = useSession();
+  const storage = "branchflow.grid." + session?.user.id + "." + apiBase;
+  const [prefs, setPrefs] = useState({
+    q: "",
+    sort: "name",
+    dir: "asc",
+    page: 1,
+    hidden: [] as string[],
   });
-  const { data, isLoading } = dataQuery;
-  const search = useSearch((data ?? []) as any[]);
-  const pg = usePagination(search.rows, 10, search.q);
-  const totalRows = (data ?? []).length;
-
+  const { q, sort, dir, page, hidden } = prefs;
+  useEffect(() => {
+    try {
+      const v = sessionStorage.getItem(storage);
+      if (v) setPrefs(JSON.parse(v));
+    } catch {}
+  }, [storage]);
+  const update = (p: Partial<typeof prefs>) => {
+    const v = { ...prefs, ...p };
+    setPrefs(v);
+    sessionStorage.setItem(storage, JSON.stringify(v));
+  };
+  const columns = all.filter((c) => !hidden.includes(c.header));
+  const params = new URLSearchParams({ q, sort, dir, page: String(page) });
+  const dataQuery = useQuery({
+    queryKey: [apiBase, "grid", params.toString()],
+    queryFn: () => api("/" + apiBase + "?" + params),
+  });
+  const data = dataQuery.data?.rows ?? [],
+    totalRows = dataQuery.data?.total ?? 0;
+  const pages = Math.max(1, Math.ceil(totalRows / 20));
+  useEffect(() => {
+    if (dataQuery.isSuccess && page > pages) update({ page: pages });
+  }, [page, pages, dataQuery.isSuccess]);
   const invalidate = () => {
     qc.invalidateQueries({ queryKey: [apiBase] });
     qc.invalidateQueries({ queryKey: ["summary"] });
@@ -178,20 +203,75 @@ export default function CrudTable({
   };
 
   const status = useQueryStatus([dataQuery]);
-  if (status.blocked) return status.notice;
+
   return (
     <Card className="overflow-hidden">
       {status.notice}
-      <div className="flex items-center justify-between gap-3 border-b px-5 py-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
         <div className="text-sm font-semibold">{title}</div>
-        <div className="flex items-center gap-2">
-          {totalRows > 0 && (
-            <SearchInput
-              value={search.q}
-              onChange={search.setQ}
-              placeholder="ค้นหาในตาราง…"
-              className="w-44 sm:w-56"
-            />
+        <div className="flex flex-wrap items-center gap-2">
+          <SearchInput
+            value={q}
+            onChange={(q) => update({ q, page: 1 })}
+            placeholder="ค้นหาในตาราง…"
+            className="w-44"
+          />
+          <select
+            className="rounded-lg border p-2 text-sm bg-card"
+            aria-label="เรียงตาม"
+            value={sort}
+            onChange={(e) => update({ sort: e.target.value, page: 1 })}
+          >
+            <option value="name">ชื่อ</option>
+            {apiBase === "products" && (
+              <>
+                <option value="sku">SKU</option>
+                <option value="barcode">บาร์โค้ด</option>
+              </>
+            )}
+            {apiBase === "outlets" && (
+              <>
+                <option value="code">รหัส</option>
+                <option value="province">จังหวัด</option>
+              </>
+            )}
+          </select>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              update({ dir: dir === "asc" ? "desc" : "asc", page: 1 })
+            }
+          >
+            {dir === "asc" ? "น้อยไปมาก" : "มากไปน้อย"}
+          </Button>
+          <details>
+            <summary className="cursor-pointer text-sm">คอลัมน์</summary>
+            {all.map((c) => (
+              <label key={c.header} className="block text-sm">
+                <input
+                  type="checkbox"
+                  checked={!hidden.includes(c.header)}
+                  disabled={columns.length === 1 && columns.includes(c)}
+                  onChange={() =>
+                    update({
+                      hidden: hidden.includes(c.header)
+                        ? hidden.filter((h) => h !== c.header)
+                        : [...hidden, c.header],
+                    })
+                  }
+                />{" "}
+                {c.header}
+              </label>
+            ))}
+          </details>
+          {session?.user.permissions.includes("report.export") && (
+            <a
+              className="text-sm text-primary underline"
+              href={"/api/v1/" + apiBase + "?" + params + "&export=csv"}
+            >
+              ส่งออกรายชื่อ
+            </a>
           )}
           {canWrite && (
             <Button size="sm" onClick={() => openModal()}>
@@ -200,102 +280,96 @@ export default function CrudTable({
           )}
         </div>
       </div>
-      <Table>
-        <TableHeader>
-          <TableRow>
-            {columns.map((c, i) => (
-              <TableHead key={i} className={c.className}>
-                {c.header}
-              </TableHead>
-            ))}
-            {(canWrite || canDelete) && <TableHead className="w-24" />}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {isLoading && (
-            <TableRow>
-              <TableCell
-                colSpan={columns.length + 1}
-                className="text-center text-muted-foreground py-8"
-              >
-                กำลังโหลด…
-              </TableCell>
-            </TableRow>
-          )}
-          {pg.slice.map((r: any, idx: number) => (
-            <TableRow key={r.id ?? idx}>
-              {columns.map((c, i) => (
-                <TableCell key={i} className={c.className}>
-                  {c.cell(r)}
-                </TableCell>
+      {!status.blocked && (
+        <>
+          <Table className="data-grid">
+            <TableHeader className="sticky top-0 z-10 bg-card">
+              <TableRow>
+                {columns.map((c, i) => (
+                  <TableHead key={i} className={c.className}>
+                    {c.header}
+                  </TableHead>
+                ))}
+                {(canWrite || canDelete) && <TableHead className="w-24" />}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {data.map((r: any, idx: number) => (
+                <TableRow key={r.id ?? idx}>
+                  {columns.map((c, i) => (
+                    <TableCell key={i} className={c.className}>
+                      {c.cell(r)}
+                    </TableCell>
+                  ))}
+                  {(canWrite || canDelete) && (
+                    <TableCell>
+                      <div className="flex gap-1">
+                        {canWrite && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7"
+                            onClick={() => openModal(r)}
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </Button>
+                        )}
+                        {canDelete && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7 text-destructive"
+                            onClick={async () => {
+                              const ok = await confirm({
+                                title: "ยืนยันลบรายการนี้?",
+                                description: title
+                                  ? `รายการใน “${title}” จะถูกลบและย้อนกลับไม่ได้`
+                                  : "รายการนี้จะถูกลบและย้อนกลับไม่ได้",
+                                confirmText: "ลบ",
+                                cancelText: "ยกเลิก",
+                                destructive: true,
+                              });
+                              if (ok) del.mutate(r.id);
+                            }}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        )}
+                      </div>
+                    </TableCell>
+                  )}
+                </TableRow>
               ))}
-              {(canWrite || canDelete) && (
-                <TableCell>
-                  <div className="flex gap-1">
-                    {canWrite && (
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-7 w-7"
-                        onClick={() => openModal(r)}
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                      </Button>
-                    )}
-                    {canDelete && (
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-7 w-7 text-destructive"
-                        onClick={async () => {
-                          const ok = await confirm({
-                            title: "ยืนยันลบรายการนี้?",
-                            description: title
-                              ? `รายการใน “${title}” จะถูกลบและย้อนกลับไม่ได้`
-                              : "รายการนี้จะถูกลบและย้อนกลับไม่ได้",
-                            confirmText: "ลบ",
-                            cancelText: "ยกเลิก",
-                            destructive: true,
-                          });
-                          if (ok) del.mutate(r.id);
-                        }}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
-                    )}
-                  </div>
-                </TableCell>
+              {!q && totalRows === 0 && (
+                <TableRow>
+                  <TableCell
+                    colSpan={columns.length + 1}
+                    className="text-center text-muted-foreground py-8"
+                  >
+                    ยังไม่มีข้อมูล
+                  </TableCell>
+                </TableRow>
               )}
-            </TableRow>
-          ))}
-          {!isLoading && totalRows === 0 && (
-            <TableRow>
-              <TableCell
-                colSpan={columns.length + 1}
-                className="text-center text-muted-foreground py-8"
-              >
-                ยังไม่มีข้อมูล
-              </TableCell>
-            </TableRow>
-          )}
-          {!isLoading && totalRows > 0 && search.rows.length === 0 && (
-            <TableRow>
-              <TableCell
-                colSpan={columns.length + 1}
-                className="text-center text-muted-foreground py-8"
-              >
-                ไม่พบข้อมูลที่ตรงกับคำว่า “{search.q}”
-              </TableCell>
-            </TableRow>
-          )}
-        </TableBody>
-      </Table>
-      <Pager
-        page={pg.page}
-        pages={pg.pages}
-        total={pg.total}
-        onPage={pg.setPage}
-      />
+              {q && totalRows === 0 && (
+                <TableRow>
+                  <TableCell
+                    colSpan={columns.length + 1}
+                    className="text-center text-muted-foreground py-8"
+                  >
+                    ไม่พบข้อมูลที่ตรงกับคำว่า “{q}”
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
+          <Pager
+            page={page}
+            pages={pages}
+            total={totalRows}
+            onPage={(page) => update({ page })}
+          />
+        </>
+      )}
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>

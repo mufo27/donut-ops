@@ -78,9 +78,34 @@
 }
 
 @layer base {
- h1 {font-size:1.5rem;line-height:2rem;font-weight:600}
- :focus-visible{outline:2px solid hsl(var(--ring));outline-offset:2px}
- td,th{font-variant-numeric:tabular-nums}
- [role="dialog"]{max-height:92dvh;overflow-y:auto}
+  h1 {
+    font-size: 1.5rem;
+    line-height: 2rem;
+    font-weight: 600;
+  }
+  :focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
+  td,
+  th {
+    font-variant-numeric: tabular-nums;
+  }
+  [role="dialog"] {
+    max-height: 92dvh;
+    overflow-y: auto;
+  }
 }
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.relative.overflow-auto:has(> table.data-grid) {
+  max-height: 60vh;
+}

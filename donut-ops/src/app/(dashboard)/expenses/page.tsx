@@ -1,4 +1,5 @@
 "use client";
+import { PageHeader } from "@/components/PageHeader";
 import { useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -122,9 +123,7 @@ export default function ExpensesPage() {
     <div className="space-y-5">
       <div className="flex items-end justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight flex items-center gap-2">
-            <Receipt className="h-5 w-5" /> รายจ่าย (Expenses)
-          </h1>
+          <PageHeader />
           <p className="text-sm text-muted-foreground mt-1">
             บันทึกค่าใช้จ่ายรายสาขา — ตัวเลขนี้ถูกหักในกำไรดำเนินงาน (P&amp;L)
             ของภาพรวมผู้บริหารอัตโนมัติ

@@ -1,4 +1,5 @@
 "use client";
+import { PageHeader } from "@/components/PageHeader";
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -157,9 +158,7 @@ export default function TripsPage() {
     <div className="space-y-5">
       <div className="flex items-end justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight flex items-center gap-2">
-            <CalendarClock className="h-5 w-5" /> รอบส่ง (Delivery Trip)
-          </h1>
+          <PageHeader />
           <p className="text-sm text-muted-foreground mt-1">
             1 เที่ยว = หลายใบส่งตามสายทาง · ออกรอบแล้วระบบหยิบสินค้าหมดอายุก่อน (FEFO)
             ทุกใบ

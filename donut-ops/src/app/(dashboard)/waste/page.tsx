@@ -1,4 +1,5 @@
 "use client";
+import { PageHeader } from "@/components/PageHeader";
 import { useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -115,9 +116,7 @@ export default function WastePage() {
     <div className="space-y-5">
       <div className="flex items-end justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight flex items-center gap-2">
-            <Trash2 className="h-5 w-5" /> ของเสีย (Waste)
-          </h1>
+          <PageHeader />
           <p className="text-sm text-muted-foreground mt-1">
             บันทึกสินค้าเสีย/หมดอายุ — ตัดสต๊อกตามล็อตอัตโนมัติ คิดมูลค่าจากต้นทุนล็อตจริง
           </p>

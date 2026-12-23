@@ -1,4 +1,5 @@
 "use client";
+import { PageHeader } from "@/components/PageHeader";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -63,7 +64,7 @@ export default function NotificationsPage() {
     <div className="space-y-5">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">การแจ้งเตือน</h1>
+          <PageHeader />
           <p className="text-sm text-muted-foreground mt-1">
             ระบบเตือนอัตโนมัติ (สต๊อก/หมดอายุ/ส่งสินค้าค้าง)
           </p>

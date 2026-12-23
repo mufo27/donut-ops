@@ -3,31 +3,15 @@ import React, { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
 import {
-  LayoutDashboard,
-  ShoppingCart,
-  Truck,
-  Boxes,
-  Database,
-  Settings,
+  CircleDot,
   Bell,
   ChevronDown,
   LogOut,
   Store,
   Warehouse,
-  PackageCheck,
-  CalendarClock,
-  RefreshCw,
-  CircleDot,
   Menu,
   X,
   Globe,
-  Gauge,
-  Tag,
-  History,
-  ClipboardList,
-  Trash2,
-  Receipt,
-  Code2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -41,7 +25,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { hasPerm, roleLabel } from "@/lib/rbac";
+import { roleLabel } from "@/lib/rbac";
 import { api } from "@/lib/client";
 import { useOutlet } from "@/hooks/useOutlet";
 import { setOutlet } from "@/lib/outletStore";
@@ -50,16 +34,17 @@ import { Switch } from "@/components/ui/switch";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 
-import {navigation} from "@/lib/navigation";
-import {Search,Star,PanelLeft} from "lucide-react";
-import {Dialog,DialogContent,DialogTitle} from "@/components/ui/dialog";
-import {Input} from "@/components/ui/input";
+import { navigation } from "@/lib/navigation";
+import { Search, Star, PanelLeft } from "lucide-react";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 export default function AppShell({
   user,
   children,
 }: {
   user: {
-    id:string;name: string;
+    id: string;
+    name: string;
     roleName: string;
     outletId: string | null;
     outletName: string | null;
@@ -84,21 +69,34 @@ export default function AppShell({
     user.outletName ?? (user.region ? `โซน${user.region}` : "ทั้งเครือข่าย");
   const identity = `${roleLabel(user.roleName)} · ${place}`;
 
-  const items=navigation(user.roleName,user.permissions,fullMode);
- const currentPage=navigation(user.roleName,user.permissions,true).find(n=>n.key===pathname);
- const storage="branchflow.nav."+user.id;
- const [collapsed,collapse]=useState(false);
- const [favorites,favorite]=useState<string[]>([]);
- const [searching,search]=useState(false);
- const [query,setQuery]=useState("");
- useEffect(()=>{
- collapse(localStorage.getItem(storage+".collapsed")==="1");
- try{const keys=JSON.parse(localStorage.getItem(storage)??"[]");if(Array.isArray(keys))favorite(keys)}catch{}
- const hotkey=(e:KeyboardEvent)=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){e.preventDefault();setQuery("");search(true)}if(e.key==="Escape")setOpen(false)};
- window.addEventListener("keydown",hotkey);return ()=>window.removeEventListener("keydown",hotkey)
- },[storage]);
- const pinned=items.filter(n=>favorites.includes(n.key));
- const sections = [...new Set(items.map((i) => i.section))];
+  const items = navigation(user.roleName, user.permissions, fullMode);
+  const currentPage = navigation(user.roleName, user.permissions, true).find(
+    (n) => n.key === pathname,
+  );
+  const storage = "branchflow.nav." + user.id;
+  const [collapsed, collapse] = useState(false);
+  const [favorites, favorite] = useState<string[]>([]);
+  const [searching, search] = useState(false);
+  const [query, setQuery] = useState("");
+  useEffect(() => {
+    collapse(localStorage.getItem(storage + ".collapsed") === "1");
+    try {
+      const keys = JSON.parse(localStorage.getItem(storage) ?? "[]");
+      if (Array.isArray(keys)) favorite(keys);
+    } catch {}
+    const hotkey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setQuery("");
+        search(true);
+      }
+      if (e.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", hotkey);
+    return () => window.removeEventListener("keydown", hotkey);
+  }, [storage]);
+  const pinned = items.filter((n) => favorites.includes(n.key));
+  const sections = [...new Set(items.map((i) => i.section))];
 
   const { data: unread } = useQuery({
     queryKey: ["unread-count"],
@@ -232,7 +230,24 @@ export default function AppShell({
       </div>
 
       <nav className="flex-1 overflow-y-auto px-3 pb-2">
-        {pinned.length>0&&<div className="mb-4"><p className="text-xs text-muted-foreground px-3">เมนูโปรด</p>{pinned.map(n=><button key={n.key} className="flex gap-2 items-center w-full p-2 text-sm hover:bg-accent rounded-lg" onClick={()=>{router.push(n.key);setOpen(false)}}><Star className="w-4 h-4 text-primary"/>{n.label}</button>)}</div>}
+        {pinned.length > 0 && (
+          <div className="mb-4">
+            <p className="text-xs text-muted-foreground px-3">เมนูโปรด</p>
+            {pinned.map((n) => (
+              <button
+                key={n.key}
+                className="flex gap-2 items-center w-full p-2 text-sm hover:bg-accent rounded-lg"
+                onClick={() => {
+                  router.push(n.key);
+                  setOpen(false);
+                }}
+              >
+                <Star className="w-4 h-4 text-primary" />
+                {n.label}
+              </button>
+            ))}
+          </div>
+        )}
         {sections.map((sec) => (
           <div key={sec} className="mb-3">
             <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/70">
@@ -320,7 +335,7 @@ export default function AppShell({
 
   return (
     <div className="flex h-screen overflow-hidden bg-background">
-      {!collapsed&&<div className="hidden lg:block">{Sidebar}</div>}
+      {!collapsed && <div className="hidden lg:block">{Sidebar}</div>}
       {open && (
         <div className="fixed inset-0 z-40 lg:hidden">
           <div
@@ -336,33 +351,136 @@ export default function AppShell({
             variant="ghost"
             size="icon"
             className="lg:hidden"
-            aria-label="เปิดเมนู" onClick={() => setOpen(true)}
+            aria-label="เปิดเมนู"
+            onClick={() => setOpen(true)}
           >
             <Menu />
           </Button>
-          <Button size="icon" variant="ghost" className="hidden lg:flex shrink-0" aria-label={collapsed?"แสดงแถบเมนู":"ย่อแถบเมนู"} onClick={()=>{collapse(!collapsed);localStorage.setItem(storage+".collapsed",collapsed?"0":"1")}}><PanelLeft/></Button>
-          <div className="min-w-0 text-xs text-muted-foreground"><div className="truncate">{currentPage?.section} / <span className="font-medium text-foreground">{currentPage?.label}</span></div>
-          <button disabled={!canSwitch} className="block truncate max-w-full text-primary" onClick={()=>{if(window.innerWidth>=1024)collapse(false);else setOpen(true)}}>{curOutlet?.name??"ทุกสาขา"}</button></div>
+          <Button
+            size="icon"
+            variant="ghost"
+            className="hidden lg:flex shrink-0"
+            aria-label={collapsed ? "แสดงแถบเมนู" : "ย่อแถบเมนู"}
+            onClick={() => {
+              collapse(!collapsed);
+              localStorage.setItem(
+                storage + ".collapsed",
+                collapsed ? "0" : "1",
+              );
+            }}
+          >
+            <PanelLeft />
+          </Button>
+          <div className="min-w-0 text-xs text-muted-foreground">
+            <div className="truncate">
+              {currentPage?.section} /{" "}
+              <span className="font-medium text-foreground">
+                {currentPage?.label}
+              </span>
+            </div>
+            <button
+              disabled={!canSwitch}
+              className="block truncate max-w-full text-primary"
+              onClick={() => {
+                if (window.innerWidth >= 1024) collapse(false);
+                else setOpen(true);
+              }}
+            >
+              {curOutlet?.name ?? "ทุกสาขา"}
+            </button>
+          </div>
           <div className="ml-auto flex items-center gap-1 shrink-0">
-          <Button variant="ghost" size="sm" aria-label="ค้นหาเมนู" onClick={()=>{setQuery("");search(true)}}><Search/><kbd className="hidden md:block">Ctrl K</kbd></Button>
-          <Dialog open={searching} onOpenChange={search}><DialogContent><DialogTitle>ค้นหาเมนู</DialogTitle><Input autoFocus value={query} placeholder="ชื่อเมนูหรือกลุ่มงาน" onChange={e=>setQuery(e.target.value)}/>
-          <div className="max-h-[52vh] overflow-auto">{items.filter(n=>(n.section+n.label+n.key).toLowerCase().includes(query.trim().toLowerCase())).map(n=><div key={n.key} className="flex items-center"><button className="flex-1 text-left p-2 hover:bg-accent rounded-lg" onClick={()=>{search(false);setOpen(false);router.push(n.key)}}>{n.label}</button><Button variant="ghost" size="icon" aria-label={"รายการโปรด "+n.label} aria-pressed={favorites.includes(n.key)} onClick={()=>{const keys=favorites.includes(n.key)?favorites.filter(k=>k!==n.key):[...favorites,n.key];favorite(keys);localStorage.setItem(storage,JSON.stringify(keys))}}><Star className={favorites.includes(n.key)?"fill-primary text-primary":""}/></Button></div>)}</div></DialogContent></Dialog>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label="ค้นหาเมนู"
+              onClick={() => {
+                setQuery("");
+                search(true);
+              }}
+            >
+              <Search />
+              <kbd className="hidden md:block">Ctrl K</kbd>
+            </Button>
+            <Dialog open={searching} onOpenChange={search}>
+              <DialogContent>
+                <DialogTitle>ค้นหาเมนู</DialogTitle>
+                <Input
+                  autoFocus
+                  value={query}
+                  placeholder="ชื่อเมนูหรือกลุ่มงาน"
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+                <div className="max-h-[52vh] overflow-auto">
+                  {items
+                    .filter((n) =>
+                      (n.section + n.label + n.key)
+                        .toLowerCase()
+                        .includes(query.trim().toLowerCase()),
+                    )
+                    .map((n) => (
+                      <div key={n.key} className="flex items-center">
+                        <button
+                          className="flex-1 text-left p-2 hover:bg-accent rounded-lg"
+                          onClick={() => {
+                            search(false);
+                            setOpen(false);
+                            router.push(n.key);
+                          }}
+                        >
+                          {n.label}
+                        </button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label={"รายการโปรด " + n.label}
+                          aria-pressed={favorites.includes(n.key)}
+                          onClick={() => {
+                            const keys = favorites.includes(n.key)
+                              ? favorites.filter((k) => k !== n.key)
+                              : [...favorites, n.key];
+                            favorite(keys);
+                            localStorage.setItem(storage, JSON.stringify(keys));
+                          }}
+                        >
+                          <Star
+                            className={
+                              favorites.includes(n.key)
+                                ? "fill-primary text-primary"
+                                : ""
+                            }
+                          />
+                        </Button>
+                      </div>
+                    ))}
+                </div>
+              </DialogContent>
+            </Dialog>
             <Button
               variant="ghost"
               size="icon"
-              aria-label={"แจ้งเตือนที่ยังไม่อ่าน "+unreadCount} className="relative text-muted-foreground"
+              aria-label={"แจ้งเตือนที่ยังไม่อ่าน " + unreadCount}
+              className="relative text-muted-foreground"
               onClick={() => router.push("/notifications")}
             >
               <Bell />
               {unreadCount > 0 && (
-                <span className="absolute -right-1 top-0 min-w-4 px-1 rounded-full bg-brand-red text-white text-[10px]">{unreadCount}</span>
+                <span className="absolute -right-1 top-0 min-w-4 px-1 rounded-full bg-brand-red text-white text-[10px]">
+                  {unreadCount}
+                </span>
               )}
             </Button>
             <ModeToggle />
           </div>
         </header>
         <main className="flex-1 overflow-y-auto">
-          <div className="mx-auto max-w-[1240px] p-4 lg:p-6">{currentPage||pathname==="/"?children:<p role="alert">ไม่มีสิทธิ์เข้าถึงหน้านี้</p>}</div>
+          <div className="mx-auto max-w-[1240px] p-4 lg:p-6">
+            {currentPage || pathname === "/" ? (
+              children
+            ) : (
+              <p role="alert">ไม่มีสิทธิ์เข้าถึงหน้านี้</p>
+            )}
+          </div>
         </main>
       </div>
     </div>

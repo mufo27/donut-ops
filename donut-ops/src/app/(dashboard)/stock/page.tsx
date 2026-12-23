@@ -1,4 +1,5 @@
 "use client";
+import { PageHeader } from "@/components/PageHeader";
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -119,7 +120,7 @@ export default function StockPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight">สต๊อก</h1>
+        <PageHeader />
         <p className="text-sm text-muted-foreground mt-1">
           คงเหลือแยกสาขา · รายล็อต (หมดอายุก่อนออกก่อน) · ประวัติ movement
         </p>

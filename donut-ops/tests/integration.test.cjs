@@ -275,6 +275,11 @@ test("seeded BranchFlow transactions", { timeout: 180000 }, async (t) => {
   await call("shifts", { action: "approve", outletId, id: shift.id }, 403);
   await manager("shifts", { action: "approve", outletId, id: shift.id });
   const dc = await signIn("produce");
+  const grid = await dc("products?page=2&sort=sku");
+  assert.equal(grid.rows.length, 20);
+  assert.ok(grid.total > 40);
+  await dc("products?page=1&export=csv", undefined, 403);
+  await dc("openapi", undefined, 403);
   const admin = await signIn("admin");
   const region = await signIn("manager");
   await manager("reports/purchase-by-supplier?outletId=out_dc", undefined, 403);
