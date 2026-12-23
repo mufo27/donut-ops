@@ -2,6 +2,7 @@
 import { PageHeader } from "@/components/PageHeader";
 import { useQueryStatus } from "@/components/QueryStatus";
 import { useState } from "react";
+import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -23,7 +24,6 @@ import {
   YAxis,
 } from "recharts";
 import { useQuery } from "@tanstack/react-query";
-import { usePagination, Pager } from "@/components/Pager";
 import { useSession } from "next-auth/react";
 import {
   TrendingUp,
@@ -32,30 +32,21 @@ import {
   Percent,
   Trash2,
   Store,
+  Warehouse,
   Download,
   Lightbulb,
+  Gauge,
+  Globe,
+  ArrowRight,
   AlertTriangle,
   Boxes,
   FileClock,
-  Gauge,
+  RotateCcw,
 } from "lucide-react";
 import { api } from "@/lib/client";
-import { useOutlet } from "@/hooks/useOutlet";
 import { bath, fmt } from "@/lib/utils";
 import { toast } from "sonner";
 
-const flagMap: Record<string, { v: any; t: string }> = {
-  ok: { v: "muted", t: "ปกติ" },
-  waste_high: { v: "destructive", t: "Waste สูง" },
-  declining: { v: "warning", t: "ยอดลด" },
-  growing: { v: "success", t: "เติบโต" },
-};
-const levelDot: Record<string, string> = {
-  good: "text-success",
-  warn: "text-warning",
-  bad: "text-destructive",
-  info: "text-muted-foreground",
-};
 const RANGES = [
   { d: 7, t: "7 วัน" },
   { d: 30, t: "30 วัน" },
@@ -85,29 +76,39 @@ function Tile({ icon: Icon, label, value, sub, tone }: any) {
   );
 }
 
-export default function ExecutivePage() {
-  const outlet = useOutlet();
+export default function ExecutiveNetworkPage() {
   const [days, setDays] = useState(30);
+  const [franchiseeId, setFranchiseeId] = useState("");
+  const [orderType, setOrderType] = useState("");
   const { data: session } = useSession();
   const canExport = ((session?.user as any)?.permissions ?? []).includes(
     "report.export",
   );
+
+  const params = new URLSearchParams({ days: String(days) });
+  if (franchiseeId) params.set("franchiseeId", franchiseeId);
+  if (orderType) params.set("orderType", orderType);
+
   const dQuery = useQuery({
-    queryKey: ["executive", outlet, days],
-    queryFn: () =>
-      api(
-        `/reports/executive?days=${days}${outlet ? `&outletId=${outlet}` : ""}`,
-      ),
+    queryKey: ["executive-network", days, franchiseeId, orderType],
+    queryFn: () => api(`/reports/executive?${params.toString()}`),
   });
 
   const { data: d, isLoading } = dQuery;
+  const franchisees: { id: string; name: string }[] =
+    d?.filters?.franchisees ?? [];
+  const selectedNetworkName = franchisees.find(
+    (f) => f.id === franchiseeId,
+  )?.name;
+  const hasFilter = Boolean(franchiseeId || orderType);
+
   const doExport = async () => {
     try {
       const res = await fetch("/api/v1/reports/export", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          outletId: outlet,
+          outletId: null,
           from: d?.period?.from,
           to: d?.period?.to,
         }),
@@ -117,7 +118,7 @@ export default function ExecutivePage() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `branchflow-executive-${Date.now()}.xlsx`;
+      a.download = `branchflow-network-${Date.now()}.xlsx`;
       a.click();
       URL.revokeObjectURL(url);
       toast.success("ดาวน์โหลดไฟล์ Excel แล้ว");
@@ -129,7 +130,9 @@ export default function ExecutivePage() {
   const pnl = d?.pnl ?? {};
   const g = d?.growth ?? {};
   const ch = d?.channels ?? {};
-  const pgBranch = usePagination(d?.branches ?? [], 10);
+  const storeBranches = (d?.branches ?? []).filter(
+    (b: any) => b.type !== "DISTRIBUTION_CENTER",
+  );
   const revTone =
     g.pct == null
       ? "text-muted-foreground"
@@ -148,37 +151,93 @@ export default function ExecutivePage() {
       {status.notice}
       <div className="flex items-end justify-between gap-4 flex-wrap">
         <div>
-          <PageHeader />
+          <div className="flex items-center gap-2 flex-wrap">
+            <PageHeader />
+            <Badge variant="muted" className="gap-1">
+              <Globe className="h-3 w-3" /> {selectedNetworkName ?? "ทุกเครือข่าย"}
+            </Badge>
+          </div>
           <p className="text-sm text-muted-foreground mt-1">
-            {outlet ? "เจาะรายสาขา" : "ภาพรวมทั้งเครือข่าย"} ·{" "}
-            {d?.branches?.length ?? 0} สาขา · อ่านอย่างเดียว
+            สรุปผลประกอบการระดับเครือข่าย · {storeBranches.length} สาขาขาย ·
+            อ่านอย่างเดียว
           </p>
         </div>
+        {canExport && (
+          <Button variant="outline" onClick={doExport}>
+            <Download /> Export
+          </Button>
+        )}
+      </div>
+
+      {/* inline filter bar */}
+      <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-card p-3">
         <div className="flex items-center gap-2">
-          <div className="flex rounded-lg border p-0.5">
+          <span className="text-xs font-medium text-muted-foreground whitespace-nowrap">
+            เครือข่าย
+          </span>
+          <select
+            value={franchiseeId}
+            onChange={(e) => setFranchiseeId(e.target.value)}
+            className="h-8 min-w-[180px] rounded-md border bg-background px-2.5 text-xs"
+          >
+            <option value="">ทุกเครือข่าย</option>
+            {franchisees.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-medium text-muted-foreground whitespace-nowrap">
+            ช่องทางขาย
+          </span>
+          <select
+            value={orderType}
+            onChange={(e) => setOrderType(e.target.value)}
+            className="h-8 rounded-md border bg-background px-2.5 text-xs"
+          >
+            <option value="">ทุกช่องทาง</option>
+            <option value="RETAIL">ขายปลีก</option>
+            <option value="WHOLESALE">ขายส่ง</option>
+          </select>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-medium text-muted-foreground whitespace-nowrap">
+            ช่วงเวลา
+          </span>
+          <div className="flex rounded-md border p-0.5 bg-background">
             {RANGES.map((r) => (
               <button
                 key={r.d}
                 onClick={() => setDays(r.d)}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${days === r.d ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                className={`px-2.5 py-1 text-xs font-medium rounded transition-colors ${days === r.d ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground"}`}
               >
                 {r.t}
               </button>
             ))}
           </div>
-          {canExport && (
-            <Button variant="outline" onClick={doExport}>
-              <Download /> Export
-            </Button>
-          )}
         </div>
+        {hasFilter && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-8 text-xs ml-auto"
+            onClick={() => {
+              setFranchiseeId("");
+              setOrderType("");
+            }}
+          >
+            <RotateCcw className="h-3.5 w-3.5 mr-1" /> ล้างตัวกรอง
+          </Button>
+        )}
       </div>
 
       {/* scorecard */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
         <Tile
           icon={DollarSign}
-          label="ยอดขาย"
+          label="ยอดขายรวม"
           value={bath(pnl.revenue ?? 0)}
           tone={revTone}
           sub={
@@ -226,7 +285,7 @@ export default function ExecutivePage() {
         <Tile
           icon={Store}
           label="สาขา · ออเดอร์"
-          value={fmt(d?.branches?.length ?? 0)}
+          value={fmt(storeBranches.length)}
           sub={
             <span>
               {fmt(pnl.orders ?? 0)} บิล · เฉลี่ย{" "}
@@ -236,7 +295,7 @@ export default function ExecutivePage() {
         />
       </div>
 
-      {/* P&L + splits */}
+      {/* P&L + splits + insights */}
       <div className="grid lg:grid-cols-12 gap-4">
         <Card className="lg:col-span-5">
           <CardHeader className="pb-2">
@@ -366,95 +425,82 @@ export default function ExecutivePage() {
         </Card>
       </div>
 
-      {/* branch ranking */}
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-sm">จัดอันดับสาขา</CardTitle>
-          <p className="text-xs text-muted-foreground">
-            กำไรดำเนินงานหักต้นทุน ของเสีย และค่าใช้จ่ายที่บันทึกไว้ ·
-            ค่าสิทธิ์ประเมินจากยอดขายสุทธิคูณอัตราปัจจุบัน แสดงแยกเพื่อประกอบการพิจารณา
-          </p>
-        </CardHeader>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>สาขา</TableHead>
-              <TableHead>แฟรนไชส์ซี</TableHead>
-              <TableHead className="text-right">ยอดขาย</TableHead>
-              <TableHead className="text-right">กำไรดำเนินงาน</TableHead>
-              <TableHead className="text-right">ค่าสิทธิ์ประมาณการ</TableHead>
-              <TableHead className="text-right">Margin%</TableHead>
-              <TableHead className="text-right">Waste%</TableHead>
-              <TableHead className="text-right">โตเทียบช่วง</TableHead>
-              <TableHead>สถานะ</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {pgBranch.slice.map((b: any) => (
-              <TableRow key={b.id}>
-                <TableCell>
-                  <div className="font-medium">{b.name}</div>
-                  <div className="text-xs text-muted-foreground">{b.type}</div>
-                </TableCell>
-                <TableCell className="text-muted-foreground">
-                  {b.franchisee}
-                </TableCell>
-                <TableCell className="text-right num">
-                  {bath(b.revenue)}
-                </TableCell>
-                <TableCell
-                  className={
-                    b.operatingProfit < 0
-                      ? "text-right num text-destructive"
-                      : "text-right num"
-                  }
-                >
-                  {bath(b.operatingProfit)}
-                </TableCell>
-                <TableCell className="text-right num">
-                  {bath(b.royaltyEstimate)}
-                </TableCell>
-                <TableCell className="text-right num">{b.marginPct}%</TableCell>
-                <TableCell
-                  className={`text-right num ${b.wastePct > 7 ? "text-destructive font-semibold" : ""}`}
-                >
-                  {b.wastePct}%
-                </TableCell>
-                <TableCell
-                  className={`text-right num ${b.growthPct == null ? "text-muted-foreground" : b.growthPct >= 0 ? "text-success" : "text-destructive"}`}
-                >
-                  {b.growthPct == null
-                    ? "—"
-                    : `${b.growthPct >= 0 ? "+" : ""}${b.growthPct}%`}
-                </TableCell>
-                <TableCell>
-                  <Badge variant={flagMap[b.flag]?.v}>
-                    {flagMap[b.flag]?.t}
-                  </Badge>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-        <Pager
-          page={pgBranch.page}
-          pages={pgBranch.pages}
-          total={pgBranch.total}
-          onPage={pgBranch.setPage}
-          unit="สาขา"
-        />
-      </Card>
+      {/* quick drill-down cards */}
+      <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <Link href="/executive/warehouse" className="block group">
+          <Card className="h-full transition-colors group-hover:bg-muted/40">
+            <CardContent className="p-4 flex items-center gap-3">
+              <FileClock className="h-5 w-5 text-warning" />
+              <div className="flex-1 min-w-0">
+                <div className="text-2xl font-semibold num">
+                  {d?.alerts?.expiringCount ?? 0}
+                </div>
+                <div className="text-xs text-muted-foreground">
+                  ล็อตใกล้หมดอายุ
+                </div>
+              </div>
+              <ArrowRight className="h-4 w-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
+            </CardContent>
+          </Card>
+        </Link>
+        <Link href="/executive/warehouse" className="block group">
+          <Card className="h-full transition-colors group-hover:bg-muted/40">
+            <CardContent className="p-4 flex items-center gap-3">
+              <Boxes className="h-5 w-5 text-destructive" />
+              <div className="flex-1 min-w-0">
+                <div className="text-2xl font-semibold num">
+                  {d?.alerts?.lowStock?.length ?? 0}
+                </div>
+                <div className="text-xs text-muted-foreground">ต่ำกว่าจุดสั่งซื้อ</div>
+              </div>
+              <ArrowRight className="h-4 w-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
+            </CardContent>
+          </Card>
+        </Link>
+        <Link href="/executive/warehouse" className="block group">
+          <Card className="h-full transition-colors group-hover:bg-muted/40">
+            <CardContent className="p-4 flex items-center gap-3">
+              <AlertTriangle className="h-5 w-5 text-muted-foreground" />
+              <div className="flex-1 min-w-0">
+                <div className="text-2xl font-semibold num">
+                  {(d?.alerts?.pendingPO ?? 0) + (d?.alerts?.pendingDO ?? 0)}
+                </div>
+                <div className="text-xs text-muted-foreground">
+                  PO/DO รอดำเนินการ
+                </div>
+              </div>
+              <ArrowRight className="h-4 w-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
+            </CardContent>
+          </Card>
+        </Link>
+        <Link href="/executive/stores" className="block group">
+          <Card className="h-full transition-colors group-hover:bg-muted/40">
+            <CardContent className="p-4 flex items-center gap-3">
+              <Warehouse className="h-5 w-5 text-foreground" />
+              <div className="flex-1 min-w-0">
+                <div className="text-sm font-semibold">
+                  เจาะลึกสาขา &amp; คลัง
+                </div>
+                <div className="text-xs text-muted-foreground">
+                  ดูจัดอันดับสาขาทั้งหมด
+                </div>
+              </div>
+              <ArrowRight className="h-4 w-4 text-muted-foreground" />
+            </CardContent>
+          </Card>
+        </Link>
+      </div>
 
       {/* product margin */}
       <div className="grid lg:grid-cols-2 gap-4">
         <Card>
           <div className="border-b px-5 py-3.5 font-semibold text-sm">
-            กำไรสูงสุด (ตามเมนู)
+            กำไรสูงสุด (ตามสินค้า)
           </div>
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>เมนู</TableHead>
+                <TableHead>สินค้า</TableHead>
                 <TableHead className="text-right">จำนวน</TableHead>
                 <TableHead className="text-right">ยอดขาย</TableHead>
                 <TableHead className="text-right">Margin%</TableHead>
@@ -483,7 +529,7 @@ export default function ExecutivePage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>เมนู</TableHead>
+                <TableHead>สินค้า</TableHead>
                 <TableHead className="text-right">จำนวน</TableHead>
                 <TableHead className="text-right">ยอดขาย</TableHead>
                 <TableHead className="text-right">Margin%</TableHead>
@@ -506,63 +552,6 @@ export default function ExecutivePage() {
           </Table>
         </Card>
       </div>
-
-      {/* alerts */}
-      <div className="grid sm:grid-cols-3 gap-4">
-        <Card>
-          <CardContent className="p-4 flex items-center gap-3">
-            <FileClock className="h-5 w-5 text-warning" />
-            <div>
-              <div className="text-2xl font-semibold num">
-                {d?.alerts?.expiringCount ?? 0}
-              </div>
-              <div className="text-xs text-muted-foreground">สินค้าใกล้หมดอายุ</div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4 flex items-center gap-3">
-            <Boxes className="h-5 w-5 text-destructive" />
-            <div>
-              <div className="text-2xl font-semibold num">
-                {d?.alerts?.lowStock?.length ?? 0}
-              </div>
-              <div className="text-xs text-muted-foreground">ต่ำกว่าจุดสั่งซื้อ</div>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4 flex items-center gap-3">
-            <AlertTriangle className="h-5 w-5 text-muted-foreground" />
-            <div>
-              <div className="text-2xl font-semibold num">
-                {(d?.alerts?.pendingPO ?? 0) + (d?.alerts?.pendingDO ?? 0)}
-              </div>
-              <div className="text-xs text-muted-foreground">
-                PO/DO รอดำเนินการ
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-      {d?.wasteReasons?.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-sm">มูลค่าของเสียแยกตามสาเหตุ</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {d.wasteReasons.map((w: { reason: string; cost: number }) => (
-              <div
-                key={w.reason}
-                className="flex justify-between border-b py-2 text-sm"
-              >
-                <span>{w.reason}</span>
-                <strong>{bath(w.cost)}</strong>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-      )}
     </div>
   );
 }

@@ -36,40 +36,100 @@ export const GET = handler(async (req: Request) => {
   else if (f.outletId && (f.outletId as any).in) ids = (f.outletId as any).in;
   else ids = user.scopeOutlets;
 
-  const ofilter = ids ? { outletId: { in: ids } } : {};
-  const [outlets, orders, prevOrders, wastes, expenses, cogs] =
-    await Promise.all([
-      prisma.outlet.findMany({
-        where: { active: true, ...(ids ? { id: { in: ids } } : {}) },
-        include: { franchisee: true },
-        orderBy: { code: "asc" },
-      }),
-      prisma.saleOrder.findMany({
-        where: {
-          status: "PAID",
-          createdAt: { gte: from, lte: to },
-          ...ofilter,
-        },
-        include: {
-          items: { include: { product: { include: { category: true } } } },
-        },
-      }),
-      prisma.saleOrder.findMany({
-        where: {
-          status: "PAID",
-          createdAt: { gte: prevFrom, lt: prevTo },
-          ...ofilter,
-        },
-        include: { items: true },
-      }),
-      prisma.wasteLog.findMany({
-        where: { createdAt: { gte: from, lte: to }, ...ofilter },
-      }),
-      prisma.expense.findMany({
-        where: { date: { gte: from, lte: to }, ...ofilter },
-      }),
-      cogsMap(),
-    ]);
+  const franchiseeParam = url.searchParams.get("franchiseeId") || "";
+  const regionParam = url.searchParams.get("region") || "";
+  const orderTypeParam = url.searchParams.get("orderType") || "";
+  const orderTypeFilter: { orderType?: "RETAIL" | "WHOLESALE" } =
+    orderTypeParam === "RETAIL" || orderTypeParam === "WHOLESALE"
+      ? { orderType: orderTypeParam }
+      : {};
+
+  // รายการตัวเลือกตัวกรองทั้งหมดตามขอบเขตสิทธิ์ผู้ใช้
+  const allAccessibleOutlets = await prisma.outlet.findMany({
+    where: {
+      active: true,
+      ...(user.scopeOutlets ? { id: { in: user.scopeOutlets } } : {}),
+    },
+    include: { franchisee: true },
+    orderBy: { code: "asc" },
+  });
+  const franchiseeMap = new Map<string, string>();
+  const regionSet = new Set<string>();
+  const storesList: {
+    id: string;
+    name: string;
+    type: string;
+    region: string | null;
+    franchiseeId: string | null;
+    franchiseeName: string;
+  }[] = [];
+  for (const o of allAccessibleOutlets) {
+    if (o.type === "DISTRIBUTION_CENTER") continue;
+    if (o.franchiseeId && o.franchisee) {
+      franchiseeMap.set(o.franchiseeId, o.franchisee.name);
+    }
+    if (o.region) regionSet.add(o.region);
+    storesList.push({
+      id: o.id,
+      name: o.name,
+      type: o.type,
+      region: o.region,
+      franchiseeId: o.franchiseeId,
+      franchiseeName: o.franchisee?.name ?? "บริษัท",
+    });
+  }
+  const franchiseesList = Array.from(franchiseeMap, ([id, name]) => ({
+    id,
+    name,
+  }));
+  const regionsList = Array.from(regionSet).sort();
+
+  const outletWhere: any = {
+    active: true,
+    ...(ids ? { id: { in: ids } } : {}),
+  };
+  if (franchiseeParam === "COMPANY") outletWhere.franchiseeId = null;
+  else if (franchiseeParam) outletWhere.franchiseeId = franchiseeParam;
+  if (regionParam) outletWhere.region = regionParam;
+
+  const outlets = await prisma.outlet.findMany({
+    where: outletWhere,
+    include: { franchisee: true },
+    orderBy: { code: "asc" },
+  });
+  const filteredIds =
+    franchiseeParam || regionParam ? outlets.map((o) => o.id) : ids;
+  const ofilter = filteredIds ? { outletId: { in: filteredIds } } : {};
+
+  const [orders, prevOrders, wastes, expenses, cogs] = await Promise.all([
+    prisma.saleOrder.findMany({
+      where: {
+        status: "PAID",
+        createdAt: { gte: from, lte: to },
+        ...orderTypeFilter,
+        ...ofilter,
+      },
+      include: {
+        items: { include: { product: { include: { category: true } } } },
+      },
+    }),
+    prisma.saleOrder.findMany({
+      where: {
+        status: "PAID",
+        createdAt: { gte: prevFrom, lt: prevTo },
+        ...orderTypeFilter,
+        ...ofilter,
+      },
+      include: { items: true },
+    }),
+    prisma.wasteLog.findMany({
+      where: { createdAt: { gte: from, lte: to }, ...ofilter },
+    }),
+    prisma.expense.findMany({
+      where: { date: { gte: from, lte: to }, ...ofilter },
+    }),
+    cogsMap(),
+  ]);
 
   const byOutlet: Record<string, Agg> = {};
   const byOutletPrev: Record<string, number> = {};
@@ -239,12 +299,15 @@ export const GET = handler(async (req: Request) => {
     }));
   const [pendingPO, pendingDO] = await Promise.all([
     prisma.purchaseOrder.count({
-      where: { status: "DRAFT", ...(ids ? { outletId: { in: ids } } : {}) },
+      where: {
+        status: "DRAFT",
+        ...(filteredIds ? { outletId: { in: filteredIds } } : {}),
+      },
     }),
     prisma.dispatchOrder.count({
       where: {
         status: "DISPATCHED",
-        ...(ids ? { toOutletId: { in: ids } } : {}),
+        ...(filteredIds ? { toOutletId: { in: filteredIds } } : {}),
       },
     }),
   ]);
@@ -297,6 +360,11 @@ export const GET = handler(async (req: Request) => {
 
   return ok({
     period: { from: from.toISOString(), to: to.toISOString(), days },
+    filters: {
+      franchisees: franchiseesList,
+      regions: regionsList,
+      stores: storesList,
+    },
     wasteReasons: Array.from(byReason, ([reason, cost]) => ({
       reason,
       cost,

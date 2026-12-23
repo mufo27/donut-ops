@@ -110,8 +110,9 @@ export default function AppShell({
     queryFn: () => api<{ global: boolean; outlets: any[] }>("/outlets/mine"),
   });
   const outlets = mine?.outlets ?? [];
+  const isExecutive = user.roleName === "EXECUTIVE";
   const isGlobal = user.scopeOutlets === null;
-  const canSwitch = isGlobal || outlets.length > 1;
+  const canSwitch = !isExecutive && (isGlobal || outlets.length > 1);
   const current = useOutlet();
   useEffect(() => {
     if (!mine) return;
@@ -134,7 +135,9 @@ export default function AppShell({
   const curOutlet = outlets.find((o: any) => o.id === current);
 
   const isActive = (key: string) =>
-    key === "/" ? pathname === "/" : pathname.startsWith(key);
+    key === "/" || key === "/executive"
+      ? pathname === key
+      : pathname.startsWith(key);
 
   const Sidebar = (
     <aside className="flex h-full w-[250px] flex-col border-r bg-card">
@@ -145,7 +148,7 @@ export default function AppShell({
           </span>
           <span className="font-semibold tracking-tight">BranchFlow</span>
         </div>
-        {canSwitch ? (
+        {isExecutive ? null : canSwitch ? (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button className="mt-4 flex w-full items-center gap-2.5 rounded-lg border p-2 text-left hover:bg-muted transition-colors">
@@ -378,16 +381,18 @@ export default function AppShell({
                 {currentPage?.label}
               </span>
             </div>
-            <button
-              disabled={!canSwitch}
-              className="block truncate max-w-full text-primary"
-              onClick={() => {
-                if (window.innerWidth >= 1024) collapse(false);
-                else setOpen(true);
-              }}
-            >
-              {curOutlet?.name ?? "ทุกสาขา"}
-            </button>
+            {!isExecutive && (
+              <button
+                disabled={!canSwitch}
+                className="block truncate max-w-full text-primary"
+                onClick={() => {
+                  if (window.innerWidth >= 1024) collapse(false);
+                  else setOpen(true);
+                }}
+              >
+                {curOutlet?.name ?? "ทุกสาขา"}
+              </button>
+            )}
           </div>
           <div className="ml-auto flex items-center gap-1 shrink-0">
             <Button

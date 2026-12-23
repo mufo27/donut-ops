@@ -653,7 +653,7 @@ export default function DashboardPage() {
   const role = (session?.user as any)?.roleName as string;
   useEffect(() => {
     if (role === "CASHIER") router.replace("/pos");
-    if (role === "EXECUTIVE") router.replace("/executive");
+    if (role === "EXECUTIVE") router.replace("/executive/warehouse");
   }, [role, router]);
   if (!session) return null;
   if (hasPerm(perms, "admin.view")) return <AdminConsole />;
