@@ -4,6 +4,7 @@ import { handler, requirePerm, ok, ApiError } from "@/lib/api";
 import { assertScope, resolveScopeFilter } from "@/lib/scope";
 import { lockShift, shiftDetails, summarizeShift } from "@/lib/shift";
 import { audit } from "@/lib/audit";
+import { notifyShiftClosed } from "@/lib/notify";
 
 const manager = (role: string) => ["HQ_ADMIN", "STORE_MANAGER"].includes(role);
 const money = z.number().finite().min(0).max(999999999).multipleOf(0.01);
@@ -140,15 +141,22 @@ export const POST = handler(async (req: Request) => {
       });
       return { id: shift.id };
     }
-    return tx.cashShift.update({
+    const expected = summarizeShift(shift).expected;
+    const closed = await tx.cashShift.update({
       where: { id: shift.id },
       data: {
         openKey: null,
         closedAt: new Date(),
         counted: input.amount,
-        expected: summarizeShift(shift).expected,
+        expected,
       },
     });
+    return {
+      id: closed.id,
+      expected,
+      counted: input.amount,
+      variance: +(input.amount - expected).toFixed(2),
+    };
   });
   await audit({
     userId: user.id,
@@ -160,5 +168,26 @@ export const POST = handler(async (req: Request) => {
       reason: input.action === "entry" ? input.note : undefined,
     },
   });
+  if (
+    input.action === "close" &&
+    "variance" in result &&
+    typeof result.expected === "number" &&
+    typeof result.counted === "number" &&
+    typeof result.variance === "number"
+  ) {
+    const outlet = await prisma.outlet.findUnique({
+      where: { id: outletId },
+      select: { name: true },
+    });
+    await notifyShiftClosed({
+      id: result.id,
+      outletId,
+      outletName: outlet?.name,
+      cashierName: user.name,
+      expected: result.expected,
+      counted: result.counted,
+      variance: result.variance,
+    });
+  }
   return ok({ id: result.id });
 });

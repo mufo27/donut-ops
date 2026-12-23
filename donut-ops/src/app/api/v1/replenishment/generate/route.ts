@@ -3,7 +3,10 @@ import { prisma } from "@/lib/prisma";
 import { handler, ok, requirePerm, ApiError } from "@/lib/api";
 import { assertScope, defaultOutlet } from "@/lib/scope";
 import { replenishmentSuggestion, generateAutoRequest } from "@/lib/replenish";
-import { notifyStockRequestCreated } from "@/lib/notify";
+import {
+  notifyStockRequestCreated,
+  notifyAutoReplenishCreated,
+} from "@/lib/notify";
 import { audit } from "@/lib/audit";
 
 const schema = z.object({
@@ -39,6 +42,7 @@ export const POST = handler(async (req: Request) => {
     sr.hubId,
     totalQty,
   );
+  await notifyAutoReplenishCreated(sr.code, outletId, totalQty);
   await audit({
     userId: user.id,
     action: "GENERATE_AUTO_SR",

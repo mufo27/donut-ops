@@ -3,6 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { handler, ok, requirePerm, ApiError } from "@/lib/api";
 import { assertScope } from "@/lib/scope";
 import { audit } from "@/lib/audit";
+import { notifyPoApproved } from "@/lib/notify";
+import { num } from "@/lib/api";
 
 export const PATCH = handler(
   async (_req: Request, { params }: { params: { id: string } }) => {
@@ -45,6 +47,12 @@ export const PATCH = handler(
       entity: "purchaseOrder",
       entityId: params.id,
       meta: { outletId: po.outletId },
+    });
+    await notifyPoApproved({
+      id: po.id,
+      code: po.code,
+      outletId: po.outletId,
+      totalCost: num(po.totalCost),
     });
     return ok(updated);
   },

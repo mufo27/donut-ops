@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useSession } from "next-auth/react";
 import { PageHeader } from "@/components/PageHeader";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -17,9 +18,14 @@ import {
   CalendarDays,
   ArrowUpRight,
   Check,
+  Clock,
+  RefreshCw,
+  Upload,
+  PackageCheck,
 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/client";
+import { navigation } from "@/lib/navigation";
 import { cn, dt } from "@/lib/utils";
 import { toast } from "sonner";
 import { useMemo, useState } from "react";
@@ -43,9 +49,15 @@ type Notif = {
 type Category =
   | "ALL"
   | "DO_PENDING"
-  | "PENDING_APPROVAL"
+  | "DO_VARIANCE"
+  | "PO_PENDING"
+  | "PO_APPROVED"
+  | "SR_PENDING"
+  | "REPLENISH"
   | "LOW_STOCK"
   | "EXPIRING"
+  | "SHIFT"
+  | "IMPORT"
   | "FORECAST";
 
 type NotifMeta = {
@@ -60,15 +72,126 @@ type NotifMeta = {
 };
 
 function getCategory(n: Notif): Category | "OTHER" {
+  if (n.refType === "IMPORT") return "IMPORT";
+  if (n.refType === "SHIFT_CLOSED" || n.refType === "SHIFT_VARIANCE")
+    return "SHIFT";
+  if (n.refType === "DO_VARIANCE") return "DO_VARIANCE";
+  if (n.refType === "PO_APPROVED") return "PO_APPROVED";
+  if (
+    n.refType === "SR_RESULT" ||
+    n.refType === "SR_AUTO" ||
+    n.type === "REPLENISH"
+  )
+    return "REPLENISH";
+  if (n.type === "PO_PENDING" && n.refType === "STOCK_REQUEST")
+    return "SR_PENDING";
+  if (n.type === "PO_PENDING") return "PO_PENDING";
   if (n.type === "EXPIRING") return "EXPIRING";
   if (n.type === "LOW_STOCK") return "LOW_STOCK";
   if (n.type === "DO_PENDING") return "DO_PENDING";
-  if (n.type === "PO_PENDING") return "PENDING_APPROVAL";
   if (n.type === "FORECAST") return "FORECAST";
   return "OTHER";
 }
 
 function getMeta(n: Notif): NotifMeta {
+  if (n.refType === "IMPORT") {
+    return {
+      icon: Upload,
+      label: "นำเข้าข้อมูล",
+      badgeVariant: n.severity === "CRITICAL" ? "destructive" : "warning",
+      borderClass:
+        n.severity === "CRITICAL"
+          ? "border-l-destructive"
+          : "border-l-warning",
+      iconClass:
+        n.severity === "CRITICAL"
+          ? "bg-destructive/12 text-destructive"
+          : "bg-warning/15 text-warning",
+      dotClass:
+        n.severity === "CRITICAL" ? "bg-destructive" : "bg-warning",
+      actionLabel: "ตรวจข้อมูลหลัก",
+      href: "/master",
+    };
+  }
+  if (n.refType === "SHIFT_VARIANCE") {
+    return {
+      icon: Clock,
+      label: "กะมีผลต่าง",
+      badgeVariant: "warning",
+      borderClass: "border-l-warning",
+      iconClass: "bg-warning/15 text-warning",
+      dotClass: "bg-warning",
+      actionLabel: "ดูกะเงินสด",
+      href: "/shifts",
+    };
+  }
+  if (n.refType === "SHIFT_CLOSED") {
+    return {
+      icon: Clock,
+      label: "กะรอตรวจสอบ",
+      badgeVariant: n.severity === "WARN" ? "warning" : "secondary",
+      borderClass:
+        n.severity === "WARN" ? "border-l-warning" : "border-l-primary",
+      iconClass:
+        n.severity === "WARN"
+          ? "bg-warning/15 text-warning"
+          : "bg-primary/10 text-primary",
+      dotClass: n.severity === "WARN" ? "bg-warning" : "bg-primary",
+      actionLabel: "ตรวจ/อนุมัติกะ",
+      href: "/pos",
+    };
+  }
+  if (n.refType === "DO_VARIANCE") {
+    return {
+      icon: AlertTriangle,
+      label: "ตรวจรับมีผลต่าง",
+      badgeVariant: "warning",
+      borderClass: "border-l-warning",
+      iconClass: "bg-warning/15 text-warning",
+      dotClass: "bg-warning",
+      actionLabel: "ดูใบส่งสินค้า",
+      href: "/dispatch",
+    };
+  }
+  if (n.refType === "PO_APPROVED") {
+    return {
+      icon: PackageCheck,
+      label: "PO รอรับเข้า",
+      badgeVariant: "secondary",
+      borderClass: "border-l-primary",
+      iconClass: "bg-primary/10 text-primary",
+      dotClass: "bg-primary",
+      actionLabel: "ไปรับเข้า",
+      href: "/receiving",
+    };
+  }
+  if (n.refType === "SR_RESULT") {
+    const rejected = n.severity === "WARN";
+    return {
+      icon: FileText,
+      label: rejected ? "ใบขอถูกปฏิเสธ" : "ใบขออนุมัติแล้ว",
+      badgeVariant: rejected ? "warning" : "success",
+      borderClass: rejected ? "border-l-warning" : "border-l-success",
+      iconClass: rejected
+        ? "bg-warning/15 text-warning"
+        : "bg-success/12 text-success",
+      dotClass: rejected ? "bg-warning" : "bg-success",
+      actionLabel: "ดูใบขอสินค้า",
+      href: "/stock-requests",
+    };
+  }
+  if (n.refType === "SR_AUTO" || n.type === "REPLENISH") {
+    return {
+      icon: RefreshCw,
+      label: "เติมสต๊อกอัตโนมัติ",
+      badgeVariant: "secondary",
+      borderClass: "border-l-primary",
+      iconClass: "bg-primary/10 text-primary",
+      dotClass: "bg-primary",
+      actionLabel: "ดูใบขอสินค้า",
+      href: "/stock-requests",
+    };
+  }
   if (n.type === "EXPIRING") {
     return {
       icon: AlertTriangle,
@@ -125,7 +248,7 @@ function getMeta(n: Notif): NotifMeta {
       borderClass: "border-l-warning",
       iconClass: "bg-warning/15 text-warning",
       dotClass: "bg-warning",
-      actionLabel: "ดูใบสั่งซื้อ",
+      actionLabel: "อนุมัติใบสั่งซื้อ",
       href: "/receiving",
     };
   }
@@ -172,21 +295,138 @@ function formatTime(iso: string, group: string): string {
   });
 }
 
-const TABS: { id: Category; label: string }[] = [
-  { id: "ALL", label: "ทั้งหมด" },
-  { id: "DO_PENDING", label: "รอตรวจรับ (DO)" },
-  { id: "PENDING_APPROVAL", label: "รออนุมัติ (SR/PO)" },
-  { id: "LOW_STOCK", label: "ใกล้หมด" },
-  { id: "EXPIRING", label: "ใกล้หมดอายุ" },
-  { id: "FORECAST", label: "พยากรณ์" },
-];
+const TAB_LABELS: Record<Category, string> = {
+  ALL: "ทั้งหมด",
+  DO_PENDING: "รอตรวจรับ (DO)",
+  DO_VARIANCE: "ตรวจรับมีผลต่าง",
+  PO_PENDING: "รออนุมัติ (PO)",
+  PO_APPROVED: "PO รอรับเข้า",
+  SR_PENDING: "ใบขอสินค้า (SR)",
+  REPLENISH: "อัปเดตใบขอ",
+  LOW_STOCK: "ใกล้หมด",
+  EXPIRING: "ใกล้หมดอายุ",
+  SHIFT: "กะเงินสด",
+  IMPORT: "นำเข้าข้อมูล",
+  FORECAST: "พยากรณ์",
+};
+
+const ROLE_CATEGORIES: Record<string, Category[]> = {
+  HQ_ADMIN: ["ALL", "IMPORT"],
+  EXECUTIVE: ["ALL", "PO_PENDING", "FORECAST"],
+  NETWORK_MANAGER: [
+    "ALL",
+    "PO_PENDING",
+    "DO_VARIANCE",
+    "LOW_STOCK",
+    "EXPIRING",
+  ],
+  DC_STAFF: [
+    "ALL",
+    "SR_PENDING",
+    "PO_APPROVED",
+    "DO_VARIANCE",
+    "LOW_STOCK",
+    "EXPIRING",
+  ],
+  STORE_MANAGER: [
+    "ALL",
+    "DO_PENDING",
+    "SHIFT",
+    "REPLENISH",
+    "LOW_STOCK",
+    "EXPIRING",
+  ],
+  CASHIER: ["ALL", "DO_PENDING"],
+  ACCOUNTANT: ["ALL", "SHIFT"],
+};
+
+const ROLE_SUBTITLES: Record<string, string> = {
+  HQ_ADMIN: "แจ้งเตือนงานระบบและการนำเข้าข้อมูลหลักสำหรับผู้ดูแลระบบ",
+  EXECUTIVE: "รายการใบสั่งซื้อที่รอการอนุมัติจากผู้บริหารและสรุปพยากรณ์",
+  NETWORK_MANAGER: "ใบสั่งซื้อรออนุมัติและแจ้งเตือนสต๊อก/การจัดส่งภายในเขตที่ดูแล",
+  DC_STAFF: "คำขอสินค้าจากสาขา, PO พร้อมรับเข้า, ส่วนต่างจัดส่ง และสต๊อกคลัง DC",
+  STORE_MANAGER: "สินค้าเข้าสาขา, กะเงินสดรอตรวจสอบ, อัปเดตใบขอ และสต๊อกประจำร้าน",
+  CASHIER: "รายการสินค้าจากศูนย์กระจายสินค้าที่รอตรวจรับหน้าร้าน",
+  ACCOUNTANT: "แจ้งเตือนกะเงินสดที่มีผลต่างเพื่อการกระทบยอดและตรวจสอบบัญชี",
+};
+
+const KPI_META: Record<
+  Exclude<Category, "ALL">,
+  { label: string; sub: string; dotClass: string; danger?: boolean }
+> = {
+  DO_PENDING: {
+    label: "รอตรวจรับ (DO)",
+    sub: "จากศูนย์กระจายสินค้า",
+    dotClass: "bg-primary",
+  },
+  DO_VARIANCE: {
+    label: "ตรวจรับมีผลต่าง",
+    sub: "สาขารับไม่ครบ/เสียหาย",
+    dotClass: "bg-warning",
+  },
+  PO_PENDING: {
+    label: "รออนุมัติ (PO)",
+    sub: "ใบสั่งซื้อรอพิจารณา",
+    dotClass: "bg-warning",
+  },
+  PO_APPROVED: {
+    label: "PO รอรับเข้า",
+    sub: "อนุมัติแล้วพร้อมรับล็อต",
+    dotClass: "bg-primary",
+  },
+  SR_PENDING: {
+    label: "ใบขอสินค้า (SR)",
+    sub: "รอพิจารณาจาก DC",
+    dotClass: "bg-warning",
+  },
+  REPLENISH: {
+    label: "อัปเดตใบขอ",
+    sub: "ผลอนุมัติและร่างอัตโนมัติ",
+    dotClass: "bg-primary",
+  },
+  LOW_STOCK: {
+    label: "สินค้าใกล้หมด",
+    sub: "ต่ำกว่าจุดเติมสต๊อก",
+    dotClass: "bg-warning",
+  },
+  EXPIRING: {
+    label: "ใกล้หมดอายุ",
+    sub: "ควรจัดการ FEFO ก่อน",
+    dotClass: "bg-destructive",
+    danger: true,
+  },
+  SHIFT: {
+    label: "กะเงินสด",
+    sub: "ปิดกะรอตรวจ/มีผลต่าง",
+    dotClass: "bg-warning",
+  },
+  IMPORT: {
+    label: "งานนำเข้าข้อมูล",
+    sub: "ล้มเหลวหรือบางส่วน",
+    dotClass: "bg-destructive",
+    danger: true,
+  },
+  FORECAST: {
+    label: "พยากรณ์",
+    sub: "ข้อมูลวิเคราะห์เครือข่าย",
+    dotClass: "bg-success",
+  },
+};
 
 export default function NotificationsPage() {
+  const { data: session } = useSession();
+  const role = session?.user?.roleName ?? "";
+  const perms = session?.user?.permissions ?? [];
   const qc = useQueryClient();
   const confirm = useConfirm();
   const [category, setCategory] = useState<Category>("ALL");
   const [onlyUnread, setOnlyUnread] = useState(false);
   const [groupByDate, setGroupByDate] = useState(true);
+
+  const allowedRoutes = useMemo(
+    () => new Set(navigation(role, perms).map((n) => n.key)),
+    [role, perms],
+  );
 
   const { data, isLoading } = useQuery({
     queryKey: ["notifications"],
@@ -196,6 +436,16 @@ export default function NotificationsPage() {
   const all = (data ?? []) as Notif[];
   const unread = useMemo(() => all.filter((n) => !n.read), [all]);
   const unreadCount = unread.length;
+
+  const visibleTabs = useMemo(() => {
+    const baseCats = ROLE_CATEGORIES[role] ?? ["ALL"];
+    const present = new Set(all.map((n) => getCategory(n)));
+    const merged = [...baseCats];
+    for (const c of present) {
+      if (c !== "OTHER" && !merged.includes(c)) merged.push(c);
+    }
+    return merged.map((id) => ({ id, label: TAB_LABELS[id] }));
+  }, [role, all]);
 
   const base = useMemo(
     () =>
@@ -234,46 +484,34 @@ export default function NotificationsPage() {
     },
   });
 
-  const kpis: {
-    id: Category;
-    label: string;
-    count: number;
-    sub: string;
-    dotClass: string;
-    valueClass?: string;
-  }[] = [
-    {
-      id: "ALL",
-      label: "ยังไม่อ่านทั้งหมด",
-      count: unreadCount,
-      sub: `จากทั้งหมด ${all.length} รายการ`,
-      dotClass: "bg-primary",
-    },
-    {
-      id: "EXPIRING",
-      label: "ใกล้หมดอายุ",
-      count: unread.filter((n) => n.type === "EXPIRING").length,
-      sub: "ควรจัดการ FEFO ก่อน",
-      dotClass: "bg-destructive",
-      valueClass: unread.some((n) => n.type === "EXPIRING")
-        ? "text-destructive"
-        : undefined,
-    },
-    {
-      id: "PENDING_APPROVAL",
-      label: "รออนุมัติ (SR/PO)",
-      count: unread.filter((n) => n.type === "PO_PENDING").length,
-      sub: "ใบขอสินค้าและใบสั่งซื้อ",
-      dotClass: "bg-warning",
-    },
-    {
-      id: "DO_PENDING",
-      label: "รอตรวจรับ (DO)",
-      count: unread.filter((n) => n.type === "DO_PENDING").length,
-      sub: "จากศูนย์กระจายสินค้า",
-      dotClass: "bg-primary",
-    },
-  ];
+  const kpis = useMemo(() => {
+    const roleCats = (ROLE_CATEGORIES[role] ?? ["ALL"]).filter(
+      (c): c is Exclude<Category, "ALL"> => c !== "ALL",
+    );
+    const items = [
+      {
+        id: "ALL" as Category,
+        label: "ยังไม่อ่านทั้งหมด",
+        count: unreadCount,
+        sub: `จากทั้งหมด ${all.length} รายการ`,
+        dotClass: "bg-primary",
+        valueClass: undefined as string | undefined,
+      },
+      ...roleCats.slice(0, 3).map((cat) => {
+        const meta = KPI_META[cat];
+        const count = unread.filter((n) => getCategory(n) === cat).length;
+        return {
+          id: cat as Category,
+          label: meta.label,
+          count,
+          sub: meta.sub,
+          dotClass: meta.dotClass,
+          valueClass: meta.danger && count > 0 ? "text-destructive" : undefined,
+        };
+      }),
+    ];
+    return items;
+  }, [role, unread, unreadCount, all.length]);
 
   const groupedSections = useMemo(() => {
     if (!groupByDate)
@@ -306,7 +544,8 @@ export default function NotificationsPage() {
             )}
           </div>
           <p className="text-sm text-muted-foreground mt-1">
-            ศูนย์รวมงานค้างและแจ้งเตือนสต๊อกอัตโนมัติ แยกตามความเร่งด่วนและวันที่
+            {ROLE_SUBTITLES[role] ??
+              "ศูนย์รวมงานค้างและแจ้งเตือนตามบทบาทของคุณ"}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -333,7 +572,16 @@ export default function NotificationsPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div
+        className={cn(
+          "grid grid-cols-2 gap-3",
+          kpis.length >= 4
+            ? "lg:grid-cols-4"
+            : kpis.length === 3
+              ? "lg:grid-cols-3"
+              : "lg:grid-cols-2",
+        )}
+      >
         {kpis.map((k) => {
           const active = category === k.id && k.id !== "ALL";
           const allActive = category === "ALL" && k.id === "ALL";
@@ -379,7 +627,7 @@ export default function NotificationsPage() {
 
       <div className="flex flex-col gap-2.5 md:flex-row md:items-center md:justify-between">
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-          {TABS.map((t) => {
+          {visibleTabs.map((t) => {
             const active = category === t.id;
             const count =
               t.id === "ALL"
@@ -477,6 +725,7 @@ export default function NotificationsPage() {
                     const m = getMeta(n);
                     const Icon = m.icon;
                     const group = getDateGroup(n.createdAt);
+                    const canNavigate = m.href && allowedRoutes.has(m.href);
                     return (
                       <div
                         key={n.id}
@@ -544,7 +793,7 @@ export default function NotificationsPage() {
                           </div>
                         </div>
                         <div className="flex items-center gap-1.5 sm:shrink-0 pl-12 sm:pl-0">
-                          {m.href && m.actionLabel && (
+                          {canNavigate && m.href && m.actionLabel && (
                             <Button
                               size="sm"
                               variant="outline"

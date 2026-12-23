@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { handler, ok, requirePerm, ApiError } from "@/lib/api";
 import { audit } from "@/lib/audit";
+import { notifyStockRequestResult } from "@/lib/notify";
 
 export const POST = handler(
   async (_req: Request, { params }: { params: { id: string } }) => {
@@ -18,12 +19,22 @@ export const POST = handler(
       where: { id: rec.id, status: "PENDING" },
       data: { status: "REJECTED", handledAt: new Date(), handledBy: user.id },
     });
+    const hub = await prisma.outlet.findUnique({
+      where: { id: rec.hubId },
+      select: { name: true },
+    });
     await audit({
       userId: user.id,
       action: "REJECT",
       entity: "stockRequest",
       entityId: rec.code,
       meta: { outletId: rec.outletId },
+    });
+    await notifyStockRequestResult({
+      code: rec.code,
+      outletId: rec.outletId,
+      hubName: hub?.name,
+      status: "REJECTED",
     });
     return ok({ status: upd.status });
   },

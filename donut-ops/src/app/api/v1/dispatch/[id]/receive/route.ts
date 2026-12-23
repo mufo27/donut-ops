@@ -4,6 +4,7 @@ import { handler, ok, requirePerm, ApiError } from "@/lib/api";
 import { receiveOrder } from "@/lib/dispatch";
 import { audit } from "@/lib/audit";
 import { assertScope } from "@/lib/scope";
+import { notifyDispatchVariance } from "@/lib/notify";
 
 const schema = z.object({
   items: z.array(
@@ -48,6 +49,24 @@ export const POST = handler(
       entityId: doRec.code,
       meta: { outletId: doRec.toOutletId },
     });
+    if (variance.length > 0) {
+      const toOutlet = await prisma.outlet.findUnique({
+        where: { id: doRec.toOutletId },
+        select: { name: true },
+      });
+      const totalShort = variance.reduce(
+        (sum, v) => sum + Math.abs(Number(v.diff ?? 0)),
+        0,
+      );
+      await notifyDispatchVariance({
+        code: doRec.code,
+        fromHubId: doRec.fromHubId,
+        toOutletId: doRec.toOutletId,
+        toOutletName: toOutlet?.name,
+        itemCount: variance.length,
+        totalShort,
+      });
+    }
     return ok({ status: "RECEIVED", variance });
   },
 );

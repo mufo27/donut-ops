@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { handler, ok, requirePerm, ApiError, num } from "@/lib/api";
 import { audit } from "@/lib/audit";
+import { notifyStockRequestResult } from "@/lib/notify";
 
 const schema = z.object({
   items: z
@@ -89,12 +90,23 @@ export const POST = handler(
       });
       return doRec;
     });
+    const hub = await prisma.outlet.findUnique({
+      where: { id: rec.hubId },
+      select: { name: true },
+    });
     await audit({
       userId: user.id,
       action: "CONVERT",
       entity: "stockRequest",
       entityId: rec.code,
       meta: { do: created.code },
+    });
+    await notifyStockRequestResult({
+      code: rec.code,
+      outletId: rec.outletId,
+      hubName: hub?.name,
+      status: "CONVERTED",
+      dispatchCode: created.code,
     });
     return ok(
       {

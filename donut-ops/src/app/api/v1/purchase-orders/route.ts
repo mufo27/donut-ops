@@ -1,5 +1,5 @@
 import { mayApprovePurchase } from "@/lib/purchase";
-import { notify } from "@/lib/notify";
+import { notifyPoPending } from "@/lib/notify";
 import { documentCode } from "@/lib/document";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
@@ -101,13 +101,14 @@ export const POST = handler(async (req: Request) => {
     entityId: po.id,
     meta: { outletId: po.outletId },
   });
-  await notify({
+  await notifyPoPending({
+    id: po.id,
+    code: po.code,
     outletId: po.outletId,
-    roles: [dc.region?.trim() ? "NETWORK_MANAGER" : "HQ_ADMIN"],
-    type: "PO_PENDING",
-    title: "ใบสั่งซื้อรออนุมัติ " + po.code,
-    refType: "PO",
-    refId: po.id,
+    dcName: dc.name,
+    region: dc.region,
+    totalCost,
+    itemCount: items.length,
   });
   return ok(po, 201);
 });

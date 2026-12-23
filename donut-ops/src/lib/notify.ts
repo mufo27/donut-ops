@@ -170,3 +170,184 @@ export async function notifyDispatched(
     refId: doNo,
   });
 }
+
+// สร้าง PO ใหม่ → แจ้งผู้อนุมัติตามเขต (DC ไม่มีเขต → ผู้บริหาร)
+export async function notifyPoPending(opts: {
+  id: string;
+  code: string;
+  outletId: string;
+  dcName?: string | null;
+  region?: string | null;
+  totalCost: number;
+  itemCount: number;
+}) {
+  const hasRegion = !!opts.region?.trim();
+  await notify({
+    outletId: opts.outletId,
+    roles: [hasRegion ? "NETWORK_MANAGER" : "EXECUTIVE"],
+    type: NotifType.PO_PENDING,
+    severity: Severity.WARN,
+    title: `ใบสั่งซื้อรออนุมัติ: ${opts.code}`,
+    body: `${opts.dcName ?? "ศูนย์กระจายสินค้า"} · ${opts.itemCount} รายการ · มูลค่า ${opts.totalCost.toLocaleString("th-TH", { maximumFractionDigits: 2 })} บาท`,
+    refType: "PO",
+    refId: opts.id,
+  });
+}
+
+// อนุมัติ PO แล้ว → แจ้งเจ้าหน้าที่ DC เพื่อรับเข้าสินค้า
+export async function notifyPoApproved(opts: {
+  id: string;
+  code: string;
+  outletId: string;
+  totalCost: number;
+}) {
+  await notify({
+    outletId: opts.outletId,
+    roles: ["DC_STAFF"],
+    type: NotifType.DO_PENDING,
+    severity: Severity.INFO,
+    title: `ใบสั่งซื้ออนุมัติแล้ว: ${opts.code}`,
+    body: `พร้อมรับเข้าสินค้าเป็นล็อต มูลค่า ${opts.totalCost.toLocaleString("th-TH", { maximumFractionDigits: 2 })} บาท`,
+    refType: "PO_APPROVED",
+    refId: "approved:" + opts.id,
+  });
+}
+
+// ผลการพิจารณา SR → แจ้งผู้จัดการร้านผู้ขอ
+export async function notifyStockRequestResult(opts: {
+  code: string;
+  outletId: string;
+  hubName?: string | null;
+  status: "CONVERTED" | "REJECTED";
+  dispatchCode?: string | null;
+}) {
+  const converted = opts.status === "CONVERTED";
+  await notify({
+    outletId: opts.outletId,
+    roles: ["STORE_MANAGER"],
+    type: NotifType.REPLENISH,
+    severity: converted ? Severity.INFO : Severity.WARN,
+    title: converted
+      ? `ใบขอสินค้าอนุมัติแล้ว: ${opts.code}`
+      : `ใบขอสินค้าถูกปฏิเสธ: ${opts.code}`,
+    body: converted
+      ? `${opts.hubName ?? "ศูนย์กระจายสินค้า"} แปลงเป็นใบส่ง ${opts.dispatchCode ?? ""} แล้ว`
+      : `${opts.hubName ?? "ศูนย์กระจายสินค้า"} ปฏิเสธคำขอนี้ กรุณาตรวจสอบ`,
+    refType: "SR_RESULT",
+    refId: "sr-res:" + opts.code,
+  });
+}
+
+// ระบบร่าง SR อัตโนมัติ → แจ้งผู้จัดการร้านเจ้าของสาขา
+export async function notifyAutoReplenishCreated(
+  srNo: string,
+  outletId: string,
+  totalQty: number,
+) {
+  await notify({
+    outletId,
+    roles: ["STORE_MANAGER"],
+    type: NotifType.REPLENISH,
+    severity: Severity.INFO,
+    title: `ระบบร่างใบขอสินค้าให้: ${srNo}`,
+    body: `สร้างจากกฎเติมสต๊อก รวม ${totalQty} ชิ้น รอ DC อนุมัติ`,
+    refType: "SR_AUTO",
+    refId: "sr-auto:" + srNo,
+  });
+}
+
+// ตรวจรับ DO แล้วมีส่วนต่าง (ขาด) → แจ้ง DC และผู้จัดการเขต
+export async function notifyDispatchVariance(opts: {
+  code: string;
+  fromHubId: string;
+  toOutletId: string;
+  toOutletName?: string | null;
+  itemCount: number;
+  totalShort: number;
+}) {
+  const body = `${opts.toOutletName ?? "สาขา"} รับขาด ${opts.itemCount} รายการ (รวม ${opts.totalShort} ชิ้น) บันทึกเป็นของเสียระหว่างขนส่งแล้ว`;
+  await Promise.all([
+    notify({
+      outletId: opts.fromHubId,
+      roles: ["DC_STAFF"],
+      type: NotifType.DO_PENDING,
+      severity: Severity.WARN,
+      title: `ตรวจรับไม่ครบ: ${opts.code}`,
+      body,
+      refType: "DO_VARIANCE",
+      refId: "do-var-dc:" + opts.code,
+    }),
+    notify({
+      outletId: opts.toOutletId,
+      roles: ["NETWORK_MANAGER"],
+      type: NotifType.DO_PENDING,
+      severity: Severity.WARN,
+      title: `ตรวจรับไม่ครบ: ${opts.code}`,
+      body,
+      refType: "DO_VARIANCE",
+      refId: "do-var-nm:" + opts.code,
+    }),
+  ]);
+}
+
+// พนักงานปิดกะเงินสด → แจ้งผู้จัดการร้านตรวจสอบ และแจ้งบัญชีเฉพาะกรณีมีผลต่าง
+export async function notifyShiftClosed(opts: {
+  id: string;
+  outletId: string;
+  outletName?: string | null;
+  cashierName?: string | null;
+  expected: number;
+  counted: number;
+  variance: number;
+}) {
+  const hasVariance = Math.abs(opts.variance) >= 0.01;
+  const code = opts.id.slice(-6);
+  const diffText = hasVariance
+    ? `ผลต่าง ${opts.variance > 0 ? "+" : ""}${opts.variance.toLocaleString("th-TH", { maximumFractionDigits: 2 })} บาท`
+    : "ยอดตรง";
+  await notify({
+    outletId: opts.outletId,
+    roles: ["STORE_MANAGER"],
+    type: NotifType.PO_PENDING,
+    severity: hasVariance ? Severity.WARN : Severity.INFO,
+    title: `กะเงินสดปิดแล้วรอตรวจสอบ: กะ ${code}`,
+    body: `${opts.cashierName ?? "พนักงาน"} · คาดไว้ ${opts.expected.toLocaleString("th-TH", { maximumFractionDigits: 2 })} บาท · นับได้ ${opts.counted.toLocaleString("th-TH", { maximumFractionDigits: 2 })} บาท (${diffText})`,
+    refType: "SHIFT_CLOSED",
+    refId: "shift:" + opts.id,
+  });
+  if (hasVariance) {
+    await notify({
+      outletId: opts.outletId,
+      roles: ["ACCOUNTANT"],
+      type: NotifType.PO_PENDING,
+      severity: Severity.WARN,
+      title: `กะเงินสดมีผลต่าง: กะ ${code}`,
+      body: `${opts.outletName ?? "สาขา"} · ${opts.cashierName ?? "พนักงาน"} · ${diffText}`,
+      refType: "SHIFT_VARIANCE",
+      refId: "shift-var:" + opts.id,
+    });
+  }
+}
+
+// งานนำเข้าข้อมูลล้มเหลวหรือสำเร็จบางส่วน → แจ้งผู้ดูแลระบบ
+export async function notifyImportIssue(opts: {
+  jobId: string;
+  fileName: string;
+  okRows: number;
+  errorRows: number;
+  status: "FAILED" | "PARTIAL";
+}) {
+  await notify({
+    outletId: null,
+    roles: ["HQ_ADMIN"],
+    type: NotifType.FORECAST,
+    severity: opts.status === "FAILED" ? Severity.CRITICAL : Severity.WARN,
+    title:
+      opts.status === "FAILED"
+        ? `นำเข้าข้อมูลล้มเหลว: ${opts.fileName}`
+        : `นำเข้าข้อมูลสำเร็จบางส่วน: ${opts.fileName}`,
+    body: `สำเร็จ ${opts.okRows} แถว · ผิดพลาด ${opts.errorRows} แถว`,
+    refType: "IMPORT",
+    refId: "import:" + opts.jobId,
+  });
+}

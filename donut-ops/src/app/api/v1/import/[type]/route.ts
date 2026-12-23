@@ -3,6 +3,7 @@ import ExcelJS from "exceljs";
 import { prisma } from "@/lib/prisma";
 import { handler, requirePerm, ApiError, ok } from "@/lib/api";
 import { audit } from "@/lib/audit";
+import { notifyImportIssue } from "@/lib/notify";
 
 function rowsToObjs(ws: ExcelJS.Worksheet) {
   const header: string[] = [];
@@ -103,6 +104,15 @@ export const POST = handler(async (req: Request) => {
     entity: "importJob",
     entityId: job.id,
   });
+  if (status === "FAILED" || status === "PARTIAL") {
+    await notifyImportIssue({
+      jobId: job.id,
+      fileName: file.name,
+      okRows,
+      errorRows: errors.length,
+      status,
+    });
+  }
   return ok(
     {
       jobId: job.id,
