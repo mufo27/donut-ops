@@ -1,7 +1,7 @@
 "use client";
 import { useSearchParams } from "next/navigation";
 import { PageHeader } from "@/components/PageHeader";
-import { Fragment, useState } from "react";
+import { useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -33,13 +33,14 @@ import {
   Plus,
   ClipboardList,
   ChevronRight,
-  ChevronDown,
   CheckCheck,
   XCircle,
   Trash2,
   Truck,
   CalendarClock,
   Boxes,
+  Eye,
+  User,
 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/client";
@@ -80,7 +81,7 @@ export default function StockRequestsPage() {
   const isHub = hasPerm(perms, "stockrequest.review");
 
   const [tab, setTab] = useState<"PENDING" | "ALL">(doc ? "ALL" : "PENDING");
-  const [expanded, setExpanded] = useState<string | null>(null);
+  const [detail, setDetail] = useState<any>(null);
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<any>({ items: [] });
   const [approve, setApprove] = useState<any>(null); // ใบที่กำลังอนุมัติ
@@ -105,7 +106,7 @@ export default function StockRequestsPage() {
     if (s.productId) stockByKey[`${s.outletId}:${s.productId}`] = s.qty;
   });
 
-  const colCount = 8 + (isHub || canCreate ? 1 : 0);
+  const colCount = 7 + (isHub || canCreate ? 1 : 0);
   const rows = (list ?? []) as any[];
   const shown =
     tab === "PENDING" ? rows.filter((r) => r.status === "PENDING") : rows;
@@ -255,64 +256,70 @@ export default function StockRequestsPage() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="w-8"></TableHead>
-              <TableHead>เลขที่</TableHead>
+              <TableHead className="whitespace-nowrap">เลขที่</TableHead>
               <TableHead>สาขาที่สั่ง</TableHead>
-              <TableHead>ผู้สั่ง</TableHead>
-              <TableHead className="text-right">จำนวนรวม</TableHead>
-              <TableHead>ต้องการรับ</TableHead>
-              <TableHead>สถานะ</TableHead>
-              <TableHead>สร้างเมื่อ</TableHead>
-              {isHub && <TableHead className="text-right">จัดการ</TableHead>}
-              {!isHub && canCreate && (
-                <TableHead className="text-right">จัดการ</TableHead>
+              <TableHead className="whitespace-nowrap">ผู้สั่ง</TableHead>
+              <TableHead className="text-right whitespace-nowrap">
+                จำนวนรวม
+              </TableHead>
+              <TableHead className="whitespace-nowrap">ต้องการรับ</TableHead>
+              <TableHead className="whitespace-nowrap">สถานะ</TableHead>
+              <TableHead className="whitespace-nowrap">สร้างเมื่อ</TableHead>
+              {(isHub || canCreate) && (
+                <TableHead className="text-right whitespace-nowrap">
+                  จัดการ
+                </TableHead>
               )}
             </TableRow>
           </TableHeader>
           <TableBody>
-            {pg.slice.map((r: any) => {
-              const isOpen = expanded === r.id;
-              return (
-                <Fragment key={r.id}>
-                  <TableRow
-                    className="cursor-pointer"
-                    onClick={() => setExpanded(isOpen ? null : r.id)}
+            {pg.slice.map((r: any) => (
+              <TableRow
+                key={r.id}
+                tabIndex={0}
+                className="cursor-pointer transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                onClick={() => setDetail(r)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setDetail(r);
+                  }
+                }}
+              >
+                <TableCell className="font-medium num whitespace-nowrap">
+                  {r.code}
+                </TableCell>
+                <TableCell className="font-medium">{r.outlet}</TableCell>
+                <TableCell className="text-muted-foreground text-xs whitespace-nowrap">
+                  {r.createdBy ?? "—"}
+                </TableCell>
+                <TableCell className="text-right num font-medium whitespace-nowrap">
+                  {fmt(r.qty)} ชิ้น
+                </TableCell>
+                <TableCell className="text-muted-foreground text-xs num whitespace-nowrap">
+                  {r.needByDate ? (
+                    <span className="inline-flex items-center gap-1">
+                      <CalendarClock className="h-3.5 w-3.5 shrink-0" />
+                      {dt(r.needByDate)}
+                    </span>
+                  ) : (
+                    "—"
+                  )}
+                </TableCell>
+                <TableCell className="whitespace-nowrap">
+                  <Badge variant={ST[r.status]?.v}>{ST[r.status]?.t}</Badge>
+                </TableCell>
+                <TableCell className="text-muted-foreground text-xs num whitespace-nowrap">
+                  {dt(r.createdAt)}
+                </TableCell>
+                {(isHub || canCreate) && (
+                  <TableCell
+                    className="text-right whitespace-nowrap"
+                    onClick={(e) => e.stopPropagation()}
                   >
-                    <TableCell>
-                      <ChevronRight
-                        className={`h-4 w-4 text-muted-foreground transition-transform ${isOpen ? "rotate-90" : ""}`}
-                      />
-                    </TableCell>
-                    <TableCell className="font-medium">{r.code}</TableCell>
-                    <TableCell>{r.outlet}</TableCell>
-                    <TableCell className="text-muted-foreground text-xs">
-                      {r.createdBy ?? "—"}
-                    </TableCell>
-                    <TableCell className="text-right num">
-                      {fmt(r.qty)} ชิ้น
-                    </TableCell>
-                    <TableCell className="text-muted-foreground text-xs">
-                      {r.needByDate ? (
-                        <span className="inline-flex items-center gap-1">
-                          <CalendarClock className="h-3.5 w-3.5" />
-                          {dt(r.needByDate)}
-                        </span>
-                      ) : (
-                        "—"
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant={ST[r.status]?.v}>{ST[r.status]?.t}</Badge>
-                    </TableCell>
-                    <TableCell className="text-muted-foreground text-xs">
-                      {dt(r.createdAt)}
-                    </TableCell>
-                    <TableCell
-                      className="text-right"
-                      onClick={(e) => e.stopPropagation()}
-                    >
+                    <div className="inline-flex items-center justify-end gap-1">
                       {r.status === "PENDING" && isHub && (
-                        <div className="inline-flex gap-1">
+                        <>
                           <Button size="sm" onClick={() => openApprove(r)}>
                             <CheckCheck /> อนุมัติเป็นใบส่ง
                           </Button>
@@ -332,7 +339,7 @@ export default function StockRequestsPage() {
                           >
                             <XCircle /> ปฏิเสธ
                           </Button>
-                        </div>
+                        </>
                       )}
                       {r.status === "PENDING" && !isHub && canCreate && (
                         <Button
@@ -351,68 +358,21 @@ export default function StockRequestsPage() {
                           <Trash2 className="h-4 w-4" /> ยกเลิก
                         </Button>
                       )}
-                    </TableCell>
-                  </TableRow>
-                  {isOpen && (
-                    <TableRow className="bg-muted/30 hover:bg-muted/30">
-                      <TableCell colSpan={colCount} className="py-3">
-                        <div className="px-2 space-y-2">
-                          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mb-2">
-                            รายการที่สั่ง · ถึง {r.hub}
-                          </p>
-                          <div className="flex flex-wrap gap-2">
-                            {r.items.map((i: any) => (
-                              <div
-                                key={i.productId}
-                                className="rounded-md border bg-card px-3 py-1.5 text-sm"
-                              >
-                                <span className="font-medium">{i.name}</span>
-                                <span className="text-muted-foreground">
-                                  {" "}
-                                  × {fmt(i.qty)}
-                                </span>
-                                {i.qtyApproved != null && (
-                                  <span className="text-success">
-                                    {" "}
-                                    → ส่ง {fmt(i.qtyApproved)}
-                                  </span>
-                                )}
-                              </div>
-                            ))}
-                          </div>
-                          <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-muted-foreground">
-                            <span>
-                              ผู้สั่ง:{" "}
-                              <b className="text-foreground">
-                                {r.createdBy ?? "—"}
-                              </b>{" "}
-                              · {dt(r.createdAt)}
-                            </span>
-                            {r.handledBy && (
-                              <span>
-                                {r.status === "REJECTED" ? "ผู้ปฏิเสธ" : "ผู้อนุมัติ"}:{" "}
-                                <b className="text-foreground">{r.handledBy}</b>
-                                {r.handledAt && ` · ${dt(r.handledAt)}`}
-                              </span>
-                            )}
-                            {r.dispatchCode && (
-                              <span>
-                                ใบส่งสินค้า:{" "}
-                                <b className="text-foreground">
-                                  {r.dispatchCode}
-                                </b>{" "}
-                                (ไปกดส่งที่เมนู “ส่งสินค้า”)
-                              </span>
-                            )}
-                            {r.note && <span>หมายเหตุ: {r.note}</span>}
-                          </div>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  )}
-                </Fragment>
-              );
-            })}
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="h-8 w-8 text-muted-foreground"
+                        title="ดูรายละเอียด"
+                        aria-label={`ดูรายละเอียด ${r.code}`}
+                        onClick={() => setDetail(r)}
+                      >
+                        <Eye className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </TableCell>
+                )}
+              </TableRow>
+            ))}
             {shown.length === 0 && (
               <TableRow>
                 <TableCell
@@ -446,6 +406,244 @@ export default function StockRequestsPage() {
           unit="ใบ"
         />
       </Card>
+
+      {/* รายละเอียดใบสั่งสินค้า */}
+      <Dialog open={!!detail} onOpenChange={(o) => !o && setDetail(null)}>
+        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+          {detail && (
+            <>
+              <DialogHeader className="pr-8">
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  <DialogTitle className="num text-xl">
+                    {detail.code}
+                  </DialogTitle>
+                  <Badge variant={ST[detail.status]?.v}>
+                    {ST[detail.status]?.t}
+                  </Badge>
+                </div>
+                <DialogDescription className="flex items-center gap-1.5 flex-wrap pt-0.5">
+                  <span className="font-medium text-foreground">
+                    {detail.outlet}
+                  </span>
+                  <span>→</span>
+                  <span>{detail.hub}</span>
+                </DialogDescription>
+              </DialogHeader>
+
+              {/* สรุปภาพรวม */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                <div className="rounded-lg border bg-muted/30 px-3.5 py-2.5">
+                  <p className="text-[11px] font-medium text-muted-foreground">
+                    จำนวนรายการ / ขอรวม
+                  </p>
+                  <p className="text-base font-semibold num mt-0.5">
+                    {fmt(detail.items?.length ?? 0)} รายการ · {fmt(detail.qty)}{" "}
+                    ชิ้น
+                  </p>
+                </div>
+                <div className="rounded-lg border bg-muted/30 px-3.5 py-2.5">
+                  <p className="text-[11px] font-medium text-muted-foreground">
+                    ต้องการรับภายใน
+                  </p>
+                  <p className="text-sm font-medium num mt-1">
+                    {detail.needByDate ? dt(detail.needByDate) : "ไม่ระบุ"}
+                  </p>
+                </div>
+                <div className="rounded-lg border bg-muted/30 px-3.5 py-2.5 col-span-2 sm:col-span-1">
+                  <p className="text-[11px] font-medium text-muted-foreground">
+                    ใบส่งสินค้าที่อ้างอิง
+                  </p>
+                  <p className="text-sm font-medium num mt-1 truncate">
+                    {detail.dispatchCode ?? "—"}
+                  </p>
+                </div>
+              </div>
+
+              {/* รายการที่สั่ง */}
+              <div className="space-y-2">
+                <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  รายการสินค้าที่สั่ง
+                </h4>
+                <div className="rounded-lg border overflow-hidden">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="bg-muted/40 hover:bg-muted/40">
+                        <TableHead>สินค้า</TableHead>
+                        <TableHead className="text-right w-28">
+                          จำนวนขอ (ชิ้น)
+                        </TableHead>
+                        <TableHead className="text-right w-28">
+                          อนุมัติส่ง
+                        </TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {[...(detail.items ?? [])]
+                        .sort((a: any, b: any) =>
+                          String(a.name ?? "").localeCompare(
+                            String(b.name ?? ""),
+                            "th",
+                          ),
+                        )
+                        .map((i: any) => (
+                          <TableRow key={i.productId}>
+                            <TableCell>
+                              <div className="font-medium text-sm">
+                                {i.name}
+                              </div>
+                              {i.sku && (
+                                <div className="text-xs text-muted-foreground num">
+                                  {i.sku}
+                                </div>
+                              )}
+                            </TableCell>
+                            <TableCell className="text-right num font-medium">
+                              {fmt(i.qty)}
+                            </TableCell>
+                            <TableCell
+                              className={`text-right num font-medium ${
+                                i.qtyApproved != null
+                                  ? "text-success"
+                                  : "text-muted-foreground"
+                              }`}
+                            >
+                              {i.qtyApproved != null ? fmt(i.qtyApproved) : "—"}
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      <TableRow className="bg-muted/20 hover:bg-muted/20 font-semibold">
+                        <TableCell>รวมทั้งหมด</TableCell>
+                        <TableCell className="text-right num">
+                          {fmt(detail.qty)}
+                        </TableCell>
+                        <TableCell className="text-right num text-success">
+                          {detail.items?.some((i: any) => i.qtyApproved != null)
+                            ? fmt(
+                                detail.items.reduce(
+                                  (s: number, i: any) =>
+                                    s + (i.qtyApproved ?? 0),
+                                  0,
+                                ),
+                              )
+                            : "—"}
+                        </TableCell>
+                      </TableRow>
+                    </TableBody>
+                  </Table>
+                </div>
+              </div>
+
+              {/* ผู้ดำเนินการ */}
+              <div className="grid sm:grid-cols-2 gap-2.5">
+                <div className="flex items-start gap-2.5 rounded-lg border px-3 py-2.5">
+                  <User className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-[11px] text-muted-foreground">ผู้สั่ง</p>
+                    <p className="text-sm font-medium truncate">
+                      {detail.createdBy ?? "—"}
+                    </p>
+                    <p className="text-xs text-muted-foreground num inline-flex items-center gap-1 mt-0.5">
+                      <CalendarClock className="h-3 w-3 shrink-0" />
+                      {dt(detail.createdAt)}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-start gap-2.5 rounded-lg border px-3 py-2.5">
+                  <CheckCheck className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-[11px] text-muted-foreground">
+                      {detail.status === "REJECTED" ? "ผู้ปฏิเสธ" : "ผู้อนุมัติ"}
+                    </p>
+                    <p className="text-sm font-medium truncate">
+                      {detail.handledBy ?? "รอดำเนินการ"}
+                    </p>
+                    {detail.handledAt && (
+                      <p className="text-xs text-muted-foreground num inline-flex items-center gap-1 mt-0.5">
+                        <CalendarClock className="h-3 w-3 shrink-0" />
+                        {dt(detail.handledAt)}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {detail.dispatchCode && (
+                <p className="text-xs text-muted-foreground">
+                  สร้างใบส่งสินค้าแล้ว:{" "}
+                  <b className="text-foreground num">{detail.dispatchCode}</b>{" "}
+                  (ไปกดส่งที่เมนู “ส่งสินค้า”)
+                </p>
+              )}
+
+              {detail.note && (
+                <div className="rounded-lg border bg-muted/30 px-3.5 py-2.5 text-sm">
+                  <span className="text-xs font-semibold text-muted-foreground block mb-0.5">
+                    หมายเหตุ
+                  </span>
+                  <span>{detail.note}</span>
+                </div>
+              )}
+
+              <DialogFooter className="gap-2 sm:gap-0">
+                <Button variant="outline" onClick={() => setDetail(null)}>
+                  ปิด
+                </Button>
+                {detail.status === "PENDING" && isHub && (
+                  <>
+                    <Button
+                      variant="outline"
+                      onClick={async () => {
+                        const ok = await confirm({
+                          title: "ปฏิเสธคำขอนี้?",
+                          description: `ใบสั่งสินค้า ${detail.code} จะถูกปฏิเสธและแจ้งกลับสาขา`,
+                          confirmText: "ปฏิเสธ",
+                          destructive: true,
+                        });
+                        if (ok) {
+                          const id = detail.id;
+                          setDetail(null);
+                          act.mutate({ id, action: "reject" });
+                        }
+                      }}
+                    >
+                      <XCircle /> ปฏิเสธ
+                    </Button>
+                    <Button
+                      onClick={() => {
+                        const target = detail;
+                        setDetail(null);
+                        openApprove(target);
+                      }}
+                    >
+                      <CheckCheck /> อนุมัติเป็นใบส่ง
+                    </Button>
+                  </>
+                )}
+                {detail.status === "PENDING" && !isHub && canCreate && (
+                  <Button
+                    variant="destructive"
+                    onClick={async () => {
+                      const ok = await confirm({
+                        title: "ยกเลิกใบสั่งสินค้านี้?",
+                        description: `ใบสั่งสินค้า ${detail.code} จะถูกยกเลิกและส่งไปศูนย์ไม่ได้แล้ว`,
+                        confirmText: "ยกเลิกใบสั่ง",
+                        destructive: true,
+                      });
+                      if (ok) {
+                        const id = detail.id;
+                        setDetail(null);
+                        act.mutate({ id, action: "cancel" });
+                      }
+                    }}
+                  >
+                    <Trash2 className="h-4 w-4" /> ยกเลิกใบสั่ง
+                  </Button>
+                )}
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* สร้างใบสั่งสินค้า */}
       <Dialog open={open && canCreate} onOpenChange={setOpen}>

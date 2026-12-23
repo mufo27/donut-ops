@@ -1,8 +1,9 @@
 "use client";
 import { PageHeader } from "@/components/PageHeader";
-import { Fragment, useState } from "react";
+import { useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import {
   Table,
@@ -13,13 +14,29 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Plus, Trash2, ChevronRight, CircleDot } from "lucide-react";
+import {
+  Plus,
+  Trash2,
+  CircleDot,
+  CalendarClock,
+  CreditCard,
+  User,
+  Store,
+} from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
 import { api } from "@/lib/client";
@@ -30,6 +47,16 @@ import { toast } from "sonner";
 import { usePagination, Pager } from "@/components/Pager";
 import { SearchInput, useSearch } from "@/components/Search";
 
+const PAY_LABEL: Record<string, string> = {
+  CASH: "เงินสด",
+  TRANSFER: "โอนเงิน",
+  CARD: "บัตร",
+};
+const SALE_ST: Record<string, { v: any; t: string }> = {
+  PAID: { v: "success", t: "ชำระแล้ว" },
+  VOIDED: { v: "destructive", t: "ยกเลิก" },
+};
+
 export default function WholesalePage() {
   const outlet = useOutlet();
   const qc = useQueryClient();
@@ -38,7 +65,7 @@ export default function WholesalePage() {
   const canWrite = hasPerm(perms, "wholesale.write");
   const [customerId, setCustomerId] = useState("");
   const [items, setItems] = useState<any[]>([{ productId: "", qty: 1 }]);
-  const [expanded, setExpanded] = useState<string | null>(null);
+  const [detail, setDetail] = useState<any>(null);
 
   const { data: customers } = useQuery({
     queryKey: ["customers"],
@@ -104,77 +131,50 @@ export default function WholesalePage() {
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead className="w-8"></TableHead>
-            <TableHead>เลขที่</TableHead>
+            <TableHead className="whitespace-nowrap">เลขที่</TableHead>
             <TableHead>ลูกค้า</TableHead>
-            <TableHead>สาขา</TableHead>
-            <TableHead>ผู้ขาย</TableHead>
-            <TableHead className="text-right">มูลค่า</TableHead>
-            <TableHead>วันที่</TableHead>
+            <TableHead className="whitespace-nowrap">สาขา</TableHead>
+            <TableHead className="whitespace-nowrap">ผู้ขาย</TableHead>
+            <TableHead className="text-right whitespace-nowrap">มูลค่า</TableHead>
+            <TableHead className="whitespace-nowrap">วันที่</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
-          {pg.slice.map((o: any) => {
-            const isOpen = expanded === o.id;
-            return (
-              <Fragment key={o.id}>
-                <TableRow
-                  className="cursor-pointer"
-                  onClick={() => setExpanded(isOpen ? null : o.id)}
-                >
-                  <TableCell>
-                    <ChevronRight
-                      className={`h-4 w-4 text-muted-foreground transition-transform ${isOpen ? "rotate-90" : ""}`}
-                    />
-                  </TableCell>
-                  <TableCell className="font-medium">{o.code}</TableCell>
-                  <TableCell>{o.customer ?? "—"}</TableCell>
-                  <TableCell className="text-muted-foreground text-xs">
-                    {o.outlet}
-                  </TableCell>
-                  <TableCell className="text-muted-foreground text-xs">
-                    {o.cashier ?? "—"}
-                  </TableCell>
-                  <TableCell className="text-right num">
-                    {bath(o.total)}
-                  </TableCell>
-                  <TableCell className="text-muted-foreground text-xs">
-                    {dt(o.createdAt)}
-                  </TableCell>
-                </TableRow>
-                {isOpen && (
-                  <TableRow className="bg-muted/30 hover:bg-muted/30">
-                    <TableCell colSpan={7} className="py-3">
-                      <div className="px-2 space-y-2">
-                        <div className="flex flex-wrap gap-2">
-                          {(o.itemDetail ?? []).map((i: any, x: number) => (
-                            <div
-                              key={x}
-                              className="rounded-md border bg-card px-3 py-1.5 text-sm"
-                            >
-                              <span className="font-medium">{i.name}</span>
-                              <span className="text-muted-foreground">
-                                {" "}
-                                × {fmt(i.qty)} @ {bath(i.unitPrice)}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-                        <p className="text-xs text-muted-foreground">
-                          ชำระ: {o.paymentMethod} · สถานะ: {o.status}
-                          {o.discount > 0 && ` · ส่วนลด ${bath(o.discount)}`}
-                        </p>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                )}
-              </Fragment>
-            );
-          })}
+          {pg.slice.map((o: any) => (
+            <TableRow
+              key={o.id}
+              tabIndex={0}
+              className="cursor-pointer transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+              onClick={() => setDetail(o)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  setDetail(o);
+                }
+              }}
+            >
+              <TableCell className="font-medium num whitespace-nowrap">
+                {o.code}
+              </TableCell>
+              <TableCell className="font-medium">{o.customer ?? "—"}</TableCell>
+              <TableCell className="text-muted-foreground text-xs whitespace-nowrap">
+                {o.outlet}
+              </TableCell>
+              <TableCell className="text-muted-foreground text-xs whitespace-nowrap">
+                {o.cashier ?? "—"}
+              </TableCell>
+              <TableCell className="text-right num font-medium whitespace-nowrap">
+                {bath(o.total)}
+              </TableCell>
+              <TableCell className="text-muted-foreground text-xs num whitespace-nowrap">
+                {dt(o.createdAt)}
+              </TableCell>
+            </TableRow>
+          ))}
           {rows.length === 0 && (
             <TableRow>
               <TableCell
-                colSpan={7}
+                colSpan={6}
                 className="text-center text-muted-foreground py-10"
               >
                 <CircleDot className="mx-auto mb-2 h-6 w-6 opacity-40" />
@@ -185,7 +185,7 @@ export default function WholesalePage() {
           {rows.length > 0 && search.rows.length === 0 && (
             <TableRow>
               <TableCell
-                colSpan={7}
+                colSpan={6}
                 className="text-center text-muted-foreground py-10"
               >
                 ไม่พบข้อมูลที่ตรงกับคำว่า “{search.q}”
@@ -201,6 +201,142 @@ export default function WholesalePage() {
         onPage={pg.setPage}
         unit="ใบ"
       />
+      <Dialog open={!!detail} onOpenChange={(o) => !o && setDetail(null)}>
+        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
+          {detail && (
+            <>
+              <DialogHeader className="pr-8">
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  <DialogTitle className="num text-xl">
+                    {detail.code}
+                  </DialogTitle>
+                  <Badge variant={SALE_ST[detail.status]?.v ?? "muted"}>
+                    {SALE_ST[detail.status]?.t ?? detail.status}
+                  </Badge>
+                </div>
+                <DialogDescription className="pt-0.5">
+                  ลูกค้า:{" "}
+                  <span className="font-medium text-foreground">
+                    {detail.customer ?? "—"}
+                  </span>
+                </DialogDescription>
+              </DialogHeader>
+
+              {/* ข้อมูลหลัก */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="flex items-start gap-2.5 rounded-lg border bg-muted/30 px-3 py-2.5">
+                  <Store className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-[11px] text-muted-foreground">สาขา</p>
+                    <p className="text-sm font-medium truncate">
+                      {detail.outlet ?? "—"}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-start gap-2.5 rounded-lg border bg-muted/30 px-3 py-2.5">
+                  <User className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-[11px] text-muted-foreground">ผู้ขาย</p>
+                    <p className="text-sm font-medium truncate">
+                      {detail.cashier ?? "—"}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-start gap-2.5 rounded-lg border bg-muted/30 px-3 py-2.5">
+                  <CreditCard className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-[11px] text-muted-foreground">
+                      วิธีชำระ / วันที่
+                    </p>
+                    <p className="text-sm font-medium">
+                      {PAY_LABEL[detail.paymentMethod] ?? detail.paymentMethod}
+                    </p>
+                    <p className="text-xs text-muted-foreground num inline-flex items-center gap-1 mt-0.5">
+                      <CalendarClock className="h-3 w-3 shrink-0" />
+                      {dt(detail.createdAt)}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* รายการสินค้า */}
+              <div className="space-y-2">
+                <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  รายการสินค้า
+                </h4>
+                <div className="rounded-lg border overflow-hidden">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="bg-muted/40 hover:bg-muted/40">
+                        <TableHead>สินค้า</TableHead>
+                        <TableHead className="text-right w-24">จำนวน</TableHead>
+                        <TableHead className="text-right w-28">
+                          ราคา/ชิ้น
+                        </TableHead>
+                        <TableHead className="text-right w-28">รวม</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {[...(detail.itemDetail ?? [])]
+                        .sort((a: any, b: any) =>
+                          String(a.name ?? "").localeCompare(
+                            String(b.name ?? ""),
+                            "th",
+                          ),
+                        )
+                        .map((i: any, x: number) => (
+                          <TableRow key={x}>
+                            <TableCell className="font-medium text-sm">
+                              {i.name}
+                            </TableCell>
+                            <TableCell className="text-right num">
+                              {fmt(i.qty)}
+                            </TableCell>
+                            <TableCell className="text-right num text-muted-foreground">
+                              {bath(i.unitPrice)}
+                            </TableCell>
+                            <TableCell className="text-right num font-medium">
+                              {bath(Number(i.qty) * Number(i.unitPrice))}
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              </div>
+
+              {/* สรุปยอดเงิน */}
+              <div className="rounded-lg border bg-muted/20 px-4 py-3 space-y-1.5 text-sm">
+                <div className="flex justify-between text-muted-foreground">
+                  <span>ยอดรวมสินค้า</span>
+                  <span className="num">
+                    {bath(detail.subtotal ?? detail.total)}
+                  </span>
+                </div>
+                {detail.discount > 0 && (
+                  <div className="flex justify-between text-destructive">
+                    <span>
+                      ส่วนลด
+                      {detail.promoApplied ? ` (${detail.promoApplied})` : ""}
+                    </span>
+                    <span className="num">-{bath(detail.discount)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between border-t pt-2 font-semibold text-base">
+                  <span>ยอดสุทธิ</span>
+                  <span className="num">{bath(detail.total)}</span>
+                </div>
+              </div>
+
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setDetail(null)}>
+                  ปิด
+                </Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 
