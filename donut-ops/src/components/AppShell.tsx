@@ -203,7 +203,22 @@ export default function AppShell({
           </span>
           <span className="font-semibold tracking-tight">BranchFlow</span>
         </div>
-        {isExecutive ? null : canSwitch ? (
+        {isExecutive ? (
+          <div className="mt-4 flex w-full items-center gap-2.5 rounded-lg border p-2">
+            <span className="grid h-6 w-6 place-items-center rounded-md bg-muted text-muted-foreground">
+              <Globe className="h-3.5 w-3.5" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[13px] font-medium leading-tight">
+                ภาพรวมทั้งเครือข่าย
+              </span>
+              <span className="block truncate text-[11px] text-muted-foreground">
+                ระดับผู้บริหาร
+              </span>
+            </span>
+            <CircleDot className="h-3.5 w-3.5 text-muted-foreground/60" />
+          </div>
+        ) : canSwitch ? (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button className="mt-4 flex w-full items-center gap-2.5 rounded-lg border p-2 text-left hover:bg-muted transition-colors">
