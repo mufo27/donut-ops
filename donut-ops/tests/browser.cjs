@@ -71,6 +71,35 @@ module.exports = async function browserChecks(base, signIn) {
       .locator("button:enabled")
       .filter({ hasText: /^รับเงิน$/ })
       .waitFor();
+    await button("พักบิล").click();
+    await button("เรียกบิลคืน").click();
+    const cash = page.getByPlaceholder(/เงินรับ/);
+    await cash.fill("0");
+    assert.ok(await pay.isDisabled());
+    await cash.fill("10000");
+    await page.getByText(/^เงินทอน/).waitFor();
+    const scan = page.getByPlaceholder("สแกนบาร์โค้ด + Enter");
+    for (let n = 0; n < 2; n++) {
+      const scanned = page.waitForResponse((r) =>
+        r.url().includes("products/lookup"),
+      );
+      await scan.fill("8850000000003");
+      await scan.press("Enter");
+      assert.equal((await scanned).status(), 200);
+    }
+    await page
+      .locator("button:enabled")
+      .filter({ hasText: /^รับเงิน$/ })
+      .waitFor();
+    assert.equal(await page.getByRole("dialog").count(), 0);
+    await pay.click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "รับเงิน" })
+      .click();
+    await page.getByText(/^ใบเสร็จ INV/).waitFor();
+    await page.screenshot({ path: "docs/receipt.png" });
+    await page.keyboard.press("Escape");
     await page.getByPlaceholder("ค้นหาเมนู").fill("ไม่มีสินค้านี้ในระบบ");
     await page.getByText("ไม่พบสินค้า", { exact: true }).waitFor();
     await context.setOffline(true);

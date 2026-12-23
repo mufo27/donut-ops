@@ -271,7 +271,7 @@ export default function StockPage() {
                     </TableCell>
                     <TableCell className="font-medium">{l.name}</TableCell>
                     <TableCell className="font-mono text-xs">
-                      {l.lotCode}
+                      {l.lotCode} {l.pickFirst && <Badge>หยิบก่อน</Badge>}
                     </TableCell>
                     <TableCell className="text-muted-foreground">
                       {l.expiryDate}
@@ -281,7 +281,7 @@ export default function StockPage() {
                         variant={
                           l.expired || l.daysLeft < 3
                             ? "destructive"
-                            : l.daysLeft < 7
+                            : l.daysLeft <= 5
                               ? "warning"
                               : "muted"
                         }
@@ -403,7 +403,7 @@ export default function StockPage() {
       <Dialog open={!!adj} onOpenChange={(o) => !o && setAdj(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>ปรับสต๊อก: {adj?.name}</DialogTitle>
+            <DialogTitle>ตรวจนับและปรับสต๊อก · {adj?.name}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div>
@@ -441,7 +441,7 @@ export default function StockPage() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="set">ตั้งจำนวนจริง (stocktake)</SelectItem>
+                  <SelectItem value="set">ตรวจนับและตั้งจำนวนจริง</SelectItem>
                   <SelectItem value="delta">เพิ่ม/ลด</SelectItem>
                 </SelectContent>
               </Select>

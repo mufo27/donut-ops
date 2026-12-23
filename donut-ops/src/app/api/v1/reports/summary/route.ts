@@ -68,7 +68,10 @@ export const GET = handler(async (req: Request) => {
   let inventoryValue = 0;
   const lim = Date.now() + 5 * 86400000;
   const expiring = lotRows
-    .filter((l) => l.expiryDate.getTime() <= lim)
+    .filter(
+      (l) =>
+        l.expiryDate.getTime() > Date.now() && l.expiryDate.getTime() <= lim,
+    )
     .map((l) => ({
       name: l.product.name,
       lotCode: l.lotCode,
@@ -84,10 +87,12 @@ export const GET = handler(async (req: Request) => {
     where: { active: true, ...filter },
     include: { product: { select: { name: true } } },
   });
-  const stockRows = await prisma.stock.findMany({ where: filter });
-  const stockMap = new Map(
-    stockRows.map((s) => [`${s.outletId}:${s.productId}`, num(s.qty)]),
-  );
+  const stockMap = new Map<string, number>();
+  for (const lot of lotRows)
+    if (lot.expiryDate.getTime() > Date.now()) {
+      const key = lot.outletId + ":" + lot.productId;
+      stockMap.set(key, (stockMap.get(key) ?? 0) + num(lot.qty));
+    }
   const lowStock = rules
     .filter(
       (r) =>

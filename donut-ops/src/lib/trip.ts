@@ -95,7 +95,7 @@ export async function completeTrip(tripId: string, userId: string) {
       422,
     );
   await prisma.deliveryTrip.update({
-    where: { id: tripId },
+    where: { id: tripId, status: "DEPARTED" },
     data: { status: "COMPLETED", completedAt: new Date() },
   });
   return { completed: true };

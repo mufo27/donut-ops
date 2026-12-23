@@ -1,0 +1,101 @@
+import { prisma } from "@/lib/prisma";
+import { soldCost, cogsMap } from "@/lib/calc";
+import { outletFilter } from "@/lib/scope";
+import type { Session } from "next-auth";
+import { ApiError } from "@/lib/api";
+
+export function thaiStart(now = new Date()) {
+  return new Date(
+    new Date(now.getTime() + 25200000).toISOString().slice(0, 10) +
+      "T00:00:00+07:00",
+  );
+}
+export async function financialRows(
+  user: Session["user"],
+  outletId: string | undefined,
+  from: Date,
+  to: Date,
+) {
+  if (!user.permissions.includes("finance.read"))
+    throw new ApiError("FORBIDDEN", "ไม่มีสิทธิ์ดูต้นทุน", 403);
+  if (
+    !Number.isFinite(from.getTime()) ||
+    !Number.isFinite(to.getTime()) ||
+    from > to
+  )
+    throw new ApiError("VALIDATION", "ช่วงวันที่ไม่ถูกต้อง", 422);
+  const filter = outletFilter(user, outletId);
+  const range = { gte: from, lte: to };
+  const [outlets, orders, waste, expenses, shifts, prices] = await Promise.all([
+    prisma.outlet.findMany({
+      where: { id: filter.outletId },
+      select: { id: true, name: true },
+      orderBy: { code: "asc" },
+    }),
+    prisma.saleOrder.findMany({
+      where: { ...filter, createdAt: range },
+      include: { items: true },
+    }),
+    prisma.wasteLog.groupBy({
+      by: ["outletId"],
+      where: { ...filter, createdAt: range },
+      _sum: { cost: true },
+    }),
+    prisma.expense.groupBy({
+      by: ["outletId"],
+      where: { ...filter, date: range },
+      _sum: { amount: true },
+    }),
+    user.permissions.includes("shift.read")
+      ? prisma.cashShift.findMany({
+          where: { ...filter, closedAt: range },
+          select: { outletId: true, expected: true, counted: true },
+        })
+      : [],
+    cogsMap(),
+  ]);
+  const rows = outlets.map((o) => ({
+    id: o.id,
+    name: o.name,
+    CASH: 0,
+    TRANSFER: 0,
+    CARD: 0,
+    wholesale: 0,
+    revenue: 0,
+    voided: 0,
+    cost: 0,
+    waste: 0,
+    expenses: 0,
+    variance: user.permissions.includes("shift.read") ? 0 : null,
+    profit: 0,
+  }));
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  for (const sale of orders) {
+    const r = byId.get(sale.outletId)!;
+    if (sale.status === "VOID") {
+      r.voided += Number(sale.total);
+      continue;
+    }
+    if (sale.status !== "PAID") continue;
+    r[sale.paymentMethod] += Number(sale.total);
+    r.revenue += Number(sale.total);
+    if (sale.orderType === "WHOLESALE") r.wholesale += Number(sale.total);
+    for (const item of sale.items) r.cost += soldCost(item, prices);
+  }
+  for (const w of waste) byId.get(w.outletId)!.waste = Number(w._sum.cost);
+  for (const e of expenses)
+    byId.get(e.outletId)!.expenses = Number(e._sum.amount);
+  for (const s of shifts) {
+    const r = byId.get(s.outletId)!;
+    r.variance = Number(r.variance) + Number(s.counted) - Number(s.expected);
+  }
+  for (const r of rows) r.profit = r.revenue - r.cost - r.waste - r.expenses;
+  return rows.map(({ id, ...r }) =>
+    Object.fromEntries(
+      Object.entries(r).map(([k, v]) => [
+        k,
+        typeof v === "number" ? Number(v.toFixed(2)) : v,
+      ]),
+    ),
+  );
+}

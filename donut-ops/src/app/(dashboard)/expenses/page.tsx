@@ -1,4 +1,5 @@
 "use client";
+import { FinanceTable } from "@/components/FinanceTable";
 import { PageHeader } from "@/components/PageHeader";
 import { useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
@@ -121,6 +122,9 @@ export default function ExpensesPage() {
 
   return (
     <div className="space-y-5">
+      <FinanceTable
+        period={outlet ? "?outletId=" + encodeURIComponent(outlet) : ""}
+      />
       <div className="flex items-end justify-between gap-4 flex-wrap">
         <div>
           <PageHeader />

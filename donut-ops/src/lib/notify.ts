@@ -66,7 +66,7 @@ function stockAlertRoles(outletType?: OutletType) {
     : ["STORE_MANAGER", "NETWORK_MANAGER", "HQ_ADMIN"];
 }
 
-export async function scanStockAlerts(withinDays = 3) {
+export async function scanStockAlerts(withinDays = 5) {
   // ใกล้หมดอายุ: สแกนราย lot
   const lim = Date.now() + withinDays * 86400000;
   const lots = await prisma.stockLot.findMany({

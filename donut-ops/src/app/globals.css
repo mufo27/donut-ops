@@ -109,3 +109,21 @@
 .relative.overflow-auto:has(> table.data-grid) {
   max-height: 60vh;
 }
+
+@media print {
+  body:has(#receipt) * {
+    visibility: hidden;
+  }
+  #receipt,
+  #receipt * {
+    visibility: visible !important;
+    color: black !important;
+  }
+  [role="dialog"]:has(#receipt) {
+    position: absolute;
+    inset: 0;
+    transform: none;
+    overflow: visible;
+    max-height: none;
+  }
+}

@@ -28,7 +28,16 @@ export const GET = handler(
   async (_req: Request, { params }: { params: { id: string } }) => {
     const user = await requirePerm("trip.read");
     const trip = await loadTrip(params.id);
-    assertScope(user, trip.dcId);
+    if (
+      user.roleName === "STORE_MANAGER" ||
+      user.roleName === "NETWORK_MANAGER"
+    ) {
+      trip.dispatches = trip.dispatches.filter((d) =>
+        user.scopeOutlets?.includes(d.toOutletId),
+      );
+      if (!trip.dispatches.length)
+        throw new ApiError("OUT_OF_SCOPE", "ไม่มีสิทธิ์ดูรอบส่งนี้", 403);
+    } else assertScope(user, trip.dcId);
     return ok({
       ...trip,
       scheduledDate: trip.scheduledDate.toISOString().slice(0, 10),

@@ -11,11 +11,13 @@ export const GET = handler(async (req: Request) => {
   const status = url.searchParams.get("status") || undefined;
   const outletId = url.searchParams.get("outletId") || undefined;
   const where: any = { ...(status ? { status } : {}) };
-  if (user.scopeOutlets) where.dcId = { in: user.scopeOutlets };
-  // location: แสดงเฉพาะรอบส่งของศูนย์กระจายสินค้าที่เลือก
-  if (outletId) {
-    assertScope(user, outletId);
-    where.dcId = outletId;
+  if (outletId) assertScope(user, outletId);
+  const ids = outletId ? [outletId] : user.scopeOutlets;
+  const inbound =
+    user.roleName === "STORE_MANAGER" || user.roleName === "NETWORK_MANAGER";
+  if (ids) {
+    if (inbound) where.dispatches = { some: { toOutletId: { in: ids } } };
+    else where.dcId = { in: ids };
   }
   const rows = await prisma.deliveryTrip.findMany({
     where,
@@ -23,6 +25,7 @@ export const GET = handler(async (req: Request) => {
       dc: { select: { name: true } },
       creator: { select: { name: true } },
       dispatches: {
+        where: inbound && ids ? { toOutletId: { in: ids } } : undefined,
         select: {
           id: true,
           code: true,

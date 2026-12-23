@@ -1,3 +1,5 @@
+import { financialRows, thaiStart } from "@/lib/finance";
+import { financeColumns } from "@/lib/financeColumns";
 import { NextResponse } from "next/server";
 import ExcelJS from "exceljs";
 import { prisma } from "@/lib/prisma";
@@ -8,9 +10,7 @@ import { outletFilter } from "@/lib/scope";
 export const POST = handler(async (req: Request) => {
   const user = await requirePerm("report.export");
   const body = await req.json().catch(() => ({}));
-  const from = body.from
-    ? new Date(body.from)
-    : new Date(new Date().setHours(0, 0, 0, 0));
+  const from = body.from ? new Date(body.from) : thaiStart();
   const to = body.to ? new Date(body.to) : new Date();
   // กรองตามสิทธิ์ผู้ใช้ — เดิม export ได้ข้อมูลทั้งเครือข่ายแม้ scope แค่โซน/ร้านเดียว
   const filter = outletFilter(user, body.outletId || undefined);
@@ -76,7 +76,7 @@ export const POST = handler(async (req: Request) => {
       waste: +wv.toFixed(2),
     });
   }
-  // ชีทล็อตใกล้หมดอายุ (ภายใน 7 วัน รวมหมดอายุแล้ว) — มูลค่าตามต้นทุน lot จริง
+  // ชีทล็อตใกล้หมดอายุ (ภายใน 5 วัน) — มูลค่าตามต้นทุน lot จริง
   const ws3 = wb.addWorksheet("ล็อตใกล้หมดอายุ");
   ws3.columns = [
     { header: "สาขา", key: "outlet", width: 24 },
@@ -90,7 +90,7 @@ export const POST = handler(async (req: Request) => {
   const expLots = await prisma.stockLot.findMany({
     where: {
       qty: { gt: 0 },
-      expiryDate: { lte: new Date(Date.now() + 7 * 86400000) },
+      expiryDate: { gt: new Date(), lte: new Date(Date.now() + 5 * 86400000) },
       ...filter,
     },
     include: {
@@ -110,6 +110,15 @@ export const POST = handler(async (req: Request) => {
       value: +(num(l.qty) * num(l.unitCost)).toFixed(2),
     });
   }
+  const finance = wb.addWorksheet("กระทบยอด");
+  finance.columns = Object.entries(financeColumns).map(([key, header]) => ({
+    key,
+    header,
+    width: 22,
+  }));
+  finance.addRows(
+    await financialRows(user, body.outletId || undefined, from, to),
+  );
   const buf = await wb.xlsx.writeBuffer();
   return new NextResponse(buf as any, {
     headers: {

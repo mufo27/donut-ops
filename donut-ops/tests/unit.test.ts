@@ -67,3 +67,21 @@ test("FEFO skips expired stock and splits eligible lots", async () => {
   );
   await assert.rejects(pickFefo(db, key, 9), { code: "LOT_EXPIRED" });
 });
+
+test("Thai midnight and five-day expiry boundaries", () => {
+  const now = Date.parse("2026-12-23T00:00:00+07:00");
+  const result = lotBalances(
+    [-1, 0, 1, 5 * 86400000, 5 * 86400000 + 1].map((ms) => ({
+      outletId: "a",
+      productId: "b",
+      expiryDate: new Date(now + ms),
+      qty: 1,
+    })),
+    now,
+  );
+  assert.deepEqual(result.get("a:b"), {
+    available: 3,
+    expiring: 2,
+    expired: 2,
+  });
+});

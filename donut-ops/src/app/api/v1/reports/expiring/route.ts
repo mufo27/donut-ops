@@ -6,7 +6,7 @@ import { outletFilter } from "@/lib/scope";
 export const GET = handler(async (req: Request) => {
   const user = await requirePerm("cost.read");
   const url = new URL(req.url);
-  const days = Number(url.searchParams.get("days") ?? 7);
+  const days = Number(url.searchParams.get("days") ?? 5);
   const filter = outletFilter(
     user,
     url.searchParams.get("outletId") || undefined,
@@ -14,7 +14,10 @@ export const GET = handler(async (req: Request) => {
   const lots = await prisma.stockLot.findMany({
     where: {
       qty: { gt: 0 },
-      expiryDate: { lte: new Date(Date.now() + days * 86400000) },
+      expiryDate: {
+        gt: new Date(),
+        lte: new Date(Date.now() + days * 86400000),
+      },
       ...filter,
     },
     include: {

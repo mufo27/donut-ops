@@ -1,4 +1,5 @@
 "use client";
+import { FinanceTable } from "@/components/FinanceTable";
 import { useQueryStatus } from "@/components/QueryStatus";
 import { WorkQueue } from "@/components/WorkQueue";
 import { PageHeader } from "@/components/PageHeader";
@@ -503,6 +504,7 @@ function RoleDashboard({ role }: { role: string }) {
         )}
       </div>
 
+      {role === "ACCOUNTANT" && <FinanceTable period={period} />}
       {/* branches (roles that see network) */}
       {hasPerm(perms, "finance.read") && branches.length > 1 && (
         <BranchTable

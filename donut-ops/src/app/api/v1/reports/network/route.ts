@@ -44,7 +44,7 @@ export const GET = handler(async (req: Request) => {
         qty: { gt: 0 },
         expiryDate: {
           gt: new Date(),
-          lte: new Date(Date.now() + 7 * 86400000),
+          lte: new Date(Date.now() + 5 * 86400000),
         },
         ...ofilter,
       },

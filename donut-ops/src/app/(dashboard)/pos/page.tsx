@@ -1,4 +1,5 @@
 "use client";
+import { ReceiptHistory } from "@/components/ReceiptHistory";
 import { useQueryStatus } from "@/components/QueryStatus";
 import { getOutlet } from "@/lib/outletStore";
 import { CashPanel } from "@/components/CashPanel";
@@ -43,6 +44,11 @@ export default function PosPage() {
     if (outlet)
       setCarts((prev) => ({ ...prev, [outlet]: change(prev[outlet] ?? {}) }));
   };
+  const [held, hold] = useState<Record<string, Cart>>({});
+  const [receipt, selectReceipt] = useState("");
+  const [category, filterCategory] = useState("");
+  const [cash, setCash] = useState<Record<string, string>>({});
+  const tender = outlet ? (cash[outlet] ?? "") : "";
   const [method, setMethod] = useState("CASH");
 
   const productsQuery = useQuery({
@@ -83,7 +89,10 @@ export default function PosPage() {
     return m;
   }, [stock]);
   const list = (products ?? []).filter(
-    (p: any) => p.active !== false && p.name.includes(q),
+    (p: any) =>
+      p.active !== false &&
+      (!category || p.categoryId === category) &&
+      p.name.includes(q),
   );
   const items = Object.values(cart);
   const preview = previewQuery.data;
@@ -110,6 +119,7 @@ export default function PosPage() {
     !!shift?.active &&
     ready &&
     !shortage &&
+    (method !== "CASH" || !tender || Number(tender) >= total) &&
     !health.blocked &&
     !health.refreshing &&
     !promotion.blocked;
@@ -141,6 +151,9 @@ export default function PosPage() {
     },
     onSuccess: (r: any) => {
       requests.current.delete(key);
+      qc.invalidateQueries({ queryKey: ["receipts"] });
+      selectReceipt(r.code);
+      if (outlet) setCash((old) => ({ ...old, [outlet]: "" }));
       qc.invalidateQueries({ queryKey: ["shifts"] });
       toast.success(`ขายสำเร็จ ${r.code} · ${bath(r.total)}`);
       setCart(() => ({}));
@@ -157,13 +170,13 @@ export default function PosPage() {
   const scanBarcode = async () => {
     const code = barcode.trim();
     if (!code) return;
+    setBarcode("");
     try {
       const p = await api(
         `/products/lookup?barcode=${encodeURIComponent(code)}`,
       );
       if (getOutlet() !== outlet) return;
       add(p);
-      setBarcode("");
     } catch (e: any) {
       toast.error(e.message || "ไม่พบสินค้าจาก barcode นี้");
     }
@@ -208,9 +221,34 @@ export default function PosPage() {
     <div className="grid lg:grid-cols-12 gap-4">
       {health.notice && <div className="col-span-full">{health.notice}</div>}
       {outlet && <CashPanel key={outlet} outletId={outlet} data={shift} />}
+      <ReceiptHistory
+        key={"receipts-" + outlet}
+        outletId={outlet}
+        code={receipt}
+        select={selectReceipt}
+      />
       <Card className="lg:col-span-8">
         <div className="flex items-center justify-between border-b px-5 py-3.5 gap-3 flex-wrap">
-          <div className="font-semibold text-sm">ขาย / POS</div>
+          <select
+            aria-label="หมวดสินค้า"
+            className="border rounded-lg bg-card p-2 text-sm"
+            value={category}
+            onChange={(e) => filterCategory(e.target.value)}
+          >
+            <option value="">ทุกหมวดสินค้า</option>
+            {Array.from(
+              new Map<string, string>(
+                (products ?? []).map((p: any) => [
+                  p.categoryId,
+                  p.category?.name,
+                ]),
+              ).entries(),
+            ).map(([id, name]) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </select>
           <div className="relative w-48">
             <ScanBarcode className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
             <Input
@@ -248,6 +286,13 @@ export default function PosPage() {
                   onClick={() => add(p)}
                   className="group text-left rounded-xl border bg-card p-3.5 hover:border-foreground/30 hover:shadow-sm transition-all"
                 >
+                  {p.image && (
+                    <img
+                      className="rounded-lg object-cover w-full h-24 mb-2"
+                      alt=""
+                      src={p.image}
+                    />
+                  )}
                   <div className="text-sm font-medium leading-tight">
                     {p.name}
                   </div>
@@ -266,10 +311,38 @@ export default function PosPage() {
         </CardContent>
       </Card>
 
-      <Card className="lg:col-span-4 self-start">
+      <button
+        className="lg:hidden sticky bottom-0 z-10 bg-primary text-primary-foreground rounded-lg p-3"
+        onClick={() => document.getElementById("cart")?.scrollIntoView()}
+      >
+        ตะกร้า {items.length} รายการ · {ready ? bath(total) : "—"}
+      </button>
+      <Card
+        id="cart"
+        className="lg:col-span-4 self-start lg:sticky lg:top-3 lg:max-h-[80vh] lg:overflow-auto"
+      >
         <div className="flex items-center gap-2 border-b px-5 py-3.5">
           <ShoppingCart className="h-4 w-4" />
           <span className="font-semibold text-sm">ตะกร้า</span>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={checkout.isPending || (!items.length && !held[outlet])}
+            onClick={() => {
+              const old = held[outlet];
+              hold((prev) => {
+                const next = { ...prev };
+                if (items.length) next[outlet] = cart;
+                else delete next[outlet];
+                return next;
+              });
+              setCart(() => old ?? {});
+              setCash((prev) => ({ ...prev, [outlet]: "" }));
+              qc.invalidateQueries({ queryKey: ["promo-preview"] });
+            }}
+          >
+            {held[outlet] ? (items.length ? "สลับบิล" : "เรียกบิลคืน") : "พักบิล"}
+          </Button>
           {items.length > 0 && (
             <Badge variant="secondary" className="ml-auto">
               {items.length}
@@ -349,6 +422,27 @@ export default function PosPage() {
               <span className="num text-base">{ready ? bath(total) : "—"}</span>
             </div>
           </div>
+          {method === "CASH" && (
+            <>
+              <Input
+                type="number"
+                min="0"
+                step="0.01"
+                value={tender}
+                onChange={(e) =>
+                  setCash((prev) => ({ ...prev, [outlet]: e.target.value }))
+                }
+                placeholder="เงินรับ (เว้นว่างเมื่อรับพอดี)"
+              />
+              {ready && tender && (
+                <p>
+                  {Number(tender) < total
+                    ? "เงินรับไม่พอ"
+                    : "เงินทอน " + bath(Number(tender) - total)}
+                </p>
+              )}
+            </>
+          )}
           <Select value={method} onValueChange={setMethod}>
             <SelectTrigger>
               <SelectValue />

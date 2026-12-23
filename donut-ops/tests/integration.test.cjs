@@ -46,6 +46,8 @@ async function signIn(name, context) {
       assert.equal(r.status, expected);
       const workbook = new (require("exceljs").Workbook)();
       await workbook.xlsx.load(await r.arrayBuffer());
+      if (body?.from)
+        return workbook.getWorksheet("กระทบยอด").getRow(2).values.slice(1);
       return workbook.getWorksheet("เครือข่ายสาขา").getColumn(1).values.slice(2);
     }
     const json = await r.json();
@@ -453,6 +455,102 @@ test("seeded BranchFlow transactions", { timeout: 180000 }, async (t) => {
   await dc(sr + "/reject", {});
   await dc(sr + "/convert", {}, 422);
   assert.equal(await balance(outletId), dest + 2);
+  await t.test("partial purchase, request, dispatch and trip", async () => {
+    const item = (await dc(path)).items[0];
+    const receivePO = () =>
+      dc(
+        path + "/receive",
+        {
+          items: [
+            {
+              itemId: item.id,
+              qtyReceived: 1,
+              lotCode: crypto.randomUUID(),
+              expiryDate: new Date(Date.now() + 60 * 86400000),
+            },
+          ],
+        },
+        0,
+      );
+    assert.deepEqual(
+      (await Promise.all([receivePO(), receivePO()])).sort(),
+      [200, 409],
+    );
+    const next = await manager("stock-requests", requestBody, 201);
+    const converted = await dc(
+      "stock-requests/" + next.id + "/convert",
+      {},
+      201,
+    );
+    const dispatchId = converted.dispatchOrderId;
+    const trip = await dc(
+      "trips",
+      {
+        dcId: "out_dc",
+        routeName: "test",
+        scheduledDate: new Date(),
+        dispatchIds: [dispatchId],
+      },
+      201,
+    );
+    const link = "trips/" + trip.id;
+    await otherStore(link, undefined, 403);
+    assert.equal((await manager(link)).dispatches.length, 1);
+    await dc(link + "/depart", {});
+    await dc(link + "/complete", {}, 422);
+    await manager("dispatch/" + dispatchId + "/receive", {
+      items: [{ productId: sku, qtyReceived: 1 }],
+    });
+    await dc(link + "/complete", {});
+    assert.equal(await balance(outletId), dest + 3);
+    const excess = await dc(
+      "dispatch",
+      {
+        fromHubId: "out_dc",
+        toOutletId: outletId,
+        items: [{ productId: sku, qty: 999999 }],
+      },
+      201,
+    );
+    const blocked = await dc(
+      "trips",
+      {
+        dcId: "out_dc",
+        routeName: "blocked",
+        scheduledDate: new Date(),
+        dispatchIds: [excess.id],
+      },
+      201,
+    );
+    const saved = await balance("out_dc");
+    await dc("trips/" + blocked.id + "/depart", {}, 422);
+    assert.equal(await balance("out_dc"), saved);
+  });
+  const from = "2020-01-01T00:00:00Z",
+    to = new Date().toISOString();
+  const finance = (
+    await account(
+      "reports/finance?outletId=" + outletId + "&from=" + from + "&to=" + to,
+    )
+  )[0];
+  assert.deepEqual(
+    await account("reports/export", { outletId, from, to }),
+    [
+      "name",
+      "CASH",
+      "TRANSFER",
+      "CARD",
+      "revenue",
+      "wholesale",
+      "voided",
+      "cost",
+      "waste",
+      "expenses",
+      "variance",
+      "profit",
+    ].map((key) => finance[key]),
+  );
+  await manager("reports/finance", undefined, 403);
   const generate = () =>
     manager(
       "replenishment/generate",

@@ -13,7 +13,11 @@ export const GET = handler(async (req: Request) => {
   );
   const lim = new Date(Date.now() + within * 86400000);
   const rows = await prisma.stockLot.findMany({
-    where: { qty: { gt: 0 }, expiryDate: { lte: lim }, ...filter },
+    where: {
+      qty: { gt: 0 },
+      expiryDate: { gt: new Date(), lte: lim },
+      ...filter,
+    },
     include: {
       product: { select: { name: true, sku: true } },
       outlet: { select: { name: true } },
