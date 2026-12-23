@@ -35,6 +35,7 @@ type NavItem = {
   section: string;
   ops?: boolean;
   roles?: string[];
+  newTab?: boolean;
 };
 // roles = allowlist บทบาทที่ควรเห็นเมนูนี้ (ถ้าไม่ระบุ = ดูตาม permission อย่างเดียว)
 const NAV: NavItem[] = [
@@ -280,6 +281,7 @@ const NAV: NavItem[] = [
     perm: "admin.view",
     section: "เครื่องมือผู้ดูแล",
     roles: ["HQ_ADMIN"],
+    newTab: true,
   },
 ];
 

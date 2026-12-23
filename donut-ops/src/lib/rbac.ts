@@ -197,6 +197,59 @@ export function roleLabel(roleName: string): string {
   return ROLE_LABELS[roleName] ?? roleName;
 }
 
+// ชื่อสิทธิ์ภาษาไทยสำหรับผู้ใช้ทั่วไป (ไม่จำเป็นต้องเข้าใจรหัสเทคนิค)
+export const PERMISSION_LABELS: Record<PermissionKey, string> = {
+  "master.read": "ดูข้อมูลหลัก",
+  "master.write": "เพิ่ม/แก้ไขข้อมูลหลัก",
+  "master.delete": "ลบข้อมูลหลัก",
+  "franchise.read": "ดูข้อมูลแฟรนไชส์",
+  "franchise.write": "เพิ่ม/แก้ไขแฟรนไชส์",
+  "purchase.read": "ดูใบสั่งซื้อ (PO)",
+  "purchase.write": "สร้าง/ยกเลิกใบสั่งซื้อ",
+  "purchase.approve": "อนุมัติใบสั่งซื้อ",
+  "purchase.receive": "รับเข้าสินค้าตามใบสั่งซื้อ",
+  "stock.read": "ดูสต๊อกสินค้า",
+  "stock.adjust": "ปรับยอดสต๊อก",
+  "lot.read": "ดูล็อตและวันหมดอายุ",
+  "dispatch.read": "ดูใบจัดส่งสินค้า (DO)",
+  "dispatch.write": "สร้าง/ส่งออกใบจัดส่ง",
+  "dispatch.receive": "ตรวจรับสินค้าเข้าสาขา",
+  "trip.read": "ดูรอบส่งสินค้า",
+  "trip.write": "จัดการรอบส่งสินค้า",
+  "stockrequest.read": "ดูคำขอสินค้า",
+  "stockrequest.write": "สร้าง/ยกเลิกคำขอสินค้า",
+  "stockrequest.review": "พิจารณา/อนุมัติคำขอสินค้า",
+  "replenishment.read": "ดูแผนเติมสต๊อก",
+  "replenishment.write": "ตั้งค่ากฎเติมสต๊อก",
+  "finance.read": "ดูสรุปการเงินและกำไร",
+  "cost.read": "ดูราคาทุนสินค้า",
+  "shift.read": "ดูกะเงินสด",
+  "sales.read": "ดูประวัติบิลขายปลีก",
+  "sales.write": "ขายสินค้าหน้าร้าน (POS)",
+  "sales.void": "ยกเลิกบิลขาย",
+  "wholesale.read": "ดูรายการขายส่ง",
+  "wholesale.write": "บันทึกการขายส่ง",
+  "waste.read": "ดูรายงานของเสีย",
+  "waste.write": "บันทึกของเสีย",
+  "expense.read": "ดูรายจ่าย",
+  "expense.write": "บันทึกรายจ่าย",
+  "report.read": "ดูรายงานสรุป",
+  "report.export": "ส่งออกรายงาน (Excel)",
+  "executive.read": "ดูแดชบอร์ดผู้บริหาร",
+  "forecast.read": "ดูผลคาดการณ์ยอด/สั่งซื้อ",
+  "forecast.generate": "สั่งคำนวณคาดการณ์",
+  "notification.read": "ดูการแจ้งเตือน",
+  "user.read": "ดูบัญชีผู้ใช้และบทบาท",
+  "user.write": "เพิ่ม/แก้ไขผู้ใช้และบทบาท",
+  "user.delete": "พักใช้งานบัญชีผู้ใช้",
+  "audit.read": "ดูประวัติกิจกรรม (Audit Log)",
+  "admin.view": "เข้าถึงหน้าผู้ดูแลระบบ/API",
+};
+
+export function permissionLabel(key: string): string {
+  return PERMISSION_LABELS[key as PermissionKey] ?? key;
+}
+
 export function permissionsForRole(roleName: string): string[] {
   return ROLE_PERMISSIONS[roleName] ?? [];
 }

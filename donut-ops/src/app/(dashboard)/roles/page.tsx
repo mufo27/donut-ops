@@ -23,7 +23,7 @@ import {
 } from "@/components/ui/dialog";
 import { Plus, Pencil, Trash2, ShieldCheck, Lock } from "lucide-react";
 import { api } from "@/lib/client";
-import { roleLabel } from "@/lib/rbac";
+import { roleLabel, permissionLabel } from "@/lib/rbac";
 import { toast } from "sonner";
 import { useConfirm } from "@/components/confirm";
 
@@ -255,8 +255,9 @@ export default function RolesPage() {
                           key={p}
                           variant="muted"
                           className="font-normal text-[11px]"
+                          title={p}
                         >
-                          {p}
+                          {permissionLabel(p)}
                         </Badge>
                       ))}
                       {r.permissions.length > 8 && (
@@ -380,16 +381,21 @@ export default function RolesPage() {
                         <label
                           key={key}
                           className={`flex items-center gap-2 text-xs ${locked ? "opacity-75 cursor-not-allowed" : "cursor-pointer"}`}
+                          title={key}
                         >
                           <input
                             type="checkbox"
-                            className="h-3.5 w-3.5 rounded border"
+                            className="h-3.5 w-3.5 rounded border shrink-0"
                             checked={checked}
                             disabled={locked}
                             onChange={() => togglePerm(key)}
                           />
-                          <span className="font-mono text-[11.5px]">{key}</span>
-                          {locked && <Lock className="h-3 w-3 text-muted-foreground" />}
+                          <span className="text-[12.5px]">
+                            {permissionLabel(key)}
+                          </span>
+                          {locked && (
+                            <Lock className="h-3 w-3 text-muted-foreground shrink-0" />
+                          )}
                         </label>
                       );
                     })}

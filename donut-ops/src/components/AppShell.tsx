@@ -12,6 +12,7 @@ import {
   Menu,
   X,
   Globe,
+  ExternalLink,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -193,6 +194,15 @@ export default function AppShell({
     key === "/" || key === "/executive"
       ? pathname === key
       : pathname.startsWith(key);
+
+  const openNav = (item: { key: string; newTab?: boolean }) => {
+    setOpen(false);
+    if (item.newTab) {
+      window.open(item.key, "_blank", "noopener,noreferrer");
+      return;
+    }
+    router.push(item.key);
+  };
 
   const dcs = outlets.filter((o: any) => o.type === "DISTRIBUTION_CENTER");
   const storesByRegion = outlets
@@ -406,13 +416,13 @@ export default function AppShell({
               <button
                 key={n.key}
                 className="flex gap-2 items-center w-full p-2 text-sm hover:bg-accent rounded-lg"
-                onClick={() => {
-                  router.push(n.key);
-                  setOpen(false);
-                }}
+                onClick={() => openNav(n)}
               >
                 <Star className="w-4 h-4 text-primary" />
-                {n.label}
+                <span className="flex-1 text-left">{n.label}</span>
+                {n.newTab && (
+                  <ExternalLink className="h-3.5 w-3.5 text-muted-foreground" />
+                )}
               </button>
             ))}
           </div>
@@ -430,14 +440,14 @@ export default function AppShell({
                 return (
                   <button
                     key={i.key}
-                    onClick={() => {
-                      router.push(i.key);
-                      setOpen(false);
-                    }}
+                    onClick={() => openNav(i)}
                     className={`mb-0.5 flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-[13.5px] font-medium transition-colors ${on ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}
                   >
                     <Icon className="h-[17px] w-[17px]" />
                     <span className="flex-1 text-left">{i.label}</span>
+                    {i.newTab && (
+                      <ExternalLink className="h-3.5 w-3.5 opacity-60" />
+                    )}
                     {i.key === "/notifications" && unreadCount > 0 && (
                       <Badge
                         variant="secondary"
@@ -591,8 +601,7 @@ export default function AppShell({
                           className="flex-1 text-left p-2 hover:bg-accent rounded-lg"
                           onClick={() => {
                             search(false);
-                            setOpen(false);
-                            router.push(n.key);
+                            openNav(n);
                           }}
                         >
                           {n.label}

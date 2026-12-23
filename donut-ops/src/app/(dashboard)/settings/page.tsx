@@ -1,7 +1,7 @@
 "use client";
 import { PageHeader } from "@/components/PageHeader";
 import { useMemo, useState } from "react";
-import { roleLabel } from "@/lib/rbac";
+import { roleLabel, permissionLabel } from "@/lib/rbac";
 import {
   buildGroups,
   paginateGroups,
@@ -470,8 +470,9 @@ export default function SettingsPage() {
                       key={p}
                       variant="muted"
                       className="font-normal text-[11px]"
+                      title={p}
                     >
-                      {p}
+                      {permissionLabel(p)}
                     </Badge>
                   ))}
                 </div>
