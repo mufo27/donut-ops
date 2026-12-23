@@ -20,7 +20,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { CalendarClock, CreditCard, FileText, Store, User } from "lucide-react";
+import {
+  CalendarClock,
+  CreditCard,
+  FileText,
+  Store,
+  User,
+  Warehouse,
+} from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/client";
 import { useOutlet } from "@/hooks/useOutlet";
@@ -46,12 +53,20 @@ export default function SalesHistoryPage() {
   const [filter, setFilter] = useState<SaleFilter>("ALL");
   const [detail, setDetail] = useState<any>(null);
 
+  const { data: mine } = useQuery({
+    queryKey: ["outlets-mine"],
+    queryFn: () => api<{ global: boolean; outlets: any[] }>("/outlets/mine"),
+  });
+  const curOutlet = (mine?.outlets ?? []).find((o: any) => o.id === outlet);
+  const isDc = curOutlet?.type === "DISTRIBUTION_CENTER";
+
   const { data } = useQuery({
     queryKey: ["sales-audit", outlet],
     queryFn: () =>
       api<any[]>(
         `/sales${outlet ? `?outletId=${encodeURIComponent(outlet)}` : ""}`,
       ),
+    enabled: !isDc,
   });
 
   const allRows = (data ?? []) as any[];
@@ -69,6 +84,34 @@ export default function SalesHistoryPage() {
 
   const search = useSearch(filtered);
   const pg = usePagination(search.rows, 15, search.q + filter);
+
+  if (isDc) {
+    return (
+      <div className="space-y-5">
+        <div>
+          <PageHeader />
+          <p className="text-sm text-muted-foreground mt-1">
+            ตรวจสอบรายการบิลขายปลีก ขายส่ง และบิลที่ถูกยกเลิก (อ่านอย่างเดียว)
+          </p>
+        </div>
+        <Card>
+          <CardContent className="p-8 text-center space-y-2">
+            <Warehouse className="mx-auto h-8 w-8 text-muted-foreground opacity-60" />
+            <div className="font-medium">
+              {curOutlet.name} เป็นศูนย์กระจายสินค้า (DC)
+            </div>
+            <p className="text-sm text-muted-foreground">
+              คลังกลางไม่มีการขายปลีกหน้าร้าน กรุณาเลือกสาขาขายหรือเลือก{" "}
+              <span className="font-medium text-foreground">
+                “ทุกสาขา (เครือข่าย)”
+              </span>{" "}
+              จากเมนูมุมซ้ายบนเพื่อตรวจสอบบิลขาย
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5">

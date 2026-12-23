@@ -20,7 +20,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Clock, AlertTriangle, CheckCircle2, Store, User } from "lucide-react";
+import {
+  Clock,
+  AlertTriangle,
+  CheckCircle2,
+  Store,
+  User,
+  Warehouse,
+} from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/client";
 import { useOutlet } from "@/hooks/useOutlet";
@@ -35,12 +42,20 @@ export default function ShiftsPage() {
   const [filter, setFilter] = useState<FilterMode>("all");
   const [detail, setDetail] = useState<any>(null);
 
+  const { data: mine } = useQuery({
+    queryKey: ["outlets-mine"],
+    queryFn: () => api<{ global: boolean; outlets: any[] }>("/outlets/mine"),
+  });
+  const curOutlet = (mine?.outlets ?? []).find((o: any) => o.id === outlet);
+  const isDc = curOutlet?.type === "DISTRIBUTION_CENTER";
+
   const { data } = useQuery({
     queryKey: ["shifts-history", outlet],
     queryFn: () =>
       api<{ active: any; history: any[] }>(
         `/shifts${outlet ? `?outletId=${encodeURIComponent(outlet)}` : ""}`,
       ),
+    enabled: !isDc,
   });
 
   const allRows = (data?.history ?? []) as any[];
@@ -61,6 +76,34 @@ export default function ShiftsPage() {
 
   const search = useSearch(filteredRows);
   const pg = usePagination(search.rows, 15, search.q + filter);
+
+  if (isDc) {
+    return (
+      <div className="space-y-5">
+        <div>
+          <PageHeader />
+          <p className="text-sm text-muted-foreground mt-1">
+            ตรวจสอบประวัติกะเงินสดที่ปิดแล้ว (อ่านอย่างเดียว)
+          </p>
+        </div>
+        <Card>
+          <CardContent className="p-8 text-center space-y-2">
+            <Warehouse className="mx-auto h-8 w-8 text-muted-foreground opacity-60" />
+            <div className="font-medium">
+              {curOutlet.name} เป็นศูนย์กระจายสินค้า (DC)
+            </div>
+            <p className="text-sm text-muted-foreground">
+              คลังกลางไม่มีกะเงินสดหน้าร้าน กรุณาเลือกสาขาขายหรือเลือก{" "}
+              <span className="font-medium text-foreground">
+                “ทุกสาขา (เครือข่าย)”
+              </span>{" "}
+              จากเมนูมุมซ้ายบนเพื่อดูประวัติกะเงินสด
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5">

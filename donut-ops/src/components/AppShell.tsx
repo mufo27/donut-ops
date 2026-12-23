@@ -139,6 +139,21 @@ export default function AppShell({
       ? pathname === key
       : pathname.startsWith(key);
 
+  const dcs = outlets.filter((o: any) => o.type === "DISTRIBUTION_CENTER");
+  const storesByRegion = outlets
+    .filter((o: any) => o.type !== "DISTRIBUTION_CENTER")
+    .reduce(
+      (acc: Record<string, any[]>, o: any) => {
+        const key = o.region?.trim() || "ไม่ระบุเขต";
+        (acc[key] ??= []).push(o);
+        return acc;
+      },
+      {} as Record<string, any[]>,
+    );
+  const regionNames = Object.keys(storesByRegion).sort((a, b) =>
+    a.localeCompare(b, "th"),
+  );
+
   const Sidebar = (
     <aside className="flex h-full w-[250px] flex-col border-r bg-card">
       <div className="px-4 py-4">
@@ -153,7 +168,11 @@ export default function AppShell({
             <DropdownMenuTrigger asChild>
               <button className="mt-4 flex w-full items-center gap-2.5 rounded-lg border p-2 text-left hover:bg-muted transition-colors">
                 <span className="grid h-6 w-6 place-items-center rounded-md bg-muted text-[11px] font-semibold">
-                  DD
+                  {curOutlet?.type === "DISTRIBUTION_CENTER" ? (
+                    <Warehouse className="h-3.5 w-3.5" />
+                  ) : (
+                    "DD"
+                  )}
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[13px] font-medium leading-tight">
@@ -162,55 +181,96 @@ export default function AppShell({
                   <span className="block truncate text-[11px] text-muted-foreground">
                     {curOutlet
                       ? curOutlet.type === "DISTRIBUTION_CENTER"
-                        ? "ศูนย์กระจายสินค้า"
-                        : "Food & Beverage"
-                      : "ภาพรวมทั้งระบบ"}{" "}
-                    · เลือกสาขา
+                        ? "ศูนย์กระจายสินค้า · ต้นทุน/สต๊อก"
+                        : curOutlet.region
+                          ? `สาขา · เขต${curOutlet.region}`
+                          : "สาขาขาย"
+                      : "ภาพรวมทั้งระบบ · เลือกมุมมอง"}
                   </span>
                 </span>
                 <ChevronDown className="h-4 w-4 text-muted-foreground" />
               </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-56">
-              <DropdownMenuLabel>เลือกสาขา / ศูนย์กระจายสินค้า</DropdownMenuLabel>
+            <DropdownMenuContent
+              align="start"
+              className="w-64 max-h-[75vh] overflow-y-auto"
+            >
+              <DropdownMenuLabel>เลือกมุมมองข้อมูล</DropdownMenuLabel>
               <DropdownMenuSeparator />
               {isGlobal && (
-                <DropdownMenuItem
-                  onClick={() => {
-                    setOutlet(null);
-                    toast.success("ดูภาพรวมทั้งเครือข่าย", {
-                      description: "ทุกหน้าจะแสดงข้อมูลของทุกสาขารวมกัน",
-                    });
-                  }}
-                >
-                  <Globe />
-                  <span className="truncate">ทุกสาขา (เครือข่าย)</span>
-                  {current === null && (
-                    <span className="ml-auto text-xs text-muted-foreground">
-                      ปัจจุบัน
-                    </span>
-                  )}
-                </DropdownMenuItem>
+                <>
+                  <DropdownMenuItem
+                    onClick={() => {
+                      setOutlet(null);
+                      toast.success("ดูภาพรวมทั้งเครือข่าย", {
+                        description: "แสดงสรุปรวมทุกสาขาและคลังกลางแยกตามประเภท",
+                      });
+                    }}
+                  >
+                    <Globe />
+                    <span className="truncate">ทุกสาขา (เครือข่าย)</span>
+                    {current === null && (
+                      <span className="ml-auto text-xs text-muted-foreground">
+                        ปัจจุบัน
+                      </span>
+                    )}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                </>
               )}
-              {isGlobal && <DropdownMenuSeparator />}
-              {outlets.map((o: any) => (
-                <DropdownMenuItem
-                  key={o.id}
-                  onClick={() => {
-                    setOutlet(o.id);
-                    toast.success(`เปลี่ยนเป็น “${o.name}” แล้ว`, {
-                      description: "แดชบอร์ดและข้อมูลทุกหน้าจะแสดงตามสาขานี้",
-                    });
-                  }}
-                >
-                  {o.type === "DISTRIBUTION_CENTER" ? <Warehouse /> : <Store />}
-                  <span className="truncate">{o.name}</span>
-                  {o.id === current && (
-                    <span className="ml-auto text-xs text-muted-foreground">
-                      ปัจจุบัน
-                    </span>
-                  )}
-                </DropdownMenuItem>
+              {dcs.length > 0 && (
+                <>
+                  <DropdownMenuLabel className="text-[11px] font-medium text-muted-foreground py-1">
+                    ศูนย์กระจายสินค้า (DC)
+                  </DropdownMenuLabel>
+                  {dcs.map((o: any) => (
+                    <DropdownMenuItem
+                      key={o.id}
+                      onClick={() => {
+                        setOutlet(o.id);
+                        toast.success(`เปลี่ยนเป็น “${o.name}” แล้ว`, {
+                          description: "แสดงข้อมูลมุมมองต้นทุนและสต๊อกคลังกลาง",
+                        });
+                      }}
+                    >
+                      <Warehouse />
+                      <span className="truncate">{o.name}</span>
+                      {o.id === current && (
+                        <span className="ml-auto text-xs text-muted-foreground">
+                          ปัจจุบัน
+                        </span>
+                      )}
+                    </DropdownMenuItem>
+                  ))}
+                  {regionNames.length > 0 && <DropdownMenuSeparator />}
+                </>
+              )}
+              {regionNames.map((region, idx) => (
+                <div key={region}>
+                  {idx > 0 && <DropdownMenuSeparator />}
+                  <DropdownMenuLabel className="text-[11px] font-medium text-muted-foreground py-1">
+                    สาขา · {region}
+                  </DropdownMenuLabel>
+                  {storesByRegion[region].map((o: any) => (
+                    <DropdownMenuItem
+                      key={o.id}
+                      onClick={() => {
+                        setOutlet(o.id);
+                        toast.success(`เปลี่ยนเป็น “${o.name}” แล้ว`, {
+                          description: "แดชบอร์ดและข้อมูลทุกหน้าจะแสดงตามสาขานี้",
+                        });
+                      }}
+                    >
+                      <Store />
+                      <span className="truncate">{o.name}</span>
+                      {o.id === current && (
+                        <span className="ml-auto text-xs text-muted-foreground">
+                          ปัจจุบัน
+                        </span>
+                      )}
+                    </DropdownMenuItem>
+                  ))}
+                </div>
               ))}
             </DropdownMenuContent>
           </DropdownMenu>

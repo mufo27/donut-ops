@@ -270,6 +270,15 @@ function RoleDashboard({ role }: { role: string }) {
     queryFn: () => api(`/stock-requests${outlet ? `?outletId=${outlet}` : ""}`),
     enabled: canSR,
   });
+  const mineQuery = useQuery({
+    queryKey: ["outlets-mine"],
+    queryFn: () => api<{ global: boolean; outlets: any[] }>("/outlets/mine"),
+  });
+  const financeQuery = useQuery({
+    queryKey: ["finance", period],
+    queryFn: () => api<any[]>("/reports/finance" + period),
+    enabled: role === "ACCOUNTANT",
+  });
   const forecastQuery = useQuery({
     queryKey: ["forecast-purchase", outlet],
     queryFn: () => api(`/forecast/purchase${outlet ? `?dcId=${outlet}` : ""}`),
@@ -284,10 +293,21 @@ function RoleDashboard({ role }: { role: string }) {
   const { data: unread } = unreadQuery;
   const { data: srList } = srListQuery;
   const { data: forecast } = forecastQuery;
+  const curOutletObj = (mineQuery.data?.outlets ?? []).find(
+    (o: any) => o.id === outlet,
+  );
+  const isDcView =
+    role === "ACCOUNTANT" && curOutletObj?.type === "DISTRIBUTION_CENTER";
+  const dcFinanceRow = isDcView
+    ? ((financeQuery.data ?? []) as any[]).find(
+        (r) => r.name === curOutletObj?.name,
+      )
+    : null;
   const dList = (dispatch ?? []) as any[];
   const toReceive = dList.filter((x) => x.status === "DISPATCHED");
   const doDraft = dList.filter((x) => x.status === "DRAFT");
   const poList = (po ?? []) as any[];
+  const poTotal = poList.reduce((s, x) => s + Number(x.totalCost ?? 0), 0);
   const poDraft = poList.filter((x) => x.status === "DRAFT");
   const poApproved = poList.filter((x) => x.status === "APPROVED");
   const exp = (expiring ?? []) as any[];
@@ -421,9 +441,51 @@ function RoleDashboard({ role }: { role: string }) {
           ))}
         </details>
       )}
+      {isDcView && (
+        <div className="flex items-center gap-2 rounded-lg border bg-muted/40 px-4 py-2.5 text-sm text-muted-foreground">
+          <Warehouse className="h-4 w-4 shrink-0" />
+          <span>
+            กำลังดูมุมมองคลังกลาง (Cost Center) —
+            คลังกลางไม่มีการขายปลีกหรือกะเงินสดหน้าร้าน ตัวเลขด้านล่างเน้นต้นทุนจัดซื้อ มูลค่าสต๊อก
+            ของเสีย และรายจ่ายคลัง
+          </span>
+        </div>
+      )}
       {/* KPI */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        {canReport ? (
+        {isDcView ? (
+          <>
+            <Stat
+              icon={Receipt}
+              label="ยอดจัดซื้อ (PO)"
+              value={bath(poTotal)}
+              sub={<span>{fmt(poList.length)} ใบสั่งซื้อ</span>}
+            />
+            <Stat
+              icon={Boxes}
+              label="มูลค่าสต๊อกคลัง"
+              value={bath(sum?.inventoryValue ?? 0)}
+              sub={<span>ใกล้หมดอายุ {sum?.expiring?.length ?? 0}</span>}
+            />
+            <Stat
+              icon={Trash2}
+              label="ของเสียคลัง"
+              value={bath(dcFinanceRow?.waste ?? sum?.wasteValue ?? 0)}
+              sub={<span>ในช่วงเวลาที่เลือก</span>}
+              tone={
+                Number(dcFinanceRow?.waste ?? sum?.wasteValue ?? 0) > 0
+                  ? "text-destructive"
+                  : "text-muted-foreground"
+              }
+            />
+            <Stat
+              icon={DollarSign}
+              label="รายจ่ายคลัง"
+              value={bath(dcFinanceRow?.expenses ?? 0)}
+              sub={<span>ในช่วงเวลาที่เลือก</span>}
+            />
+          </>
+        ) : canReport ? (
           <>
             <Stat
               icon={DollarSign}
@@ -629,7 +691,7 @@ function RoleDashboard({ role }: { role: string }) {
             }))}
           />
         )}
-        {role === "ACCOUNTANT" && branches.length <= 1 && (
+        {role === "ACCOUNTANT" && (
           <TaskList
             title="ยอดซื้อตามซัพพลายเออร์"
             icon={Receipt}
