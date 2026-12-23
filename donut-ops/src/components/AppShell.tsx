@@ -50,202 +50,16 @@ import { Switch } from "@/components/ui/switch";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 
-type NavItem = {
-  key: string;
-  label: string;
-  icon: any;
-  perm?: string;
-  section: string;
-  ops?: boolean;
-  roles?: string[];
-};
-// roles = allowlist บทบาทที่ควรเห็นเมนูนี้ (ถ้าไม่ระบุ = ดูตาม permission อย่างเดียว)
-const NAV: NavItem[] = [
-  {
-    key: "/",
-    label: "แดชบอร์ด",
-    icon: LayoutDashboard,
-    section: "ภาพรวม",
-    roles: [
-      "HQ_ADMIN",
-      "NETWORK_MANAGER",
-      "DC_STAFF",
-      "STORE_MANAGER",
-      "CASHIER",
-      "ACCOUNTANT",
-    ],
-  },
-  {
-    key: "/executive",
-    label: "ภาพรวมผู้บริหาร",
-    icon: Gauge,
-    perm: "executive.read",
-    section: "ภาพรวม",
-    roles: ["HQ_ADMIN", "EXECUTIVE"],
-  },
-  {
-    key: "/pos",
-    label: "ขาย / POS",
-    icon: ShoppingCart,
-    perm: "sales.write",
-    section: "ปฏิบัติการ",
-    ops: true,
-    roles: ["HQ_ADMIN", "STORE_MANAGER", "CASHIER"],
-  },
-  {
-    key: "/dispatch",
-    label: "ส่งสินค้า ",
-    icon: Truck,
-    perm: "dispatch.read",
-    section: "ปฏิบัติการ",
-    ops: true,
-    roles: [
-      "HQ_ADMIN",
-      "NETWORK_MANAGER",
-      "DC_STAFF",
-      "STORE_MANAGER",
-      "CASHIER",
-    ],
-  },
-  {
-    key: "/stock-requests",
-    label: "สั่งสินค้า",
-    icon: ClipboardList,
-    perm: "stockrequest.read",
-    section: "ปฏิบัติการ",
-    ops: true,
-    roles: ["HQ_ADMIN", "NETWORK_MANAGER", "DC_STAFF", "STORE_MANAGER"],
-  },
-  {
-    key: "/wholesale",
-    label: "ขายส่ง",
-    icon: CircleDot,
-    perm: "wholesale.read",
-    section: "ปฏิบัติการ",
-    ops: true,
-    roles: ["HQ_ADMIN", "STORE_MANAGER", "ACCOUNTANT"],
-  },
-  {
-    key: "/receiving",
-    label: "รับเข้าสินค้า",
-    icon: PackageCheck,
-    perm: "purchase.read",
-    section: "ปฏิบัติการ",
-    ops: true,
-    roles: ["HQ_ADMIN", "DC_STAFF", "NETWORK_MANAGER", "ACCOUNTANT"],
-  },
-  {
-    key: "/trips",
-    label: "รอบส่ง",
-    icon: CalendarClock,
-    perm: "trip.read",
-    section: "ปฏิบัติการ",
-    ops: true,
-    roles: ["HQ_ADMIN", "NETWORK_MANAGER", "DC_STAFF", "STORE_MANAGER"],
-  },
-  {
-    key: "/replenishment",
-    label: "เติมสต๊อก",
-    icon: RefreshCw,
-    perm: "replenishment.read",
-    section: "ปฏิบัติการ",
-    ops: true,
-    roles: ["HQ_ADMIN", "NETWORK_MANAGER", "DC_STAFF", "STORE_MANAGER"],
-  },
-  {
-    key: "/stock",
-    label: "สต๊อก",
-    icon: Boxes,
-    perm: "stock.read",
-    section: "ปฏิบัติการ",
-    ops: true,
-    roles: [
-      "HQ_ADMIN",
-      "NETWORK_MANAGER",
-      "DC_STAFF",
-      "STORE_MANAGER",
-      "CASHIER",
-      "ACCOUNTANT",
-    ],
-  },
-  {
-    key: "/waste",
-    label: "ของเสีย (Waste)",
-    icon: Trash2,
-    perm: "waste.read",
-    section: "ปฏิบัติการ",
-    ops: true,
-    roles: [
-      "HQ_ADMIN",
-      "NETWORK_MANAGER",
-      "DC_STAFF",
-      "STORE_MANAGER",
-      "CASHIER",
-    ],
-  },
-  {
-    key: "/master",
-    label: "ข้อมูลหลัก",
-    icon: Database,
-    perm: "master.read",
-    section: "ข้อมูล & ระบบ",
-    roles: ["HQ_ADMIN", "DC_STAFF"],
-  },
-  {
-    key: "/promotions",
-    label: "โปรโมชั่น & ราคา",
-    icon: Tag,
-    perm: "master.write",
-    section: "ข้อมูล & ระบบ",
-    roles: ["HQ_ADMIN"],
-  },
-  {
-    key: "/expenses",
-    label: "รายจ่าย",
-    icon: Receipt,
-    perm: "expense.read",
-    section: "ข้อมูล & ระบบ",
-    roles: ["HQ_ADMIN", "ACCOUNTANT"],
-  },
-  {
-    key: "/audit",
-    label: "ประวัติกิจกรรม",
-    icon: History,
-    perm: "audit.read",
-    section: "ข้อมูล & ระบบ",
-    roles: ["HQ_ADMIN", "NETWORK_MANAGER"],
-  },
-  {
-    key: "/notifications",
-    label: "การแจ้งเตือน",
-    icon: Bell,
-    perm: "notification.read",
-    section: "ข้อมูล & ระบบ",
-  },
-  {
-    key: "/api-docs",
-    label: "API Docs (Swagger)",
-    icon: Code2,
-    perm: "admin.view",
-    section: "ข้อมูล & ระบบ",
-    roles: ["HQ_ADMIN"],
-  },
-  {
-    key: "/settings",
-    label: "ตั้งค่า / ผู้ใช้",
-    icon: Settings,
-    perm: "user.read",
-    section: "ข้อมูล & ระบบ",
-    roles: ["HQ_ADMIN"],
-  },
-];
-
+import {navigation} from "@/lib/navigation";
+import {Search,Star,PanelLeft} from "lucide-react";
+import {Dialog,DialogContent,DialogTitle} from "@/components/ui/dialog";
+import {Input} from "@/components/ui/input";
 export default function AppShell({
   user,
   children,
 }: {
   user: {
-    name: string;
+    id:string;name: string;
     roleName: string;
     outletId: string | null;
     outletName: string | null;
@@ -270,13 +84,21 @@ export default function AppShell({
     user.outletName ?? (user.region ? `โซน${user.region}` : "ทั้งเครือข่าย");
   const identity = `${roleLabel(user.roleName)} · ${place}`;
 
-  const items = NAV.filter((n) => {
-    if (n.perm && !hasPerm(user.permissions, n.perm)) return false;
-    if (n.roles && !n.roles.includes(user.roleName)) return false; // role-based menu allowlist
-    if (n.ops && user.roleName === "HQ_ADMIN" && !fullMode) return false; // แอดมินโหมด curated ซ่อนเมนูปฏิบัติการ
-    return true;
-  });
-  const sections = [...new Set(items.map((i) => i.section))];
+  const items=navigation(user.roleName,user.permissions,fullMode);
+ const currentPage=navigation(user.roleName,user.permissions,true).find(n=>n.key===pathname);
+ const storage="branchflow.nav."+user.id;
+ const [collapsed,collapse]=useState(false);
+ const [favorites,favorite]=useState<string[]>([]);
+ const [searching,search]=useState(false);
+ const [query,setQuery]=useState("");
+ useEffect(()=>{
+ collapse(localStorage.getItem(storage+".collapsed")==="1");
+ try{const keys=JSON.parse(localStorage.getItem(storage)??"[]");if(Array.isArray(keys))favorite(keys)}catch{}
+ const hotkey=(e:KeyboardEvent)=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){e.preventDefault();setQuery("");search(true)}if(e.key==="Escape")setOpen(false)};
+ window.addEventListener("keydown",hotkey);return ()=>window.removeEventListener("keydown",hotkey)
+ },[storage]);
+ const pinned=items.filter(n=>favorites.includes(n.key));
+ const sections = [...new Set(items.map((i) => i.section))];
 
   const { data: unread } = useQuery({
     queryKey: ["unread-count"],
@@ -410,6 +232,7 @@ export default function AppShell({
       </div>
 
       <nav className="flex-1 overflow-y-auto px-3 pb-2">
+        {pinned.length>0&&<div className="mb-4"><p className="text-xs text-muted-foreground px-3">เมนูโปรด</p>{pinned.map(n=><button key={n.key} className="flex gap-2 items-center w-full p-2 text-sm hover:bg-accent rounded-lg" onClick={()=>{router.push(n.key);setOpen(false)}}><Star className="w-4 h-4 text-primary"/>{n.label}</button>)}</div>}
         {sections.map((sec) => (
           <div key={sec} className="mb-3">
             <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/70">
@@ -497,7 +320,7 @@ export default function AppShell({
 
   return (
     <div className="flex h-screen overflow-hidden bg-background">
-      <div className="hidden lg:block">{Sidebar}</div>
+      {!collapsed&&<div className="hidden lg:block">{Sidebar}</div>}
       {open && (
         <div className="fixed inset-0 z-40 lg:hidden">
           <div
@@ -513,34 +336,33 @@ export default function AppShell({
             variant="ghost"
             size="icon"
             className="lg:hidden"
-            onClick={() => setOpen(true)}
+            aria-label="เปิดเมนู" onClick={() => setOpen(true)}
           >
             <Menu />
           </Button>
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <span>BranchFlow</span>
-            <ChevronDown className="h-3.5 w-3.5 -rotate-90" />
-            <span className="font-medium text-foreground">
-              {curOutlet?.name ?? "ทุกสาขา"}
-            </span>
-          </div>
-          <div className="ml-auto flex items-center gap-1">
+          <Button size="icon" variant="ghost" className="hidden lg:flex shrink-0" aria-label={collapsed?"แสดงแถบเมนู":"ย่อแถบเมนู"} onClick={()=>{collapse(!collapsed);localStorage.setItem(storage+".collapsed",collapsed?"0":"1")}}><PanelLeft/></Button>
+          <div className="min-w-0 text-xs text-muted-foreground"><div className="truncate">{currentPage?.section} / <span className="font-medium text-foreground">{currentPage?.label}</span></div>
+          <button disabled={!canSwitch} className="block truncate max-w-full text-primary" onClick={()=>{if(window.innerWidth>=1024)collapse(false);else setOpen(true)}}>{curOutlet?.name??"ทุกสาขา"}</button></div>
+          <div className="ml-auto flex items-center gap-1 shrink-0">
+          <Button variant="ghost" size="sm" aria-label="ค้นหาเมนู" onClick={()=>{setQuery("");search(true)}}><Search/><kbd className="hidden md:block">Ctrl K</kbd></Button>
+          <Dialog open={searching} onOpenChange={search}><DialogContent><DialogTitle>ค้นหาเมนู</DialogTitle><Input autoFocus value={query} placeholder="ชื่อเมนูหรือกลุ่มงาน" onChange={e=>setQuery(e.target.value)}/>
+          <div className="max-h-[52vh] overflow-auto">{items.filter(n=>(n.section+n.label+n.key).toLowerCase().includes(query.trim().toLowerCase())).map(n=><div key={n.key} className="flex items-center"><button className="flex-1 text-left p-2 hover:bg-accent rounded-lg" onClick={()=>{search(false);setOpen(false);router.push(n.key)}}>{n.label}</button><Button variant="ghost" size="icon" aria-label={"รายการโปรด "+n.label} aria-pressed={favorites.includes(n.key)} onClick={()=>{const keys=favorites.includes(n.key)?favorites.filter(k=>k!==n.key):[...favorites,n.key];favorite(keys);localStorage.setItem(storage,JSON.stringify(keys))}}><Star className={favorites.includes(n.key)?"fill-primary text-primary":""}/></Button></div>)}</div></DialogContent></Dialog>
             <Button
               variant="ghost"
               size="icon"
-              className="relative text-muted-foreground"
+              aria-label={"แจ้งเตือนที่ยังไม่อ่าน "+unreadCount} className="relative text-muted-foreground"
               onClick={() => router.push("/notifications")}
             >
               <Bell />
               {unreadCount > 0 && (
-                <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-brand-red ring-2 ring-card" />
+                <span className="absolute -right-1 top-0 min-w-4 px-1 rounded-full bg-brand-red text-white text-[10px]">{unreadCount}</span>
               )}
             </Button>
             <ModeToggle />
           </div>
         </header>
         <main className="flex-1 overflow-y-auto">
-          <div className="mx-auto max-w-[1240px] p-5 lg:p-6">{children}</div>
+          <div className="mx-auto max-w-[1240px] p-4 lg:p-6">{currentPage||pathname==="/"?children:<p role="alert">ไม่มีสิทธิ์เข้าถึงหน้านี้</p>}</div>
         </main>
       </div>
     </div>
