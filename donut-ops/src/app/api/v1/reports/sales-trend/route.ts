@@ -13,14 +13,20 @@ export const GET = handler(async (req: Request) => {
   const orders = await prisma.saleOrder.findMany({
     where: {
       status: "PAID",
-      createdAt: { gte: new Date(Date.now() - days * 86400000) },
+      createdAt: {
+        gte: url.searchParams.has("from")
+          ? new Date(url.searchParams.get("from")!)
+          : new Date(Date.now() - days * 86400000),
+      },
       ...filter,
     },
   });
   const map: Record<string, { date: string; revenue: number; orders: number }> =
     {};
   for (const o of orders) {
-    const d = o.createdAt.toISOString().slice(0, 10);
+    const d = new Date(o.createdAt.getTime() + 7 * 3600000)
+      .toISOString()
+      .slice(0, 10);
     map[d] = map[d] || { date: d, revenue: 0, orders: 0 };
     map[d].revenue += num(o.total);
     map[d].orders += 1;

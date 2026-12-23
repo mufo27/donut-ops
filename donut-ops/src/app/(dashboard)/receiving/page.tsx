@@ -1,4 +1,5 @@
 "use client";
+import { useSearchParams } from "next/navigation";
 import { PageHeader } from "@/components/PageHeader";
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
@@ -49,6 +50,7 @@ const ST: Record<string, { v: any; t: string }> = {
 
 export default function ReceivingPage() {
   const outlet = useOutlet();
+  const doc = useSearchParams().get("doc");
   const qc = useQueryClient();
   const confirm = useConfirm();
   const { data: session } = useSession();
@@ -87,7 +89,7 @@ export default function ReceivingPage() {
       ?.id;
 
   const rows = (pos ?? []) as any[];
-  const search = useSearch(rows);
+  const search = useSearch(doc ? rows.filter((r) => r.code === doc) : rows);
   const pg = usePagination(search.rows, 10, search.q);
 
   const invalidate = () => {
@@ -188,6 +190,11 @@ export default function ReceivingPage() {
       <div className="flex items-end justify-between gap-4 flex-wrap">
         <div>
           <PageHeader />
+          {doc && (
+            <a className="text-primary underline" href="/receiving">
+              ดูทั้งหมด
+            </a>
+          )}
           <p className="text-sm text-muted-foreground mt-1">
             จัดซื้อสินค้าสำเร็จจากซัพพลายเออร์ → อนุมัติ → รับเข้าเป็นล็อต (เลขล็อต + วันหมดอายุ)
           </p>

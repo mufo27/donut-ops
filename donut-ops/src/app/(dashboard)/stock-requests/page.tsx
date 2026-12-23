@@ -1,4 +1,5 @@
 "use client";
+import { useSearchParams } from "next/navigation";
 import { PageHeader } from "@/components/PageHeader";
 import { Fragment, useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
@@ -60,6 +61,7 @@ const ST: Record<string, { v: any; t: string }> = {
 
 export default function StockRequestsPage() {
   const outlet = useOutlet();
+  const doc = useSearchParams().get("doc");
   const qc = useQueryClient();
   const confirm = useConfirm();
   const { data: session } = useSession();
@@ -77,7 +79,7 @@ export default function StockRequestsPage() {
     );
   const isHub = hasPerm(perms, "stockrequest.review");
 
-  const [tab, setTab] = useState<"PENDING" | "ALL">("PENDING");
+  const [tab, setTab] = useState<"PENDING" | "ALL">(doc ? "ALL" : "PENDING");
   const [expanded, setExpanded] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<any>({ items: [] });
@@ -108,7 +110,7 @@ export default function StockRequestsPage() {
   const shown =
     tab === "PENDING" ? rows.filter((r) => r.status === "PENDING") : rows;
   const pendingCount = rows.filter((r) => r.status === "PENDING").length;
-  const search = useSearch(shown);
+  const search = useSearch(doc ? rows.filter((r) => r.code === doc) : shown);
   const pg = usePagination(search.rows, 10, search.q);
 
   const create = useMutation({
@@ -172,6 +174,11 @@ export default function StockRequestsPage() {
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
           <PageHeader />
+          {doc && (
+            <a className="text-primary underline" href="/stock-requests">
+              ดูทั้งหมด
+            </a>
+          )}
           <p className="text-sm text-muted-foreground mt-1">
             {isHub
               ? "สาขาสั่งสินค้าเข้ามา → คุณอนุมัติเป็นใบส่งสินค้า → ส่ง → สาขาตรวจรับ"

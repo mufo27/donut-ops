@@ -1,4 +1,5 @@
 import { mayApprovePurchase } from "@/lib/purchase";
+import { notify } from "@/lib/notify";
 import { documentCode } from "@/lib/document";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
@@ -99,6 +100,14 @@ export const POST = handler(async (req: Request) => {
     entity: "purchaseOrder",
     entityId: po.id,
     meta: { outletId: po.outletId },
+  });
+  await notify({
+    outletId: po.outletId,
+    roles: [dc.region?.trim() ? "NETWORK_MANAGER" : "HQ_ADMIN"],
+    type: "PO_PENDING",
+    title: "ใบสั่งซื้อรออนุมัติ " + po.code,
+    refType: "PO",
+    refId: po.id,
   });
   return ok(po, 201);
 });

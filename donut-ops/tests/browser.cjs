@@ -25,6 +25,9 @@ module.exports = async function browserChecks(base, signIn) {
     await page.unroute("**/admin/console");
     await retry.click();
     await page.getByText("แดชบอร์ดระบบ").first().waitFor();
+    await page.getByRole("button", { name: /รอฉันอนุมัติ/ }).waitFor();
+    await page.getByRole("button", { name: /ประวัติ ·/ }).click();
+    await page.screenshot({ path: "docs/work-queue.png" });
     await page.goto(base + "/pos");
     const product = page
       .locator("button:enabled")
@@ -136,6 +139,14 @@ module.exports = async function browserChecks(base, signIn) {
           await p.getByText("สั่งสินค้าเข้าร้าน", { exact: true }).count(),
           0,
         );
+      if (["manager", "account", "sm-ud-01", "produce"].includes(login)) {
+        await p.goto(base);
+        await p.getByRole("button", { name: /รอฉันอนุมัติ/ }).waitFor();
+        await p.getByRole("button", { name: "30 วัน", exact: true }).click();
+        await p.getByText("ยอดขาย 30 วัน", { exact: true }).waitFor();
+        await p.getByText("ดูยอดขายรายวันและสินค้า").click();
+        await p.locator(".recharts-wrapper").first().waitFor();
+      }
       await c.close();
     }
   } finally {

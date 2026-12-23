@@ -1,6 +1,8 @@
 "use client";
 import { useQueryStatus } from "@/components/QueryStatus";
-import { useEffect } from "react";
+import { WorkQueue } from "@/components/WorkQueue";
+import { PageHeader } from "@/components/PageHeader";
+import { useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -193,12 +195,28 @@ function RoleDashboard({ role }: { role: string }) {
   const canSR = hasPerm(perms, "stockrequest.read");
   const canForecast = hasPerm(perms, "forecast.read");
 
+  const [days, setDays] = useState(1);
+  const [detail, show] = useState(false);
+  const start = new Date(
+    new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10) +
+      "T00:00:00+07:00",
+  );
+  const from = new Date(start.getTime() - (days - 1) * 86400000).toISOString();
+  const period =
+    "?from=" +
+    encodeURIComponent(from) +
+    (outlet ? "&outletId=" + encodeURIComponent(outlet) : "");
+  const trend = useQuery({
+    queryKey: ["trend", outlet, days],
+    queryFn: () => api("/reports/sales-trend" + period + "&days=" + days),
+    enabled: canReport,
+  });
   const exportReport = async () => {
     try {
       const res = await fetch("/api/v1/reports/export", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ outletId: outlet ?? undefined }),
+        body: JSON.stringify({ outletId: outlet ?? undefined, from }),
       });
       if (!res.ok) throw new Error("ส่งออกรายงานไม่สำเร็จ กรุณาลองใหม่อีกครั้ง");
       const blob = await res.blob();
@@ -217,15 +235,13 @@ function RoleDashboard({ role }: { role: string }) {
   };
 
   const sumQuery = useQuery({
-    queryKey: ["summary", outlet],
-    queryFn: () =>
-      api(`/reports/summary${outlet ? `?outletId=${outlet}` : ""}`),
+    queryKey: ["summary", outlet, from],
+    queryFn: () => api("/reports/summary" + period),
     enabled: canReport,
   });
   const netQuery = useQuery({
-    queryKey: ["network", outlet],
-    queryFn: () =>
-      api(`/reports/network${outlet ? `?outletId=${outlet}` : ""}`),
+    queryKey: ["network", outlet, from],
+    queryFn: () => api("/reports/network" + period),
     enabled: canReport,
   });
   const dispatchQuery = useQuery({
@@ -295,7 +311,7 @@ function RoleDashboard({ role }: { role: string }) {
   };
 
   const status = useQueryStatus([
-    ...(canReport ? [sumQuery] : []),
+    ...(canReport ? [trend, sumQuery] : []),
     ...(canReport ? [netQuery] : []),
     ...(canDispatch ? [dispatchQuery] : []),
     ...(canStock ? [expiringQuery] : []),
@@ -310,17 +326,17 @@ function RoleDashboard({ role }: { role: string }) {
       {status.notice}
       <div className="flex items-end justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight flex items-center gap-2">
-            <Store className="h-5 w-5" /> {title[role] ?? "แดชบอร์ด"}
-          </h1>
+          <PageHeader />
           <p className="text-sm text-muted-foreground mt-1">
-            {role.replace("_", " ")} ·{" "}
             {outlet
               ? `กำลังดู: ${branches[0]?.name ?? "สาขาที่เลือก"}`
               : branches.length
                 ? `${branches.length} สาขา (ทั้งเครือข่าย)`
                 : "สาขาของคุณ"}{" "}
-            · อัปเดตเรียลไทม์
+            · อัปเดต{" "}
+            {new Date(
+              sumQuery.dataUpdatedAt || unreadQuery.dataUpdatedAt,
+            ).toLocaleTimeString("th-TH")}
           </p>
         </div>
         {role === "CASHIER" && (
@@ -338,20 +354,81 @@ function RoleDashboard({ role }: { role: string }) {
             </Button>
           </div>
         )}
-        {role === "ACCOUNTANT" && canExport && (
+        {canExport && (
           <Button variant="outline" onClick={exportReport}>
             <Download /> ส่งออกรายงาน (Excel)
           </Button>
         )}
       </div>
 
+      <WorkQueue key={outlet} />
+      {canReport && (
+        <div className="flex gap-2 items-center flex-wrap">
+          {[1, 7, 30].map((n) => (
+            <Button
+              key={n}
+              size="sm"
+              variant={days === n ? "default" : "outline"}
+              onClick={() => setDays(n)}
+            >
+              {n === 1 ? "วันนี้" : n + " วัน"}
+            </Button>
+          ))}
+          <Button size="sm" variant="ghost" onClick={() => show(!detail)}>
+            ดูยอดขายรายวันและสินค้า
+          </Button>
+          {hasPerm(perms, "finance.read") && (
+            <span className="text-xs text-muted-foreground">
+              บิลที่ไม่มีต้นทุนล็อตใช้ราคาทุนอ้างอิงปัจจุบัน
+            </span>
+          )}
+        </div>
+      )}
+      {detail && canReport && (
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="h-52">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={trend.data}>
+                <XAxis dataKey="date" />
+                <YAxis />
+                <Tooltip />
+                <Bar
+                  dataKey="revenue"
+                  name="ยอดขาย"
+                  fill="hsl(var(--primary))"
+                />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+          <div>
+            {sum?.topProducts.map((p: any) => (
+              <p className="flex justify-between border-b p-2" key={p.name}>
+                {p.name}
+                <span>{fmt(p.qty)} ชิ้น</span>
+              </p>
+            ))}
+          </div>
+        </div>
+      )}
+      {role === "STORE_MANAGER" && (
+        <details className="rounded-xl bg-card p-3 border">
+          <summary className="cursor-pointer">
+            สินค้าต่ำกว่าจุดเติม · {sum.lowStock.length}
+          </summary>
+          {sum.lowStock.map((p: any) => (
+            <p key={p.name}>
+              {p.name} · {fmt(p.qty)} / {fmt(p.reorder)}
+            </p>
+          ))}
+        </details>
+      )}
       {/* KPI */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {canReport ? (
           <>
             <Stat
               icon={DollarSign}
-              label="ยอดขายวันนี้"
+              label={days === 1 ? "ยอดขายวันนี้" : "ยอดขาย " + days + " วัน"}
               value={bath(sum?.revenue ?? 0)}
               sub={
                 hasPerm(perms, "finance.read") && (
@@ -429,7 +506,7 @@ function RoleDashboard({ role }: { role: string }) {
       {/* branches (roles that see network) */}
       {hasPerm(perms, "finance.read") && branches.length > 1 && (
         <BranchTable
-          rows={branches}
+          rows={[...branches].sort((a, b) => b.revenue - a.revenue)}
           cols={role === "ACCOUNTANT" ? "profit" : "sales"}
         />
       )}
@@ -539,30 +616,7 @@ function RoleDashboard({ role }: { role: string }) {
             ]}
           />
         )}
-        {role === "NETWORK_MANAGER" && (
-          <TaskList
-            title="งานที่ต้องอนุมัติ"
-            icon={Receipt}
-            empty="ไม่มีงานค้าง"
-            items={[
-              ...poDraft.map((x) => ({
-                code: x.code,
-                sub: `PO ร่าง · ${x.supplier}`,
-                right: bath(x.totalCost),
-              })),
-              ...poApproved.map((x) => ({
-                code: x.code,
-                sub: `PO อนุมัติรอรับ · ${x.supplier}`,
-                right: bath(x.totalCost),
-              })),
-              ...toReceive.map((x) => ({
-                code: x.code,
-                sub: `DO ส่งแล้วรอรับ · ${x.toOutlet}`,
-                right: `${fmt(x.qty)} ชิ้น`,
-              })),
-            ]}
-          />
-        )}
+
         {role === "NETWORK_MANAGER" && (
           <TaskList
             title="สินค้าใกล้หมดอายุ (โซน)"
@@ -598,10 +652,17 @@ export default function DashboardPage() {
   const perms = (session?.user as any)?.permissions ?? [];
   const role = (session?.user as any)?.roleName as string;
   useEffect(() => {
+    if (role === "CASHIER") router.replace("/pos");
     if (role === "EXECUTIVE") router.replace("/executive");
   }, [role, router]);
   if (!session) return null;
-  if (hasPerm(perms, "admin.view")) return <AdminConsole />;
-  if (role === "EXECUTIVE") return null;
+  if (hasPerm(perms, "admin.view"))
+    return (
+      <>
+        <WorkQueue />
+        <AdminConsole />
+      </>
+    );
+  if (role === "EXECUTIVE" || role === "CASHIER") return null;
   return <RoleDashboard role={role} />;
 }

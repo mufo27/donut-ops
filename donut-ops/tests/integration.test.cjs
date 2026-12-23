@@ -330,12 +330,25 @@ test("seeded BranchFlow transactions", { timeout: 180000 }, async (t) => {
   await region(path + "/approve", {}, 403, "PATCH");
   await dc(path + "/approve", {}, 403, "PATCH");
   assert.equal((await dc(path)).status, "DRAFT");
+  assert.ok(
+    (await admin("work")).some((r) => r.group === "pending" && r.id === po.id),
+  );
+  assert.ok(!(await region("work")).some((r) => r.id === po.id));
+  await manager("work?outletId=out_dc", undefined, 403);
   const approve = () => admin(path + "/approve", {}, 0, "PATCH");
   assert.deepEqual(
     (await Promise.all([approve(), approve()])).sort(),
     [200, 409],
   );
   assert.equal((await dc(path)).status, "APPROVED");
+  const after = await admin("work");
+  assert.deepEqual(
+    after
+      .filter((r) => r.id === po.id)
+      .map((r) => r.group)
+      .sort(),
+    ["history", "receiving"],
+  );
   const createPO = (actor, outletId) =>
     actor(
       "purchase-orders",

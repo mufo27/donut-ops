@@ -1,4 +1,5 @@
 "use client";
+import { useSearchParams } from "next/navigation";
 import { PageHeader } from "@/components/PageHeader";
 import { Fragment, useState } from "react";
 import { Card } from "@/components/ui/card";
@@ -66,6 +67,7 @@ const TABS = [
 export default function DispatchPage() {
   const router = useRouter();
   const outlet = useOutlet();
+  const doc = useSearchParams().get("doc");
   const { data: session } = useSession();
   const perms = (session?.user as any)?.permissions ?? [];
   const scope = (session?.user as any)?.scopeOutlets as string[] | null;
@@ -74,7 +76,7 @@ export default function DispatchPage() {
   const canReceive = hasPerm(perms, "dispatch.receive");
   const qc = useQueryClient();
   const confirm = useConfirm();
-  const [tab, setTab] = useState("ALL");
+  const [tab, setTab] = useState(doc ? "DISPATCHED" : "ALL");
   const [expanded, setExpanded] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<any>({ items: [] });
@@ -149,7 +151,7 @@ export default function DispatchPage() {
 
   const rows = (list ?? []) as any[];
   const shown = tab === "ALL" ? rows : rows.filter((r) => r.status === tab);
-  const search = useSearch(shown);
+  const search = useSearch(doc ? rows.filter((r) => r.code === doc) : shown);
   const pg = usePagination(search.rows, 10, search.q);
   const count = (k: string) =>
     k === "ALL" ? rows.length : rows.filter((r) => r.status === k).length;
@@ -241,6 +243,11 @@ export default function DispatchPage() {
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
           <PageHeader />
+          {doc && (
+            <a className="text-primary underline" href="/dispatch">
+              ดูทั้งหมด
+            </a>
+          )}
           <p className="text-sm text-muted-foreground mt-1">
             {canDispatch
               ? "ศูนย์กระจายสินค้าส่งให้สาขา → สาขาตรวจรับ · คลิกแถวเพื่อดูรายการและผู้ดำเนินการ"
