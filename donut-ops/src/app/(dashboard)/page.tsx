@@ -1,7 +1,6 @@
 "use client";
 import { FinanceTable } from "@/components/FinanceTable";
 import { useQueryStatus } from "@/components/QueryStatus";
-import { WorkQueue } from "@/components/WorkQueue";
 import { PageHeader } from "@/components/PageHeader";
 import { useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -362,7 +361,6 @@ function RoleDashboard({ role }: { role: string }) {
         )}
       </div>
 
-      <WorkQueue key={outlet} />
       {canReport && (
         <div className="flex gap-2 items-center flex-wrap">
           {[1, 7, 30].map((n) => (
@@ -658,13 +656,7 @@ export default function DashboardPage() {
     if (role === "EXECUTIVE") router.replace("/executive");
   }, [role, router]);
   if (!session) return null;
-  if (hasPerm(perms, "admin.view"))
-    return (
-      <>
-        <WorkQueue />
-        <AdminConsole />
-      </>
-    );
+  if (hasPerm(perms, "admin.view")) return <AdminConsole />;
   if (role === "EXECUTIVE" || role === "CASHIER") return null;
   return <RoleDashboard role={role} />;
 }

@@ -118,6 +118,8 @@ module.exports = async function browserChecks(base, signIn) {
     await page.unroute("**/admin/console");
     await retry.click();
     await page.getByText("แดชบอร์ดระบบ").first().waitFor();
+    assert.equal(await page.getByText("งานและการอนุมัติ").count(), 0);
+    await page.goto(base + "/approvals");
     await page.getByRole("button", { name: /รอฉันอนุมัติ/ }).waitFor();
     await page.getByRole("button", { name: /ประวัติ ·/ }).click();
     if (process.env.QA_CAPTURE)
@@ -289,8 +291,10 @@ module.exports = async function browserChecks(base, signIn) {
         );
       if (["manager", "account", "sm-ud-01", "produce"].includes(login)) {
         await p.goto(base);
-        await p.getByRole("button", { name: /รอฉันอนุมัติ/ }).waitFor();
         await p.getByRole("button", { name: "30 วัน", exact: true }).click();
+        assert.equal(await p.getByText("งานและการอนุมัติ").count(), 0);
+        await p.goto(base + "/approvals");
+        await p.getByRole("button", { name: /รอฉันอนุมัติ/ }).waitFor();
         await p.getByText("ยอดขาย 30 วัน", { exact: true }).waitFor();
         await p.getByText("ดูยอดขายรายวันและสินค้า").click();
         await p.locator(".recharts-wrapper").first().waitFor();

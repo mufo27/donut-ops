@@ -15,6 +15,7 @@ import {
   Tag,
   Receipt,
   History,
+  ClipboardCheck,
   Bell,
   Code2,
   Settings,
@@ -183,6 +184,19 @@ const NAV: NavItem[] = [
     perm: "audit.read",
     section: "ข้อมูล & ระบบ",
     roles: ["HQ_ADMIN", "NETWORK_MANAGER"],
+  },
+  {
+    key: "/approvals",
+    label: "งานและการอนุมัติ",
+    icon: ClipboardCheck,
+    section: "ข้อมูล & ระบบ",
+    roles: [
+      "HQ_ADMIN",
+      "NETWORK_MANAGER",
+      "DC_STAFF",
+      "STORE_MANAGER",
+      "ACCOUNTANT",
+    ],
   },
   {
     key: "/notifications",
