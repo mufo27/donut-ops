@@ -1,5 +1,6 @@
 "use client";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
+import { useSession } from "next-auth/react";
 import { useState } from "react";
 import { api } from "@/lib/client";
 import { useOutlet } from "@/hooks/useOutlet";
@@ -33,7 +34,18 @@ export function WorkQueue() {
   const outlet = useOutlet(),
     qc = useQueryClient(),
     confirm = useConfirm();
+  const { data: session } = useSession();
+  const role = session?.user?.roleName ?? "";
+  const perms = session?.user?.permissions ?? [];
+  const can = (p: string) => perms.includes(p);
   const [selected, select] = useState("pending");
+  const visibleGroups = Object.entries(groups).filter(([key]) => {
+    if (!session) return true;
+    if (key === "receiving") return can("purchase.read");
+    if (key === "transit") return can("dispatch.read");
+    if (key === "cash") return can("shift.read") && role !== "CASHIER";
+    return true;
+  });
   const query = useQuery({
     queryKey: ["work", outlet],
     queryFn: () =>
@@ -95,7 +107,7 @@ export function WorkQueue() {
       </div>
       {status.notice}
       <div className="flex flex-wrap gap-2">
-        {Object.entries(groups).map(([key, label]) => (
+        {visibleGroups.map(([key, label]) => (
           <Button
             key={key}
             size="sm"

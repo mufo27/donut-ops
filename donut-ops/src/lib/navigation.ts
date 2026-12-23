@@ -190,13 +190,7 @@ const NAV: NavItem[] = [
     label: "งานและการอนุมัติ",
     icon: ClipboardCheck,
     section: "ข้อมูล & ระบบ",
-    roles: [
-      "HQ_ADMIN",
-      "NETWORK_MANAGER",
-      "DC_STAFF",
-      "STORE_MANAGER",
-      "ACCOUNTANT",
-    ],
+    roles: ["HQ_ADMIN", "NETWORK_MANAGER", "DC_STAFF", "STORE_MANAGER"],
   },
   {
     key: "/notifications",
@@ -268,6 +262,12 @@ const names: Record<string, Record<string, string>> = {
   },
   "/wholesale": { ACCOUNTANT: "รายได้ขายส่ง", NETWORK_MANAGER: "รายงานขายส่ง" },
   "/waste": { NETWORK_MANAGER: "รายงานของเสีย", CASHIER: "บันทึกของเสีย" },
+  "/approvals": {
+    HQ_ADMIN: "งานและการอนุมัติ",
+    NETWORK_MANAGER: "อนุมัติและติดตามงาน",
+    DC_STAFF: "คิวงานคลัง",
+    STORE_MANAGER: "อนุมัติกะและติดตามส่ง",
+  },
 };
 export function navigation(role: string, permissions: string[], full: boolean) {
   return NAV.filter(
