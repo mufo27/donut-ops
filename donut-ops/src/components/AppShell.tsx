@@ -29,8 +29,6 @@ import { roleLabel } from "@/lib/rbac";
 import { api } from "@/lib/client";
 import { useOutlet, useViewScope } from "@/hooks/useOutlet";
 import { setOutlet, setViewScope, type ViewKind } from "@/lib/outletStore";
-import { useAdminFull, setAdminFull } from "@/lib/adminMode";
-import { Switch } from "@/components/ui/switch";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 
@@ -57,7 +55,6 @@ export default function AppShell({
   const router = useRouter();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
-  const fullMode = useAdminFull();
   const isAdmin = user.roleName === "HQ_ADMIN";
   // ตัวย่อจากชื่อ + สกุล (เช่น "วิไล จันทะคัด" → "วจ")
   const initials = (() => {
@@ -75,13 +72,13 @@ export default function AppShell({
   const items = navigation(
     user.roleName,
     user.permissions,
-    fullMode,
+    false,
     effectiveViewKind,
   );
   const currentPage = navigation(
     user.roleName,
     user.permissions,
-    true,
+    false,
     effectiveViewKind,
   ).find((n) => n.key === pathname);
   const storage = "branchflow.nav." + user.id;
@@ -123,7 +120,7 @@ export default function AppShell({
   const outlets = mine?.outlets ?? [];
   const isExecutive = user.roleName === "EXECUTIVE";
   const isGlobal = user.scopeOutlets === null;
-  const canSwitch = !isExecutive && (isGlobal || outlets.length > 1);
+  const canSwitch = !isExecutive && !isAdmin && (isGlobal || outlets.length > 1);
   const current = useOutlet();
   useEffect(() => {
     if (!mine) return;
@@ -179,7 +176,7 @@ export default function AppShell({
       const nextNav = navigation(
         user.roleName,
         user.permissions,
-        fullMode,
+        false,
         next.kind,
       );
       if (
@@ -221,17 +218,17 @@ export default function AppShell({
           </span>
           <span className="font-semibold tracking-tight">BranchFlow</span>
         </div>
-        {isExecutive ? (
+        {isExecutive || isAdmin ? (
           <div className="mt-4 flex w-full items-center gap-2.5 rounded-lg border p-2">
             <span className="grid h-6 w-6 place-items-center rounded-md bg-muted text-muted-foreground">
               <Globe className="h-3.5 w-3.5" />
             </span>
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[13px] font-medium leading-tight">
-                ภาพรวมทั้งเครือข่าย
+                {isAdmin ? "ทั้งระบบ (HQ)" : "ภาพรวมทั้งเครือข่าย"}
               </span>
               <span className="block truncate text-[11px] text-muted-foreground">
-                ระดับผู้บริหาร
+                {isAdmin ? "ผู้ดูแลระบบ" : "ระดับผู้บริหาร"}
               </span>
             </span>
             <CircleDot className="h-3.5 w-3.5 text-muted-foreground/60" />
@@ -456,14 +453,6 @@ export default function AppShell({
         ))}
       </nav>
 
-      {isAdmin && (
-        <div className="px-3 pb-1">
-          <label className="flex items-center justify-between rounded-lg border px-3 py-2 text-[12.5px]">
-            <span className="text-muted-foreground">โหมดเต็มรูปแบบ</span>
-            <Switch checked={fullMode} onCheckedChange={setAdminFull} />
-          </label>
-        </div>
-      )}
       <div className="border-t p-3">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>

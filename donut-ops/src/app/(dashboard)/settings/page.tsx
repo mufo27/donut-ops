@@ -13,15 +13,6 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import {
   Dialog,
   DialogContent,
@@ -143,10 +134,6 @@ export default function SettingsPage() {
     queryKey: ["outlets"],
     queryFn: () => api("/outlets"),
   });
-  const { data: audit } = useQuery({
-    queryKey: ["audit"],
-    queryFn: () => api("/audit-logs"),
-  });
 
   const active = (users ?? []) as any[];
   const archivedList = (archived ?? []) as any[];
@@ -181,7 +168,6 @@ export default function SettingsPage() {
     [filtered, outletOrder],
   );
   const gp = useGroupPages(groups, 10);
-  const pgAudit = usePagination((audit ?? []) as any[], 15);
 
   const refreshUsers = () => {
     qc.invalidateQueries({ queryKey: ["users"] });
@@ -285,19 +271,11 @@ export default function SettingsPage() {
       <div>
         <PageHeader />
         <p className="text-sm text-muted-foreground mt-1">
-          RBAC 7 บทบาท · outlet scope · บัญชีที่พักใช้งานจะถูกซ่อนและไม่กระทบข้อมูลเดิม
+          จัดการบัญชีผู้ใช้งาน สาขา/เขตที่ประจำ · บัญชีที่พักใช้งานจะถูกซ่อนและไม่กระทบข้อมูลเดิม
         </p>
       </div>
-      <Tabs defaultValue="users">
-        <TabsList>
-          <TabsTrigger value="users">ผู้ใช้</TabsTrigger>
-          <TabsTrigger value="roles">บทบาท / สิทธิ์</TabsTrigger>
-          <TabsTrigger value="audit">Audit Log</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="users">
-          <Card>
-            <div className="flex flex-wrap items-center gap-2 border-b px-5 py-3">
+      <Card>
+        <div className="flex flex-wrap items-center gap-2 border-b px-5 py-3">
               <div className="inline-flex rounded-md border p-0.5">
                 <Button
                   size="sm"
@@ -333,9 +311,9 @@ export default function SettingsPage() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="ALL">ทุกบทบาท</SelectItem>
-                  {ROLE_ORDER.map((r) => (
-                    <SelectItem key={r} value={r}>
-                      {roleLabel(r)}
+                  {(roleOptions as any[]).map((r: any) => (
+                    <SelectItem key={r.name} value={r.name}>
+                      {roleLabel(r.name)}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -433,96 +411,7 @@ export default function SettingsPage() {
               unit="คน"
               note="จุดเขียว = ทำงาน"
             />
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="roles">
-          <Card>
-            <CardContent className="p-0">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>บทบาท</TableHead>
-                    <TableHead className="text-right">จำนวนสิทธิ์</TableHead>
-                    <TableHead>สิทธิ์</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {(roles ?? []).map((r: any) => (
-                    <TableRow key={r.id}>
-                      <TableCell className="font-medium align-top">
-                        {roleLabel(r.name)}
-                      </TableCell>
-                      <TableCell className="text-right num align-top">
-                        {(r.permissions ?? []).length}
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex flex-wrap gap-1">
-                          {(r.permissions ?? [])
-                            .slice(0, 12)
-                            .map((p: string) => (
-                              <Badge
-                                key={p}
-                                variant="muted"
-                                className="font-normal text-[11px]"
-                              >
-                                {p}
-                              </Badge>
-                            ))}
-                          {(r.permissions ?? []).length > 12 && (
-                            <span className="text-xs text-muted-foreground">
-                              +{(r.permissions ?? []).length - 12}
-                            </span>
-                          )}
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="audit">
-          <Card>
-            <CardContent className="p-0">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>เวลา</TableHead>
-                    <TableHead>ผู้ใช้</TableHead>
-                    <TableHead>การกระทำ</TableHead>
-                    <TableHead>เอนทิตี</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {pgAudit.slice.map((a: any) => (
-                    <TableRow key={a.id}>
-                      <TableCell className="text-muted-foreground text-xs">
-                        {dt(a.createdAt)}
-                      </TableCell>
-                      <TableCell>{a.user}</TableCell>
-                      <TableCell>
-                        <Badge variant="secondary">{a.action}</Badge>
-                      </TableCell>
-                      <TableCell className="text-muted-foreground">
-                        {a.entity} {a.entityId ? `· ${a.entityId}` : ""}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-              <Pager
-                page={pgAudit.page}
-                pages={pgAudit.pages}
-                total={pgAudit.total}
-                onPage={pgAudit.setPage}
-              />
-            </CardContent>
-          </Card>
-        </TabsContent>
-      </Tabs>
+      </Card>
 
       {/* รายละเอียดบัญชี — ของที่ไม่น่าเบียดในตาราง */}
       <Dialog open={!!detail} onOpenChange={(v) => !v && setDetail(null)}>

@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { handler, ok, requirePerm, num } from "@/lib/api";
+import { handler, ok, requirePerm } from "@/lib/api";
 import { notifWhere } from "@/lib/notify";
 
 const startedAt = Date.now();
@@ -17,6 +17,7 @@ export const GET = handler(async () => {
   const [
     users,
     activeUsers,
+    archivedUsers,
     roles,
     outlets,
     franchisees,
@@ -26,16 +27,7 @@ export const GET = handler(async () => {
     units,
     productsNoCost,
     spokesNoHub,
-    negativeStock,
-    negativeLots,
-    expiredLots,
-    poDraft,
-    poApproved,
-    doDispatched,
-    doDraft,
-    srPending,
-    tripsPlanned,
-    tripsDeparted,
+    dcsNoRegion,
     importTotal,
     importFailed,
     lastImport,
@@ -44,6 +36,7 @@ export const GET = handler(async () => {
   ] = await Promise.all([
     prisma.user.count(),
     prisma.user.count({ where: { deletedAt: null, status: "ACTIVE" } }),
+    prisma.user.count({ where: { deletedAt: { not: null } } }),
     prisma.role.findMany({
       include: { _count: { select: { users: true } } },
       orderBy: { name: "asc" },
@@ -65,18 +58,13 @@ export const GET = handler(async () => {
         hubId: null,
       },
     }),
-    prisma.stock.count({ where: { qty: { lt: 0 } } }),
-    prisma.stockLot.count({ where: { qty: { lt: 0 } } }),
-    prisma.stockLot.count({
-      where: { qty: { gt: 0 }, expiryDate: { lte: new Date() } },
+    prisma.outlet.count({
+      where: {
+        active: true,
+        type: "DISTRIBUTION_CENTER",
+        OR: [{ region: null }, { region: "" }],
+      },
     }),
-    prisma.purchaseOrder.count({ where: { status: "DRAFT" } }),
-    prisma.purchaseOrder.count({ where: { status: "APPROVED" } }),
-    prisma.dispatchOrder.count({ where: { status: "DISPATCHED" } }),
-    prisma.dispatchOrder.count({ where: { status: "DRAFT" } }),
-    prisma.stockRequest.count({ where: { status: "PENDING" } }),
-    prisma.deliveryTrip.count({ where: { status: "PLANNED" } }),
-    prisma.deliveryTrip.count({ where: { status: "DEPARTED" } }),
     prisma.importJob.count(),
     prisma.importJob.count({
       where: { status: { in: ["FAILED", "PARTIAL"] } },
@@ -101,25 +89,6 @@ export const GET = handler(async () => {
     }),
   ]);
 
-  // invariant: Stock.qty ต้องเท่ากับผลรวม lot ต่อ outlet×สินค้า
-  const [stocks, lotSums] = await Promise.all([
-    prisma.stock.findMany({
-      select: { outletId: true, productId: true, qty: true },
-    }),
-    prisma.stockLot.groupBy({
-      by: ["outletId", "productId"],
-      _sum: { qty: true },
-    }),
-  ]);
-  const sumMap = new Map(
-    lotSums.map((s) => [`${s.outletId}:${s.productId}`, num(s._sum.qty)]),
-  );
-  const mismatch = stocks.filter(
-    (s) =>
-      Math.abs(num(s.qty) - (sumMap.get(`${s.outletId}:${s.productId}`) ?? 0)) >
-      0.001,
-  );
-
   const activeByRole = await prisma.user.groupBy({
     by: ["roleId"],
     where: { deletedAt: null, status: "ACTIVE" },
@@ -140,24 +109,6 @@ export const GET = handler(async () => {
 
   const issues = [
     {
-      key: "lot_mismatch",
-      label: "ยอดรวมสต๊อกไม่ตรงผลรวมล็อต (Stock ≠ Σ lot)",
-      count: mismatch.length,
-      level: mismatch.length ? "bad" : "ok",
-    },
-    {
-      key: "neg_stock",
-      label: "สต๊อก/ล็อตติดลบ (ข้อมูลผิดปกติ)",
-      count: negativeStock + negativeLots,
-      level: negativeStock + negativeLots ? "bad" : "ok",
-    },
-    {
-      key: "expired_lots",
-      label: "ล็อตหมดอายุที่ยังมีของค้าง (ควรถูกตัดเป็น waste)",
-      count: expiredLots,
-      level: expiredLots ? "warn" : "ok",
-    },
-    {
       key: "no_cost",
       label: "สินค้าที่ยังไม่ตั้งราคาทุน",
       count: productsNoCost.length,
@@ -171,10 +122,22 @@ export const GET = handler(async () => {
       level: spokesNoHub ? "warn" : "ok",
     },
     {
+      key: "dc_no_region",
+      label: "ศูนย์กระจายสินค้า (DC) ที่ยังไม่ระบุเขต",
+      count: dcsNoRegion,
+      level: dcsNoRegion ? "warn" : "ok",
+    },
+    {
       key: "user_no_outlet",
       label: "ผู้ใช้ที่ต้องมีสาขาแต่ยังไม่กำหนด",
       count: usersNoOutlet,
       level: usersNoOutlet ? "warn" : "ok",
+    },
+    {
+      key: "import_failed",
+      label: "งานนำเข้าข้อมูล (Import) ล้มเหลว/บางส่วน",
+      count: importFailed,
+      level: importFailed ? "bad" : "ok",
     },
   ];
 
@@ -191,6 +154,7 @@ export const GET = handler(async () => {
     counts: {
       users,
       activeUsers,
+      archivedUsers,
       roles: roles.length,
       permissions: (user.permissions || []).length,
       outlets,
@@ -202,17 +166,9 @@ export const GET = handler(async () => {
       totalMaster,
     },
     dataQuality: issues,
-    workflow: {
-      poDraft,
-      poApproved,
-      doDispatched,
-      doDraft,
-      srPending,
-      tripsPlanned,
-      tripsDeparted,
-      pendingTotal: poDraft + poApproved + doDispatched + srPending,
-      importTotal,
-      importFailed,
+    imports: {
+      total: importTotal,
+      failed: importFailed,
       lastImport,
     },
     access: {
@@ -233,5 +189,4 @@ export const GET = handler(async () => {
   });
 });
 
-// Vercel: route นี้ aggregate ข้อมูลหลายพันแถว ให้มีเวลาสูงสุด 60 วินาที
 export const maxDuration = 60;

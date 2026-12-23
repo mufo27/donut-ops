@@ -86,7 +86,14 @@ export const authOptions: NextAuthOptions = {
         const uid = user?.id ?? token.id;
         const u = await prisma.user.findUnique({
           where: { id: uid },
-          include: { role: true, outlet: true },
+          include: {
+            role: {
+              include: {
+                permissions: { include: { permission: true } },
+              },
+            },
+            outlet: true,
+          },
         });
         if (!u || u.deletedAt || u.status !== "ACTIVE")
           return { ...token, id: "", scopeOutlets: [], permissions: [] };
@@ -101,7 +108,9 @@ export const authOptions: NextAuthOptions = {
           u.outletId,
           u.region,
         );
-        const permissions = permissionsForRole(u.role.name);
+        const dbPerms = u.role.permissions.map((rp) => rp.permission.key);
+        const permissions =
+          dbPerms.length > 0 ? dbPerms : permissionsForRole(u.role.name);
         // Keep shared demo logins intact while visitors test business workflows.
         token.permissions =
           process.env.BRANCHFLOW_PORTFOLIO === "1"

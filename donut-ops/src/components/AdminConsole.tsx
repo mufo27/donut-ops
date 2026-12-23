@@ -76,7 +76,7 @@ export function AdminConsole() {
   });
   const { data: d, isLoading } = dQuery;
   const c = d?.counts ?? {};
-  const w = d?.workflow ?? {};
+  const imp = d?.imports ?? {};
   const h = d?.health ?? {};
 
   const status = useQueryStatus([dQuery]);
@@ -90,7 +90,7 @@ export function AdminConsole() {
             <ShieldCheck className="h-5 w-5" /> แดชบอร์ดระบบ
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
-            System &amp; Operations Console · ผู้ดูแลระบบ
+            System &amp; Master Data Console · ผู้ดูแลระบบ
           </p>
         </div>
         <div className="flex gap-2 flex-wrap">
@@ -99,21 +99,21 @@ export function AdminConsole() {
             size="sm"
             onClick={() => router.push("/settings")}
           >
-            <Settings className="h-4 w-4" /> จัดการผู้ใช้
+            <Settings className="h-4 w-4" /> บัญชีผู้ใช้งาน
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => router.push("/roles")}
+          >
+            <ShieldCheck className="h-4 w-4" /> บทบาท &amp; สิทธิ์
           </Button>
           <Button
             variant="outline"
             size="sm"
             onClick={() => router.push("/master")}
           >
-            <Upload className="h-4 w-4" /> Import ข้อมูล
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => router.push("/executive")}
-          >
-            <Activity className="h-4 w-4" /> ภาพรวมเครือข่าย
+            <Upload className="h-4 w-4" /> ข้อมูลหลัก / Import
           </Button>
         </div>
       </div>
@@ -171,8 +171,7 @@ export function AdminConsole() {
         <Card className="lg:col-span-7">
           <CardHeader className="pb-3">
             <CardTitle className="text-sm flex items-center gap-2">
-              <AlertTriangle className="h-4 w-4" /> ความครบถ้วนของข้อมูล (Data
-              Integrity)
+              <AlertTriangle className="h-4 w-4" /> ความสมบูรณ์ของข้อมูลหลักและระบบ
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
@@ -215,16 +214,16 @@ export function AdminConsole() {
         <Card className="lg:col-span-5">
           <CardHeader className="pb-3">
             <CardTitle className="text-sm flex items-center gap-2">
-              <Activity className="h-4 w-4" /> งานค้าง &amp; ระบบนำเข้า
+              <Activity className="h-4 w-4" /> ระบบนำเข้า &amp; ทางลัดผู้ดูแล
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-2.5 text-sm">
             {[
-              ["ใบสั่งซื้อ (PO) ร่าง", w.poDraft, "/purchase"],
-              ["PO อนุมัติรอรับของ", w.poApproved, "/purchase"],
-              ["ใบส่งสินค้ารอสาขาตรวจรับ", w.doDispatched, "/dispatch"],
-              ["DO ร่าง (ยังไม่ส่ง)", w.doDraft, "/dispatch"],
-              ["Import ล้มเหลว/บางส่วน", w.importFailed, "/master"],
+              ["บัญชีที่กำลังใช้งาน", c.activeUsers, "/settings"],
+              ["บัญชีที่พักใช้งาน", c.archivedUsers, "/settings"],
+              ["บทบาททั้งหมด", c.roles, "/roles"],
+              ["งานนำเข้าข้อมูลทั้งหมด", imp.total, "/master"],
+              ["Import ล้มเหลว/บางส่วน", imp.failed, "/master"],
             ].map(([l, v, href]: any) => (
               <div
                 key={l}
@@ -240,14 +239,14 @@ export function AdminConsole() {
               </div>
             ))}
             <div className="pt-1 text-xs text-muted-foreground">
-              {w.lastImport ? (
+              {imp.lastImport ? (
                 <>
                   นำเข้าล่าสุด:{" "}
                   <span className="text-foreground">
-                    {w.lastImport.fileName}
+                    {imp.lastImport.fileName}
                   </span>{" "}
-                  · {w.lastImport.status} · สำเร็จ {w.lastImport.okRows} / error{" "}
-                  {w.lastImport.errorRows}
+                  · {imp.lastImport.status} · สำเร็จ {imp.lastImport.okRows} /
+                  error {imp.lastImport.errorRows}
                 </>
               ) : (
                 "ยังไม่มีการนำเข้าข้อมูล"

@@ -16,7 +16,7 @@ export function mayApprovePurchase(
     po.outlet.type !== "DISTRIBUTION_CENTER"
   )
     return false;
-  if (!po.outlet.region?.trim()) return user.roleName === "HQ_ADMIN";
+  if (!po.outlet.region?.trim()) return user.roleName === "EXECUTIVE";
   return (
     user.roleName === "NETWORK_MANAGER" &&
     user.region === po.outlet.region &&

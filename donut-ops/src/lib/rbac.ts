@@ -49,12 +49,27 @@ export const PERMISSIONS = [
 export type PermissionKey = (typeof PERMISSIONS)[number];
 
 export const ROLE_PERMISSIONS: Record<string, PermissionKey[]> = {
-  HQ_ADMIN: [...PERMISSIONS],
-  // ผู้บริหาร: cockpit รายงานภาพรวม + เจาะข้อมูลเพื่อตัดสินใจ (อ่านอย่างเดียว, ไม่มีเมนูปฏิบัติการ/ตั้งค่า)
+  // ผู้ดูแลระบบ: เฉพาะข้อมูลหลัก, แฟรนไชส์, บัญชีผู้ใช้, บทบาท/สิทธิ์, Audit และเครื่องมือระบบ (แยกหน้าที่เด็ดขาด)
+  HQ_ADMIN: [
+    "master.read",
+    "master.write",
+    "master.delete",
+    "franchise.read",
+    "franchise.write",
+    "user.read",
+    "user.write",
+    "user.delete",
+    "audit.read",
+    "notification.read",
+    "admin.view",
+  ],
+  // ผู้บริหาร: cockpit รายงานภาพรวม + เจาะข้อมูลเพื่อตัดสินใจ + อนุมัติ PO ไม่มีเขต
   EXECUTIVE: [
     "finance.read",
     "cost.read",
     "executive.read",
+    "purchase.read",
+    "purchase.approve",
     "stock.read",
     "lot.read",
     "report.read",

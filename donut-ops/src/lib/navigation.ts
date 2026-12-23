@@ -25,6 +25,7 @@ import {
   Clock,
   FileText,
   Settings,
+  ShieldCheck,
 } from "lucide-react";
 type NavItem = {
   key: string;
@@ -57,7 +58,7 @@ const NAV: NavItem[] = [
     icon: Warehouse,
     perm: "executive.read",
     section: "ภาพรวม",
-    roles: ["HQ_ADMIN", "EXECUTIVE"],
+    roles: ["EXECUTIVE"],
   },
   {
     key: "/executive",
@@ -65,7 +66,7 @@ const NAV: NavItem[] = [
     icon: Gauge,
     perm: "executive.read",
     section: "ภาพรวม",
-    roles: ["HQ_ADMIN", "EXECUTIVE"],
+    roles: ["EXECUTIVE"],
   },
   {
     key: "/executive/stores",
@@ -73,7 +74,7 @@ const NAV: NavItem[] = [
     icon: Store,
     perm: "executive.read",
     section: "ภาพรวม",
-    roles: ["HQ_ADMIN", "EXECUTIVE"],
+    roles: ["EXECUTIVE"],
   },
   {
     key: "/executive/finance",
@@ -81,7 +82,7 @@ const NAV: NavItem[] = [
     icon: BadgeDollarSign,
     perm: "executive.read",
     section: "วิเคราะห์",
-    roles: ["HQ_ADMIN", "EXECUTIVE"],
+    roles: ["EXECUTIVE"],
   },
   {
     key: "/executive/products",
@@ -89,7 +90,7 @@ const NAV: NavItem[] = [
     icon: PackageSearch,
     perm: "executive.read",
     section: "วิเคราะห์",
-    roles: ["HQ_ADMIN", "EXECUTIVE"],
+    roles: ["EXECUTIVE"],
   },
   {
     key: "/executive/waste",
@@ -97,7 +98,7 @@ const NAV: NavItem[] = [
     icon: Trash2,
     perm: "executive.read",
     section: "วิเคราะห์",
-    roles: ["HQ_ADMIN", "EXECUTIVE"],
+    roles: ["EXECUTIVE"],
   },
   {
     key: "/pos",
@@ -106,7 +107,7 @@ const NAV: NavItem[] = [
     perm: "sales.write",
     section: "ปฏิบัติการ",
     ops: true,
-    roles: ["HQ_ADMIN", "STORE_MANAGER", "CASHIER"],
+    roles: ["STORE_MANAGER", "CASHIER"],
   },
   {
     key: "/dispatch",
@@ -115,13 +116,7 @@ const NAV: NavItem[] = [
     perm: "dispatch.read",
     section: "ปฏิบัติการ",
     ops: true,
-    roles: [
-      "HQ_ADMIN",
-      "NETWORK_MANAGER",
-      "DC_STAFF",
-      "STORE_MANAGER",
-      "CASHIER",
-    ],
+    roles: ["NETWORK_MANAGER", "DC_STAFF", "STORE_MANAGER", "CASHIER"],
   },
   {
     key: "/stock-requests",
@@ -130,7 +125,7 @@ const NAV: NavItem[] = [
     perm: "stockrequest.read",
     section: "ปฏิบัติการ",
     ops: true,
-    roles: ["HQ_ADMIN", "NETWORK_MANAGER", "DC_STAFF", "STORE_MANAGER"],
+    roles: ["NETWORK_MANAGER", "DC_STAFF", "STORE_MANAGER"],
   },
   {
     key: "/wholesale",
@@ -139,7 +134,7 @@ const NAV: NavItem[] = [
     perm: "wholesale.read",
     section: "ปฏิบัติการ",
     ops: true,
-    roles: ["HQ_ADMIN", "NETWORK_MANAGER", "STORE_MANAGER", "ACCOUNTANT"],
+    roles: ["NETWORK_MANAGER", "STORE_MANAGER", "ACCOUNTANT"],
   },
   {
     key: "/sales",
@@ -148,7 +143,7 @@ const NAV: NavItem[] = [
     perm: "sales.read",
     section: "ปฏิบัติการ",
     ops: true,
-    roles: ["HQ_ADMIN", "ACCOUNTANT"],
+    roles: ["ACCOUNTANT"],
   },
   {
     key: "/shifts",
@@ -157,7 +152,7 @@ const NAV: NavItem[] = [
     perm: "shift.read",
     section: "ปฏิบัติการ",
     ops: true,
-    roles: ["HQ_ADMIN", "ACCOUNTANT"],
+    roles: ["ACCOUNTANT"],
   },
   {
     key: "/receiving",
@@ -166,7 +161,7 @@ const NAV: NavItem[] = [
     perm: "purchase.read",
     section: "ปฏิบัติการ",
     ops: true,
-    roles: ["HQ_ADMIN", "DC_STAFF", "NETWORK_MANAGER", "ACCOUNTANT"],
+    roles: ["EXECUTIVE", "DC_STAFF", "NETWORK_MANAGER", "ACCOUNTANT"],
   },
   {
     key: "/trips",
@@ -175,7 +170,7 @@ const NAV: NavItem[] = [
     perm: "trip.read",
     section: "ปฏิบัติการ",
     ops: true,
-    roles: ["HQ_ADMIN", "NETWORK_MANAGER", "DC_STAFF", "STORE_MANAGER"],
+    roles: ["NETWORK_MANAGER", "DC_STAFF", "STORE_MANAGER"],
   },
   {
     key: "/replenishment",
@@ -184,7 +179,7 @@ const NAV: NavItem[] = [
     perm: "replenishment.read",
     section: "ปฏิบัติการ",
     ops: true,
-    roles: ["HQ_ADMIN", "NETWORK_MANAGER", "DC_STAFF", "STORE_MANAGER"],
+    roles: ["NETWORK_MANAGER", "DC_STAFF", "STORE_MANAGER"],
   },
   {
     key: "/stock",
@@ -194,7 +189,6 @@ const NAV: NavItem[] = [
     section: "ปฏิบัติการ",
     ops: true,
     roles: [
-      "HQ_ADMIN",
       "NETWORK_MANAGER",
       "DC_STAFF",
       "STORE_MANAGER",
@@ -210,7 +204,6 @@ const NAV: NavItem[] = [
     section: "ปฏิบัติการ",
     ops: true,
     roles: [
-      "HQ_ADMIN",
       "NETWORK_MANAGER",
       "DC_STAFF",
       "STORE_MANAGER",
@@ -223,7 +216,7 @@ const NAV: NavItem[] = [
     label: "ข้อมูลหลัก",
     icon: Database,
     perm: "master.read",
-    section: "ข้อมูล & ระบบ",
+    section: "ข้อมูลหลัก & นโยบาย",
     roles: ["HQ_ADMIN", "DC_STAFF"],
   },
   {
@@ -231,7 +224,7 @@ const NAV: NavItem[] = [
     label: "โปรโมชั่น & ราคา",
     icon: Tag,
     perm: "master.write",
-    section: "ข้อมูล & ระบบ",
+    section: "ข้อมูลหลัก & นโยบาย",
     roles: ["HQ_ADMIN"],
   },
   {
@@ -240,29 +233,45 @@ const NAV: NavItem[] = [
     icon: Receipt,
     perm: "expense.read",
     section: "ข้อมูล & ระบบ",
-    roles: ["HQ_ADMIN", "ACCOUNTANT"],
-  },
-  {
-    key: "/audit",
-    label: "ประวัติกิจกรรม",
-    icon: History,
-    perm: "audit.read",
-    section: "ข้อมูล & ระบบ",
-    roles: ["HQ_ADMIN", "NETWORK_MANAGER"],
+    roles: ["ACCOUNTANT"],
   },
   {
     key: "/approvals",
     label: "งานและการอนุมัติ",
     icon: ClipboardCheck,
     section: "ข้อมูล & ระบบ",
-    roles: ["HQ_ADMIN", "NETWORK_MANAGER", "DC_STAFF", "STORE_MANAGER"],
+    roles: ["NETWORK_MANAGER", "DC_STAFF", "STORE_MANAGER"],
+  },
+  {
+    key: "/settings",
+    label: "บัญชีผู้ใช้งาน",
+    icon: Settings,
+    perm: "user.read",
+    section: "ผู้ใช้ & ความปลอดภัย",
+    roles: ["HQ_ADMIN"],
+  },
+  {
+    key: "/roles",
+    label: "บทบาท & สิทธิ์",
+    icon: ShieldCheck,
+    perm: "user.read",
+    section: "ผู้ใช้ & ความปลอดภัย",
+    roles: ["HQ_ADMIN"],
+  },
+  {
+    key: "/audit",
+    label: "ประวัติกิจกรรม",
+    icon: History,
+    perm: "audit.read",
+    section: "ผู้ใช้ & ความปลอดภัย",
+    roles: ["HQ_ADMIN", "NETWORK_MANAGER"],
   },
   {
     key: "/notifications",
     label: "การแจ้งเตือน",
     icon: Bell,
     perm: "notification.read",
-    section: "ข้อมูล & ระบบ",
+    section: "ผู้ใช้ & ความปลอดภัย",
   },
   {
     key: "/api-docs",
@@ -270,14 +279,6 @@ const NAV: NavItem[] = [
     icon: Code2,
     perm: "admin.view",
     section: "เครื่องมือผู้ดูแล",
-    roles: ["HQ_ADMIN"],
-  },
-  {
-    key: "/settings",
-    label: "ตั้งค่า / ผู้ใช้",
-    icon: Settings,
-    perm: "user.read",
-    section: "ข้อมูล & ระบบ",
     roles: ["HQ_ADMIN"],
   },
 ];
@@ -299,6 +300,7 @@ const names: Record<string, Record<string, string>> = {
     CASHIER: "ตรวจรับสินค้า",
   },
   "/receiving": {
+    EXECUTIVE: "อนุมัติใบสั่งซื้อ",
     DC_STAFF: "จัดซื้อและรับเข้า",
     NETWORK_MANAGER: "อนุมัติใบสั่งซื้อ",
     ACCOUNTANT: "ต้นทุนจัดซื้อ",
@@ -373,7 +375,7 @@ const ACCOUNTANT_LABELS_BY_VIEW: Record<ViewKind, Record<string, string>> = {
 export function navigation(
   role: string,
   permissions: string[],
-  full: boolean,
+  _full = false,
   viewKind: ViewKind = "all",
 ) {
   const hidden =
@@ -384,7 +386,6 @@ export function navigation(
     (n) =>
       (!n.perm || permissions.includes(n.perm)) &&
       (!n.roles || n.roles.includes(role)) &&
-      (!n.ops || role !== "HQ_ADMIN" || full) &&
       !hidden.includes(n.key),
   ).map((n) => ({
     ...n,
