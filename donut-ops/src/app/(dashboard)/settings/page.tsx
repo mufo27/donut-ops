@@ -229,7 +229,7 @@ export default function SettingsPage() {
   function openCreate() {
     setEditing(null);
     setForm({
-      password: "123456",
+      password: "",
       status: "ACTIVE",
       startDate: isoDate(new Date()),
       education: "ป.ตรี",
@@ -648,7 +648,7 @@ export default function SettingsPage() {
               <Input
                 value={form.password ?? ""}
                 onChange={(e) => setForm({ ...form, password: e.target.value })}
-                placeholder={editing ? "••••••" : "123456"}
+                placeholder={editing ? "••••••" : "ระบุรหัสผ่าน"}
               />
             </FormCol>
             <FormCol label="บทบาท">

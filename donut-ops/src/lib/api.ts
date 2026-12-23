@@ -1,3 +1,4 @@
+import { errorEvent } from "@/lib/runtime";
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/session";
 import { hasPerm } from "@/lib/rbac";
@@ -52,8 +53,9 @@ export function handler(fn: (req: Request, ctx: any) => Promise<NextResponse>) {
         if (e.code === "P2025") return fail("NOT_FOUND", "ไม่พบข้อมูล", 404);
         if (e.code === "P2003") return fail("FK", "มีความเกี่ยวข้องของข้อมูล", 400);
       }
-      console.error("[api-error]", e);
-      return fail("INTERNAL", "เกิดข้อผิดพลาดภายใน", 500);
+      const event = errorEvent("api", e);
+      console.error(event);
+      return fail("INTERNAL", "เกิดข้อผิดพลาดภายใน อ้างอิง " + event.id, 500);
     }
   };
 }

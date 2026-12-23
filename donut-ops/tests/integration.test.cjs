@@ -75,6 +75,7 @@ test("seeded BranchFlow transactions", { timeout: 180000 }, async (t) => {
     {
       env: {
         ...process.env,
+        BRANCHFLOW_ENV: "test",
         NEXTAUTH_URL: base,
         NEXTAUTH_SECRET: crypto.randomUUID(),
       },
@@ -625,4 +626,57 @@ test("seeded BranchFlow transactions", { timeout: 180000 }, async (t) => {
   const report = await exec("reports/executive?days=7");
   assert.ok(report.branches.length > 0);
   assert.ok(Array.isArray(report.wasteReasons));
+  await t.test("audit metadata and volume", async () => {
+    const logs = await db.auditLog.findMany({ select: { meta: true } });
+    assert.ok(logs.length);
+    assert.doesNotMatch(
+      JSON.stringify(logs),
+      /password|accessToken|postgresql:\/\/|authorization|session-token/i,
+    );
+    if (process.env.BRANCHFLOW_VOLUME !== "1") return;
+    const { cashierId, outletId } = await db.saleOrder.findFirstOrThrow({
+      where: { outletId: "out_ud1" },
+    });
+    const { productId } = await db.saleOrderItem.findFirstOrThrow();
+    const prefix = "perf-" + crypto.randomUUID();
+    const orders = Array.from({ length: 5000 }, (_, i) => ({
+      id: prefix + i,
+      code: prefix + i,
+      outletId,
+      cashierId,
+      total: 30,
+      subtotal: 30,
+      discount: 0,
+    }));
+    try {
+      await db.saleOrder.createMany({ data: orders });
+      await db.saleOrderItem.createMany({
+        data: orders.map(({ id }) => ({
+          orderId: id,
+          productId,
+          qty: 1,
+          unitPrice: 30,
+          lineTotal: 30,
+          lotAllocations: [{ qty: 1, unitCost: 12 }],
+        })),
+      });
+      for (const path of [
+        "reports/finance?outletId=out_ud1&from=2020-01-01",
+        "stock?outletId=out_ud1",
+      ]) {
+        const times = [];
+        for (let i = 0; i < 11; i++) {
+          const start = performance.now();
+          const rows = await exec(path);
+          if (i) times.push(Math.round(performance.now() - start));
+          assert.ok(rows.length);
+          if (path.startsWith("reports")) assert.ok(rows[0].revenue >= 150000);
+        }
+        times.sort((a, b) => a - b);
+        console.log(path, "5000 orders p50/p95 ms", times[4], times[9]);
+      }
+    } finally {
+      await db.saleOrder.deleteMany({ where: { id: { startsWith: prefix } } });
+    }
+  });
 });

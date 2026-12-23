@@ -122,6 +122,13 @@ export const PATCH = handler(
           );
       }
     }
+    if (
+      b.password &&
+      (typeof b.password !== "string" ||
+        !b.password.trim() ||
+        b.password === "123456")
+    )
+      throw new ApiError("VALIDATION", "กรุณาระบุรหัสผ่านที่ต่างจากรหัสทดลอง");
     if (b.password) data.passwordHash = bcrypt.hashSync(String(b.password), 8);
 
     const saved = await prisma.user.update({ where: { id: target.id }, data });

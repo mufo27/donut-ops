@@ -21,6 +21,8 @@ services:
     container_name: donutops-app
     environment:
       DATABASE_URL: "postgresql://donut:donut@postgres:5432/donutops?schema=public"
+      BRANCHFLOW_ENV: "demo"
+      BRANCHFLOW_SEED_DEMO: "1"
       NEXTAUTH_SECRET: "change-me-in-prod-please"
       NEXTAUTH_URL: "http://localhost:3000"
     ports:

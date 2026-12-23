@@ -1,3 +1,9 @@
+import {
+  canSeed,
+  loginEnabled,
+  demoEnabled,
+  errorEvent,
+} from "../src/lib/runtime";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { refill, lotBalances } from "../src/lib/inventory";
@@ -84,4 +90,33 @@ test("Thai midnight and five-day expiry boundaries", () => {
     expiring: 2,
     expired: 2,
   });
+});
+test("protected environments isolate login and seed", () => {
+  const env = {
+    NEXTAUTH_URL: "https://example.invalid",
+    NEXTAUTH_SECRET: "x".repeat(32),
+    DATABASE_URL: "postgres:" + "//127.0.0.1/branchflow_test",
+  };
+  assert.ok(canSeed(env));
+  assert.ok(!loginEnabled(env));
+  assert.ok(demoEnabled({ BRANCHFLOW_ENV: "demo" }));
+  for (const BRANCHFLOW_ENV of ["staging", "production"]) {
+    const protectedEnv = { ...env, BRANCHFLOW_ENV };
+    assert.ok(!canSeed(protectedEnv));
+    assert.ok(loginEnabled(protectedEnv));
+    assert.ok(!loginEnabled({ ...protectedEnv, NEXTAUTH_SECRET: "" }));
+    assert.ok(!demoEnabled({ ...protectedEnv, BRANCHFLOW_PORTFOLIO: "1" }));
+    assert.ok(!loginEnabled({ ...protectedEnv, BRANCHFLOW_PORTFOLIO: "1" }));
+  }
+});
+test("errors discard sensitive metadata", () => {
+  const event = errorEvent("api", {
+    code: "P2002",
+    message: "private",
+    meta: { token: "private" },
+  });
+  assert.equal(event.code, "P2002");
+  assert.ok(event.id);
+  assert.doesNotMatch(JSON.stringify(event), /private/);
+  assert.equal(errorEvent("audit", { code: "private" }).code, "INTERNAL");
 });

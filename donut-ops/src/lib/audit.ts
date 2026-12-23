@@ -1,3 +1,4 @@
+import { errorEvent } from "@/lib/runtime";
 import { prisma } from "@/lib/prisma";
 
 export async function audit(opts: {
@@ -18,6 +19,6 @@ export async function audit(opts: {
       },
     });
   } catch (e) {
-    console.error("[audit-fail]", e);
+    console.error(errorEvent("audit", e));
   }
 }

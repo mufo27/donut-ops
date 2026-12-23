@@ -6,7 +6,7 @@ p.$queryRaw`SELECT 1`
     process.exit(0);
   })
   .catch((e) => {
-    console.log("[wait-db] not ready:", e.message);
+    console.log("[wait-db] not ready");
     process.exit(1);
   })
   .finally(() => p.$disconnect());

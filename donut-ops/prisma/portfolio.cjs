@@ -864,7 +864,7 @@ db.$transaction(refresh, { timeout: 150000, isolationLevel: "Serializable" })
   .catch((e) => {
     if (e === rollback) console.log("Preview rolled back");
     else {
-      console.error(e.message.slice(-650));
+      console.error("Portfolio refresh failed");
       process.exitCode = 1;
     }
   })

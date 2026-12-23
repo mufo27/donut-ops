@@ -120,6 +120,12 @@ export const POST = handler(async (req: Request) => {
   if (!["ACTIVE", "RESIGNED", "TERMINATED"].includes(status))
     throw new ApiError("VALIDATION", "สถานะการทำงานไม่ถูกต้อง");
 
+  if (
+    typeof b.password !== "string" ||
+    !b.password.trim() ||
+    b.password === "123456"
+  )
+    throw new ApiError("VALIDATION", "กรุณาระบุรหัสผ่านที่ต่างจากรหัสทดลอง");
   const created = await prisma.user.create({
     data: {
       email,
@@ -134,7 +140,7 @@ export const POST = handler(async (req: Request) => {
       roleId: b.roleId,
       outletId: b.outletId || null,
       region: b.region || null,
-      passwordHash: bcrypt.hashSync(b.password || "123456", 8),
+      passwordHash: bcrypt.hashSync(b.password, 8),
     },
   });
   await audit({

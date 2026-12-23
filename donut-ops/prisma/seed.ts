@@ -1,3 +1,4 @@
+import { canSeed } from "../src/lib/runtime";
 /* Seed v3 — โมเดลศูนย์กระจายสินค้า (DC) แบบ 7-11
    DC 1 แห่ง (อุดรธานี) + 4 สาขา (2 จังหวัด) + ซัพพลายเออร์ 5 ราย
    สินค้าหลายหมวด · สต๊อกเป็น lot (เลขล็อต+วันหมดอายุ) · รอบส่ง · กฎเติมสต๊อก
@@ -26,44 +27,47 @@ const now = Date.now();
 const daysFromNow = (d: number) => new Date(now + d * DAY);
 
 async function main() {
-  console.log("seed v3: ล้างข้อมูลเดิม...");
-  await prisma.$transaction([
-    prisma.cashEntry.deleteMany(),
-    prisma.notificationRead.deleteMany(),
-    prisma.notification.deleteMany(),
-    prisma.auditLog.deleteMany(),
-    prisma.forecastLog.deleteMany(),
-    prisma.importJob.deleteMany(),
-    prisma.expense.deleteMany(),
-    prisma.wasteLog.deleteMany(),
-    prisma.saleOrderItem.deleteMany(),
-    prisma.saleOrder.deleteMany(),
-    prisma.cashShift.deleteMany(),
-    prisma.customer.deleteMany(),
-    prisma.promotion.deleteMany(),
-    prisma.stockRequestItem.deleteMany(),
-    prisma.stockRequest.deleteMany(),
-    prisma.dispatchOrderItem.deleteMany(),
-    prisma.dispatchOrder.deleteMany(),
-    prisma.deliveryTrip.deleteMany(),
-    prisma.purchaseOrderItem.deleteMany(),
-    prisma.purchaseOrder.deleteMany(),
-    prisma.stockMovement.deleteMany(),
-    prisma.stockLot.deleteMany(),
-    prisma.stock.deleteMany(),
-    prisma.replenishmentRule.deleteMany(),
-    prisma.supplierProduct.deleteMany(),
-    prisma.product.deleteMany(),
-    prisma.category.deleteMany(),
-    prisma.unit.deleteMany(),
-    prisma.supplier.deleteMany(),
-    prisma.user.deleteMany(),
-    prisma.rolePermission.deleteMany(),
-    prisma.permission.deleteMany(),
-    prisma.role.deleteMany(),
-    prisma.outlet.deleteMany(),
-    prisma.franchisee.deleteMany(),
-  ]);
+  if (!canSeed(process.env)) throw new Error("Seed target rejected");
+  if (process.env.BRANCHFLOW_ENV !== "demo") {
+    console.log("seed v3: ล้างข้อมูลเดิม...");
+    await prisma.$transaction([
+      prisma.cashEntry.deleteMany(),
+      prisma.notificationRead.deleteMany(),
+      prisma.notification.deleteMany(),
+      prisma.auditLog.deleteMany(),
+      prisma.forecastLog.deleteMany(),
+      prisma.importJob.deleteMany(),
+      prisma.expense.deleteMany(),
+      prisma.wasteLog.deleteMany(),
+      prisma.saleOrderItem.deleteMany(),
+      prisma.saleOrder.deleteMany(),
+      prisma.cashShift.deleteMany(),
+      prisma.customer.deleteMany(),
+      prisma.promotion.deleteMany(),
+      prisma.stockRequestItem.deleteMany(),
+      prisma.stockRequest.deleteMany(),
+      prisma.dispatchOrderItem.deleteMany(),
+      prisma.dispatchOrder.deleteMany(),
+      prisma.deliveryTrip.deleteMany(),
+      prisma.purchaseOrderItem.deleteMany(),
+      prisma.purchaseOrder.deleteMany(),
+      prisma.stockMovement.deleteMany(),
+      prisma.stockLot.deleteMany(),
+      prisma.stock.deleteMany(),
+      prisma.replenishmentRule.deleteMany(),
+      prisma.supplierProduct.deleteMany(),
+      prisma.product.deleteMany(),
+      prisma.category.deleteMany(),
+      prisma.unit.deleteMany(),
+      prisma.supplier.deleteMany(),
+      prisma.user.deleteMany(),
+      prisma.rolePermission.deleteMany(),
+      prisma.permission.deleteMany(),
+      prisma.role.deleteMany(),
+      prisma.outlet.deleteMany(),
+      prisma.franchisee.deleteMany(),
+    ]);
+  }
 
   // ===== บทบาท/สิทธิ์ (จาก lib/rbac) =====
   const { PERMISSIONS, ROLE_PERMISSIONS, ROLE_LABELS } =
@@ -1225,7 +1229,7 @@ async function main() {
 
 main()
   .catch((e) => {
-    console.error(e);
+    console.error("Seed failed or target rejected");
     process.exit(1);
   })
   .finally(async () => {

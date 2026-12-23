@@ -34,7 +34,14 @@ export async function financialRows(
     }),
     prisma.saleOrder.findMany({
       where: { ...filter, createdAt: range },
-      include: { items: true },
+      select: {
+        outletId: true,
+        total: true,
+        status: true,
+        paymentMethod: true,
+        orderType: true,
+        items: { select: { qty: true, productId: true, lotAllocations: true } },
+      },
     }),
     prisma.wasteLog.groupBy({
       by: ["outletId"],

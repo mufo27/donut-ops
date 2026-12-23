@@ -1,3 +1,4 @@
+import { loginEnabled, demoEnabled, errorEvent } from "@/lib/runtime";
 import type { NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
@@ -34,6 +35,11 @@ async function buildScope(
 }
 
 export const authOptions: NextAuthOptions = {
+  logger: {
+    error() {
+      console.error(errorEvent("auth", null));
+    },
+  },
   session: { strategy: "jwt", maxAge: 60 * 60 * 24 * 7 },
   secret: process.env.NEXTAUTH_SECRET,
   pages: { signIn: "/login" },
@@ -45,6 +51,15 @@ export const authOptions: NextAuthOptions = {
         password: { label: "Password", type: "password" },
       },
       async authorize(credentials) {
+        if (
+          !loginEnabled() ||
+          (!demoEnabled() &&
+            process.env.BRANCHFLOW_ENV !== "test" &&
+            process.env.BRANCHFLOW_ENV !== "development" &&
+            process.env.NODE_ENV !== "development" &&
+            credentials?.password === "123456")
+        )
+          return null;
         if (!credentials?.email || !credentials?.password) return null;
         const user = await prisma.user.findUnique({
           where: { email: credentials.email.toLowerCase() },
@@ -65,6 +80,8 @@ export const authOptions: NextAuthOptions = {
   ],
   callbacks: {
     async jwt({ token, user }) {
+      if (!loginEnabled())
+        return { ...token, id: "", scopeOutlets: [], permissions: [] };
       if (user || token.id) {
         const uid = user?.id ?? token.id;
         const u = await prisma.user.findUnique({

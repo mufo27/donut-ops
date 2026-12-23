@@ -53,14 +53,16 @@ docker compose up -d --build
 | Swagger UI | http://localhost:3000/api-docs | ต้อง login ก่อน · สเปก JSON ที่ `/api/v1/openapi`                                                  |
 | Postgres   | host port **5433**             | user/pass `donut`/`donut` db `donutops` (ไม่ชนโปรเจกต์อื่น)                                        |
 
-> schema เปลี่ยนจาก v2 มาก — ถ้าเคยรัน v2 ให้ `docker compose down -v` ก่อน up เพื่อล้าง volume เก่า
+> หากมีฐานเดิม ให้สำรองและทดสอบบนสำเนาแยกก่อนอัปเกรด เก็บ volume เดิมไว้
 
 ## วิธีรันแบบ Dev (hot reload)
+
+ใช้ .env.example เป็นแม่แบบ กำหนด BRANCHFLOW_ENV=development และใช้ฐานใหม่สำหรับพัฒนาเท่านั้น ฐานเปล่าไม่มีบัญชี หากต้องการบัญชีตัวอย่างให้ใช้ Docker Compose แยก ดู [คู่มือก่อนเปิดระบบ](docs/operations.md) ก่อนตั้งค่าและทดสอบ
 
 ```bash
 docker run -d --name donutops-pg -e POSTGRES_USER=donut -e POSTGRES_PASSWORD=donut -e POSTGRES_DB=donutops -p 5433:5432 postgres:16-alpine
 npm install
-npx prisma db push && npx tsx prisma/seed.ts
+npx prisma db push
 npm run dev
 ```
 

@@ -55,7 +55,8 @@ export async function notify(opts: {
       refId: opts.refId,
     },
   });
-  console.log(`[LINE-mock] ${created.severity}: ${created.title}`);
+  if (process.env.NODE_ENV === "development")
+    console.log("[LINE-mock]", created.severity);
   return created;
 }
 
