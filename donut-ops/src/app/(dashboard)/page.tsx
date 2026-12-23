@@ -381,7 +381,7 @@ function RoleDashboard({ role }: { role: string }) {
           <PageHeader />
           <p className="text-sm text-muted-foreground mt-1">
             {outlet
-              ? `กำลังดู: ${branches[0]?.name ?? "สาขาที่เลือก"}`
+              ? `กำลังดู: ${branches[0]?.name ?? curOutletObj?.name ?? "สาขาที่เลือก"}`
               : viewScope.kind === "region" && viewScope.region
                 ? `เขต${viewScope.region} (${branches.length} สาขา)`
                 : branches.length
@@ -592,7 +592,7 @@ function RoleDashboard({ role }: { role: string }) {
               icon={Store}
               label="สาขาของฉัน"
               value={fmt(branches.length || 1)}
-              sub={<span>{branches[0]?.name ?? ""}</span>}
+              sub={<span>{branches[0]?.name ?? curOutletObj?.name ?? ""}</span>}
             />
           </>
         )}
@@ -779,11 +779,10 @@ export default function DashboardPage() {
   const perms = (session?.user as any)?.permissions ?? [];
   const role = (session?.user as any)?.roleName as string;
   useEffect(() => {
-    if (role === "CASHIER") router.replace("/pos");
     if (role === "EXECUTIVE") router.replace("/executive/warehouse");
   }, [role, router]);
   if (!session) return null;
   if (hasPerm(perms, "admin.view")) return <AdminConsole />;
-  if (role === "EXECUTIVE" || role === "CASHIER") return null;
+  if (role === "EXECUTIVE") return null;
   return <RoleDashboard role={role} />;
 }
