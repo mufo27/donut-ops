@@ -1,14 +1,18 @@
+import { lockShift } from "@/lib/shift";
+import { documentCode } from "@/lib/document";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { handler, ok, requirePerm, ApiError, num } from "@/lib/api";
 import { consumeFefo } from "@/lib/fefo";
 import { unitPrice } from "@/lib/pricing";
 import { applyPromotions } from "@/lib/promo";
-import { assertScope } from "@/lib/scope";
+import { assertScope, outletFilter } from "@/lib/scope";
 import { audit } from "@/lib/audit";
 
 const schema = z.object({
   outletId: z.string(),
+  requestId: z.string().uuid().optional(),
+  shiftId: z.string().min(1).optional(),
   orderType: z.enum(["RETAIL", "WHOLESALE"]).default("RETAIL"),
   customerId: z.string().optional(),
   items: z
@@ -31,9 +35,20 @@ export const POST = handler(async (req: Request) => {
   );
   const body = schema.parse(await req.json());
   assertScope(user, body.outletId);
-  const seq = (await prisma.saleOrder.count()) + 1;
-  const dt = new Date();
-  const code = `${body.orderType === "WHOLESALE" ? "WS" : "INV"}-${dt.toISOString().slice(0, 10).replace(/-/g, "")}-${String(seq).padStart(5, "0")}`;
+  if (body.requestId) {
+    const existing = await prisma.saleOrder.findUnique({
+      where: { requestId: body.requestId },
+    });
+    if (existing)
+      throw new ApiError(
+        "DUPLICATE",
+        existing.cashierId === user.id && existing.outletId === body.outletId
+          ? "บันทึกบิลแล้ว " + existing.code + " กรุณาตรวจสอบประวัติ"
+          : "คำขอซ้ำ",
+        409,
+      );
+  }
+  const code = await documentCode(isWholesale ? "WS" : "INV");
 
   const products = await prisma.product.findMany({
     where: { id: { in: body.items.map((i) => i.productId) } },
@@ -41,6 +56,8 @@ export const POST = handler(async (req: Request) => {
   const pmap: Record<string, any> = {};
   for (const p of products) pmap[p.id] = p;
 
+  if (body.items.some((i) => !pmap[i.productId]?.active))
+    throw new ApiError("NOT_FOUND", "ไม่พบสินค้าที่เปิดขาย", 404);
   const promoLines = body.items.map((i) => ({
     productId: i.productId,
     categoryId: pmap[i.productId]?.categoryId ?? "",
@@ -61,6 +78,16 @@ export const POST = handler(async (req: Request) => {
   const total = subtotal - discount;
 
   await prisma.$transaction(async (tx) => {
+    const shift = isWholesale
+      ? null
+      : await tx.cashShift.findUnique({
+          where: { openKey: body.outletId + ":" + user.id },
+        });
+    if (!isWholesale && !shift)
+      throw new ApiError("SHIFT_REQUIRED", "กรุณาเปิดกะก่อนขายหน้าร้าน", 409);
+    if (body.shiftId && shift?.id !== body.shiftId)
+      throw new ApiError("SHIFT_CHANGED", "กะเปลี่ยนแล้ว กรุณาตรวจสอบใหม่", 409);
+    if (shift) await lockShift(tx, shift.id);
     const orderItems: any[] = [];
     for (const it of body.items) {
       const p = pmap[it.productId];
@@ -91,6 +118,8 @@ export const POST = handler(async (req: Request) => {
         code,
         outletId: body.outletId,
         cashierId: user.id,
+        shiftId: shift?.id,
+        requestId: body.requestId,
         orderType: body.orderType,
         customerId:
           body.orderType === "WHOLESALE" ? (body.customerId ?? null) : null,
@@ -133,13 +162,7 @@ export const GET = handler(async (req: Request) => {
     orderType === "WHOLESALE" ? "wholesale.read" : "sales.read",
   );
   const outletId = url.searchParams.get("outletId") || undefined;
-  const where: any = {
-    ...(outletId
-      ? { outletId }
-      : user.scopeOutlets
-        ? { outletId: { in: user.scopeOutlets } }
-        : {}),
-  };
+  const where: any = outletFilter(user, outletId);
   if (orderType) where.orderType = orderType;
   const rows = await prisma.saleOrder.findMany({
     where,

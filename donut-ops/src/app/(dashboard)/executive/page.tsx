@@ -103,14 +103,18 @@ export default function ExecutivePage() {
       const res = await fetch("/api/v1/reports/export", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ outletId: outlet }),
+        body: JSON.stringify({
+          outletId: outlet,
+          from: d?.period?.from,
+          to: d?.period?.to,
+        }),
       });
       if (!res.ok) throw new Error("export ล้มเหลว");
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `donutops-executive-${Date.now()}.xlsx`;
+      a.download = `branchflow-executive-${Date.now()}.xlsx`;
       a.click();
       URL.revokeObjectURL(url);
       toast.success("ดาวน์โหลดไฟล์ Excel แล้ว");
@@ -219,7 +223,12 @@ export default function ExecutivePage() {
           icon={Store}
           label="สาขา · ออเดอร์"
           value={fmt(d?.branches?.length ?? 0)}
-          sub={<span>{fmt(pnl.orders ?? 0)} ออเดอร์</span>}
+          sub={
+            <span>
+              {fmt(pnl.orders ?? 0)} บิล · เฉลี่ย{" "}
+              {bath(pnl.orders ? pnl.revenue / pnl.orders : 0)}/บิล
+            </span>
+          }
         />
       </div>
 
@@ -357,6 +366,10 @@ export default function ExecutivePage() {
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-sm">จัดอันดับสาขา</CardTitle>
+          <p className="text-xs text-muted-foreground">
+            กำไรดำเนินงานหักต้นทุน ของเสีย และค่าใช้จ่ายที่บันทึกไว้ ·
+            ค่าสิทธิ์ประเมินจากยอดขายสุทธิคูณอัตราปัจจุบัน แสดงแยกเพื่อประกอบการพิจารณา
+          </p>
         </CardHeader>
         <Table>
           <TableHeader>
@@ -364,6 +377,8 @@ export default function ExecutivePage() {
               <TableHead>สาขา</TableHead>
               <TableHead>แฟรนไชส์ซี</TableHead>
               <TableHead className="text-right">ยอดขาย</TableHead>
+              <TableHead className="text-right">กำไรดำเนินงาน</TableHead>
+              <TableHead className="text-right">ค่าสิทธิ์ประมาณการ</TableHead>
               <TableHead className="text-right">Margin%</TableHead>
               <TableHead className="text-right">Waste%</TableHead>
               <TableHead className="text-right">โตเทียบช่วง</TableHead>
@@ -382,6 +397,18 @@ export default function ExecutivePage() {
                 </TableCell>
                 <TableCell className="text-right num">
                   {bath(b.revenue)}
+                </TableCell>
+                <TableCell
+                  className={
+                    b.operatingProfit < 0
+                      ? "text-right num text-destructive"
+                      : "text-right num"
+                  }
+                >
+                  {bath(b.operatingProfit)}
+                </TableCell>
+                <TableCell className="text-right num">
+                  {bath(b.royaltyEstimate)}
                 </TableCell>
                 <TableCell className="text-right num">{b.marginPct}%</TableCell>
                 <TableCell
@@ -483,11 +510,9 @@ export default function ExecutivePage() {
             <FileClock className="h-5 w-5 text-warning" />
             <div>
               <div className="text-2xl font-semibold num">
-                {d?.alerts?.expiring?.length ?? 0}
+                {d?.alerts?.expiringCount ?? 0}
               </div>
-              <div className="text-xs text-muted-foreground">
-                สินค้าใกล้หมดอายุ
-              </div>
+              <div className="text-xs text-muted-foreground">สินค้าใกล้หมดอายุ</div>
             </div>
           </CardContent>
         </Card>
@@ -516,6 +541,24 @@ export default function ExecutivePage() {
           </CardContent>
         </Card>
       </div>
+      {d?.wasteReasons?.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm">มูลค่าของเสียแยกตามสาเหตุ</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {d.wasteReasons.map((w: { reason: string; cost: number }) => (
+              <div
+                key={w.reason}
+                className="flex justify-between border-b py-2 text-sm"
+              >
+                <span>{w.reason}</span>
+                <strong>{bath(w.cost)}</strong>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

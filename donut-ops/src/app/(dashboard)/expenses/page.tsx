@@ -107,7 +107,7 @@ export default function ExpensesPage() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `donutops-report-${Date.now()}.xlsx`;
+      a.download = `branchflow-report-${Date.now()}.xlsx`;
       a.click();
       URL.revokeObjectURL(url);
       toast.success("ดาวน์โหลดไฟล์ Excel เรียบร้อยแล้ว", {
@@ -152,7 +152,8 @@ export default function ExpensesPage() {
       <Card>
         <CardContent className="p-5 flex items-center justify-between">
           <span className="text-sm text-muted-foreground">
-            รวมรายจ่าย ({fmt(rows.length)} รายการ{outlet ? " · สาขาที่เลือก" : " · ทั้งเครือข่าย"})
+            รวมรายจ่าย ({fmt(rows.length)} รายการ
+            {outlet ? " · สาขาที่เลือก" : " · ทั้งเครือข่าย"})
           </span>
           <span className="text-2xl font-semibold num tracking-tight">
             {bath(total)}

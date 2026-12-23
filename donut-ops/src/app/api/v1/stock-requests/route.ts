@@ -1,3 +1,4 @@
+import { documentCode } from "@/lib/document";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { handler, ok, requirePerm, num, ApiError } from "@/lib/api";
@@ -26,10 +27,10 @@ export const GET = handler(async (req: Request) => {
   // scope: เห็นคำขอของสาขาที่ตัวเองดูแล หรือคำขอที่ส่งเข้า hub ที่ตัวเองดูแล
   let scoped = user.scopeOutlets
     ? rows.filter(
-      (r) =>
-        user.scopeOutlets!.includes(r.outletId) ||
-        user.scopeOutlets!.includes(r.hubId),
-    )
+        (r) =>
+          user.scopeOutlets!.includes(r.outletId) ||
+          user.scopeOutlets!.includes(r.hubId),
+      )
     : rows;
   // location: เฉพาะคำขอของสาขาที่เลือก หรือที่ส่งเข้าศูนย์ฯ ที่เลือก
   if (outletId)
@@ -100,13 +101,13 @@ export const POST = handler(async (req: Request) => {
 
   const outlet = await prisma.outlet.findUnique({ where: { id: outletId } });
   if (!outlet) throw new ApiError("NOT_FOUND", "ไม่พบสาขา", 404);
-  if (!outlet.hubId) throw new ApiError("VALIDATION", "สาขานี้ยังไม่ได้ผูกศูนย์กระจายสินค้า");
+  if (!outlet.hubId)
+    throw new ApiError("VALIDATION", "สาขานี้ยังไม่ได้ผูกศูนย์กระจายสินค้า");
   const hubId = outlet.hubId;
 
-  const seq = (await prisma.stockRequest.count()) + 1;
   const rec = await prisma.stockRequest.create({
     data: {
-      code: `SR-${String(seq).padStart(5, "0")}`,
+      code: await documentCode("SR"),
       outletId,
       hubId,
       note: body.note,

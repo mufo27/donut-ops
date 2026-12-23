@@ -204,7 +204,7 @@ function RoleDashboard({ role }: { role: string }) {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `donutops-report-${Date.now()}.xlsx`;
+      a.download = `branchflow-report-${Date.now()}.xlsx`;
       a.click();
       URL.revokeObjectURL(url);
       toast.success("ดาวน์โหลดไฟล์ Excel เรียบร้อยแล้ว", {
@@ -223,7 +223,8 @@ function RoleDashboard({ role }: { role: string }) {
   });
   const { data: net } = useQuery({
     queryKey: ["network", outlet],
-    queryFn: () => api(`/reports/network${outlet ? `?outletId=${outlet}` : ""}`),
+    queryFn: () =>
+      api(`/reports/network${outlet ? `?outletId=${outlet}` : ""}`),
     enabled: canReport,
   });
   const { data: dispatch } = useQuery({
@@ -238,7 +239,8 @@ function RoleDashboard({ role }: { role: string }) {
   });
   const { data: po } = useQuery({
     queryKey: ["po", outlet],
-    queryFn: () => api(`/purchase-orders${outlet ? `?outletId=${outlet}` : ""}`),
+    queryFn: () =>
+      api(`/purchase-orders${outlet ? `?outletId=${outlet}` : ""}`),
     enabled: canPurchase,
   });
   const { data: unread } = useQuery({
@@ -253,8 +255,7 @@ function RoleDashboard({ role }: { role: string }) {
   });
   const { data: forecast } = useQuery({
     queryKey: ["forecast-purchase", outlet],
-    queryFn: () =>
-      api(`/forecast/purchase${outlet ? `?dcId=${outlet}` : ""}`),
+    queryFn: () => api(`/forecast/purchase${outlet ? `?dcId=${outlet}` : ""}`),
     enabled: canForecast && role === "DC_STAFF",
   });
 
@@ -308,10 +309,7 @@ function RoleDashboard({ role }: { role: string }) {
         )}
         {role === "DC_STAFF" && (
           <div className="flex gap-2">
-            <Button
-              variant="outline"
-              onClick={() => router.push("/receiving")}
-            >
+            <Button variant="outline" onClick={() => router.push("/receiving")}>
               <Warehouse /> รับเข้าสินค้า
             </Button>
             <Button onClick={() => router.push("/dispatch")}>
@@ -496,13 +494,11 @@ function RoleDashboard({ role }: { role: string }) {
             icon={Warehouse}
             empty="สต๊อกปกติ"
             items={[
-              ...exp
-                .slice(0, 4)
-                .map((x) => ({
-                  code: x.name,
-                  sub: `ใกล้หมด · เหลือ ${x.daysLeft} วัน`,
-                  right: `${fmt(x.qty, 1)} ${x.unit}`,
-                })),
+              ...exp.slice(0, 4).map((x) => ({
+                code: x.name,
+                sub: `ใกล้หมด · เหลือ ${x.daysLeft} วัน`,
+                right: `${fmt(x.qty, 1)} ${x.unit}`,
+              })),
               ...poDraft.map((x) => ({
                 code: x.code,
                 sub: `PO ร่าง · ${x.supplier}`,
@@ -552,13 +548,11 @@ function RoleDashboard({ role }: { role: string }) {
             title="ยอดซื้อตามซัพพลายเออร์"
             icon={Receipt}
             empty="ยังไม่มี PO"
-            items={poList
-              .slice(0, 6)
-              .map((x) => ({
-                code: x.supplier ?? "-",
-                sub: `${x.code} · ${x.status}`,
-                right: bath(x.totalCost),
-              }))}
+            items={poList.slice(0, 6).map((x) => ({
+              code: x.supplier ?? "-",
+              sub: `${x.code} · ${x.status}`,
+              right: bath(x.totalCost),
+            }))}
           />
         )}
       </div>

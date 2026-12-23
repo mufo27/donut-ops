@@ -1,3 +1,4 @@
+import { documentCode } from "@/lib/document";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { handler, ok, requirePerm, num, ApiError } from "@/lib/api";
@@ -71,17 +72,18 @@ export const POST = handler(async (req: Request) => {
           },
         },
       });
-      const p = await prisma.product.findUnique({ where: { id: it.productId } });
+      const p = await prisma.product.findUnique({
+        where: { id: it.productId },
+      });
       if (!p) throw new ApiError("NOT_FOUND", "ไม่พบสินค้า", 404);
       unitCost = sp ? num(sp.unitCost) : num(p.costPrice);
     }
     items.push({ productId: it.productId, qty: it.qty, unitCost });
   }
   const totalCost = items.reduce((s, i) => s + i.qty * i.unitCost, 0);
-  const seq = (await prisma.purchaseOrder.count()) + 1;
   const po = await prisma.purchaseOrder.create({
     data: {
-      code: `PO-${new Date().getFullYear()}-${String(seq).padStart(6, "0")}`,
+      code: await documentCode("PO"),
       supplierId: body.supplierId,
       outletId: body.outletId,
       totalCost,

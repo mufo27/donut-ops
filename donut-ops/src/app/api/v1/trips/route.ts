@@ -1,3 +1,4 @@
+import { documentCode } from "@/lib/document";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { handler, ok, requirePerm, ApiError, num } from "@/lib/api";
@@ -22,7 +23,12 @@ export const GET = handler(async (req: Request) => {
       dc: { select: { name: true } },
       creator: { select: { name: true } },
       dispatches: {
-        select: { id: true, code: true, status: true, toOutlet: { select: { name: true } } },
+        select: {
+          id: true,
+          code: true,
+          status: true,
+          toOutlet: { select: { name: true } },
+        },
       },
     },
     orderBy: [{ scheduledDate: "desc" }, { createdAt: "desc" }],
@@ -83,15 +89,18 @@ export const POST = handler(async (req: Request) => {
       if (d.fromHubId !== dcId)
         throw new ApiError("VALIDATION", `ใบ ${d.code} ไม่ได้ส่งจาก DC นี้`, 422);
       if (d.status !== "DRAFT")
-        throw new ApiError("VALIDATION", `ใบ ${d.code} ไม่ใช่สถานะร่าง ผูกเข้ารอบไม่ได้`, 422);
+        throw new ApiError(
+          "VALIDATION",
+          `ใบ ${d.code} ไม่ใช่สถานะร่าง ผูกเข้ารอบไม่ได้`,
+          422,
+        );
       if (d.tripId)
         throw new ApiError("VALIDATION", `ใบ ${d.code} ผูกกับรอบอื่นอยู่แล้ว`, 422);
     }
   }
-  const seq = (await prisma.deliveryTrip.count()) + 1;
   const trip = await prisma.deliveryTrip.create({
     data: {
-      code: `TRIP-${String(seq).padStart(5, "0")}`,
+      code: await documentCode("TRIP"),
       dcId,
       routeName: body.routeName,
       scheduledDate: body.scheduledDate,
@@ -103,6 +112,11 @@ export const POST = handler(async (req: Request) => {
         : undefined,
     },
   });
-  await audit({ userId: user.id, action: "CREATE", entity: "deliveryTrip", entityId: trip.id });
+  await audit({
+    userId: user.id,
+    action: "CREATE",
+    entity: "deliveryTrip",
+    entityId: trip.id,
+  });
   return ok(trip, 201);
 });

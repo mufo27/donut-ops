@@ -1,8 +1,8 @@
 {
   "Servers": {
     "1": {
-      "Name": "DonutOps Postgres",
-      "Group": "DonutOps",
+      "Name": "BranchFlow Postgres",
+      "Group": "BranchFlow",
       "Host": "postgres",
       "Port": 5432,
       "MaintenanceDB": "donutops",

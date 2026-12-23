@@ -50,7 +50,11 @@ export default function ReplenishmentPage() {
 
   const [selected, setSelected] = useState<string[]>([]);
   const [ruleOpen, setRuleOpen] = useState(false);
-  const [ruleForm, setRuleForm] = useState<any>({ productId: "", minQty: 10, maxQty: 50 });
+  const [ruleForm, setRuleForm] = useState<any>({
+    productId: "",
+    minQty: 10,
+    maxQty: 50,
+  });
 
   const { data: mine } = useQuery({
     queryKey: ["outlets-mine"],
@@ -58,11 +62,17 @@ export default function ReplenishmentPage() {
   });
   const targetOutlet =
     outlet ??
-    (mine?.outlets ?? []).find((o: any) => o.type !== "DISTRIBUTION_CENTER")?.id;
+    (mine?.outlets ?? []).find((o: any) => o.type !== "DISTRIBUTION_CENTER")
+      ?.id;
 
+  const [days, setDays] = useState(7);
+  const [horizon, setHorizon] = useState(0);
   const { data: suggestions } = useQuery({
-    queryKey: ["replenish-suggest", targetOutlet],
-    queryFn: () => api(`/replenishment/suggest?outletId=${targetOutlet}`),
+    queryKey: ["replenish-suggest", targetOutlet, days, horizon],
+    queryFn: () =>
+      api(
+        `/replenishment/suggest?outletId=${targetOutlet}&days=${days}&horizon=${horizon}`,
+      ),
     enabled: !!targetOutlet,
   });
   const { data: rules } = useQuery({
@@ -142,12 +152,17 @@ export default function ReplenishmentPage() {
             <RefreshCw className="h-5 w-5" /> เติมสต๊อกอัตโนมัติ
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
-            ระบบคำนวณจากกฎ min/max + ยอดขายเฉลี่ย + ของกำลังมา → ร่างใบขอสินค้าให้ในคลิกเดียว
+            หักยอดพร้อมขายและของกำลังมา · โหมดคาดการณ์ใช้ยอดเฉลี่ย × จำนวนวัน บวกขั้นต่ำ
+            และปัดตามแพ็กเมื่อไม่เกินเพดาน
           </p>
         </div>
         {canWrite && (
           <div className="flex gap-2">
-            <Button variant="outline" onClick={() => setRuleOpen(true)} disabled={!targetOutlet}>
+            <Button
+              variant="outline"
+              onClick={() => setRuleOpen(true)}
+              disabled={!targetOutlet}
+            >
               <Plus /> ตั้งกฎ min/max
             </Button>
             <Button
@@ -179,15 +194,57 @@ export default function ReplenishmentPage() {
                 คำแนะนำเติมสต๊อก {targetOutlet ? "" : "· เลือกสาขาก่อน"}
               </div>
               {sug.length > 0 && (
-                <SearchInput value={sSug.q} onChange={sSug.setQ} placeholder="ค้นหาสินค้า…" className="w-52" />
+                <SearchInput
+                  value={sSug.q}
+                  onChange={sSug.setQ}
+                  placeholder="ค้นหาสินค้า…"
+                  className="w-52"
+                />
               )}
+            </div>
+            <div className="flex flex-wrap gap-4 p-4 text-sm">
+              <label>
+                ยอดขายย้อนหลัง{" "}
+                <select
+                  className="rounded border bg-background p-1"
+                  value={days}
+                  onChange={(e) => {
+                    setSelected([]);
+                    setDays(+e.target.value);
+                  }}
+                >
+                  {[7, 14, 30].map((d) => (
+                    <option key={d} value={d}>
+                      {d} วัน
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                เป้าหมาย{" "}
+                <select
+                  className="rounded border bg-background p-1"
+                  value={horizon}
+                  onChange={(e) => {
+                    setSelected([]);
+                    setHorizon(+e.target.value);
+                  }}
+                >
+                  <option value={0}>เติมถึงค่าสูงสุด</option>
+                  {[1, 3, 7].map((d) => (
+                    <option key={d} value={d}>
+                      คาดการณ์ {d} วัน
+                    </option>
+                  ))}
+                </select>
+              </label>
             </div>
             <Table>
               <TableHeader>
                 <TableRow>
                   {canWrite && <TableHead className="w-10" />}
                   <TableHead>สินค้า</TableHead>
-                  <TableHead className="text-right">คงเหลือ</TableHead>
+                  <TableHead className="text-right">พร้อมขาย</TableHead>
                   <TableHead className="text-right">กำลังมา</TableHead>
                   <TableHead className="text-right">min/max</TableHead>
                   <TableHead className="text-right">ขายเฉลี่ย/วัน</TableHead>
@@ -215,11 +272,29 @@ export default function ReplenishmentPage() {
                       </TableCell>
                     )}
                     <TableCell className="font-medium">{s.name}</TableCell>
-                    <TableCell className="text-right num">{fmt(s.onHand, 0)}</TableCell>
-                    <TableCell className="text-right num text-muted-foreground">{fmt(s.inbound, 0)}</TableCell>
-                    <TableCell className="text-right num text-muted-foreground">{fmt(s.min, 0)}/{fmt(s.max, 0)}</TableCell>
-                    <TableCell className="text-right num">{fmt(s.avgDailySales, 1)}</TableCell>
-                    <TableCell className={`text-right num font-semibold ${s.suggestedQty > 0 ? "" : "text-muted-foreground"}`}>
+                    <TableCell className="text-right num">
+                      {fmt(s.onHand, 0)}
+                      {s.expired > 0 && (
+                        <div className="text-xs text-destructive">
+                          หมดอายุ {s.expired}
+                        </div>
+                      )}
+                      {s.expiring > 0 && (
+                        <div className="text-xs">ใกล้หมดอายุ {s.expiring}</div>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right num text-muted-foreground">
+                      {fmt(s.inbound, 0)}
+                    </TableCell>
+                    <TableCell className="text-right num text-muted-foreground">
+                      {fmt(s.min, 0)}/{fmt(s.max, 0)}
+                    </TableCell>
+                    <TableCell className="text-right num">
+                      {fmt(s.avgDailySales, 1)}
+                    </TableCell>
+                    <TableCell
+                      className={`text-right num font-semibold ${s.suggestedQty > 0 ? "" : "text-muted-foreground"}`}
+                    >
                       {fmt(s.suggestedQty, 0)}
                     </TableCell>
                     <TableCell>
@@ -233,21 +308,32 @@ export default function ReplenishmentPage() {
                 ))}
                 {sug.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={canWrite ? 8 : 7} className="text-center text-muted-foreground py-8">
+                    <TableCell
+                      colSpan={canWrite ? 8 : 7}
+                      className="text-center text-muted-foreground py-8"
+                    >
                       ยังไม่มีกฎเติมสต๊อกของสาขานี้ — ตั้งกฎ min/max ก่อน
                     </TableCell>
                   </TableRow>
                 )}
                 {sug.length > 0 && sSug.rows.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={canWrite ? 8 : 7} className="text-center text-muted-foreground py-8">
+                    <TableCell
+                      colSpan={canWrite ? 8 : 7}
+                      className="text-center text-muted-foreground py-8"
+                    >
                       ไม่พบข้อมูลที่ตรงกับคำว่า “{sSug.q}”
                     </TableCell>
                   </TableRow>
                 )}
               </TableBody>
             </Table>
-            <Pager page={pgSug.page} pages={pgSug.pages} total={pgSug.total} onPage={pgSug.setPage} />
+            <Pager
+              page={pgSug.page}
+              pages={pgSug.pages}
+              total={pgSug.total}
+              onPage={pgSug.setPage}
+            />
           </Card>
         </TabsContent>
         <TabsContent value="rules">
@@ -255,7 +341,12 @@ export default function ReplenishmentPage() {
             <div className="flex items-center justify-between gap-3 border-b px-5 py-3">
               <div className="text-sm font-semibold">กฎ min/max</div>
               {ruleRows.length > 0 && (
-                <SearchInput value={sRules.q} onChange={sRules.setQ} placeholder="ค้นหาสาขา/สินค้า…" className="w-52" />
+                <SearchInput
+                  value={sRules.q}
+                  onChange={sRules.setQ}
+                  placeholder="ค้นหาสาขา/สินค้า…"
+                  className="w-52"
+                />
               )}
             </div>
             <Table>
@@ -272,24 +363,38 @@ export default function ReplenishmentPage() {
               <TableBody>
                 {pgRules.slice.map((r: any) => (
                   <TableRow key={r.id}>
-                    <TableCell className="text-muted-foreground">{r.outlet}</TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {r.outlet}
+                    </TableCell>
                     <TableCell className="font-medium">{r.name}</TableCell>
-                    <TableCell className="text-right num">{fmt(r.minQty, 0)}</TableCell>
-                    <TableCell className="text-right num">{fmt(r.maxQty, 0)}</TableCell>
+                    <TableCell className="text-right num">
+                      {fmt(r.minQty, 0)}
+                    </TableCell>
+                    <TableCell className="text-right num">
+                      {fmt(r.maxQty, 0)}
+                    </TableCell>
                     <TableCell>
-                      {r.active ? <Badge variant="success">ใช้งาน</Badge> : <Badge variant="muted">ปิด</Badge>}
+                      {r.active ? (
+                        <Badge variant="success">ใช้งาน</Badge>
+                      ) : (
+                        <Badge variant="muted">ปิด</Badge>
+                      )}
                     </TableCell>
                     {canWrite && (
                       <TableCell className="text-right">
-                        <Button size="sm" variant="ghost" onClick={async () => {
-                          const ok = await confirm({
-                            title: "ลบกฎ min/max นี้?",
-                            description: "ระบบจะไม่คำนวณแนะนำเติมสต๊อกให้สินค้านี้อีก",
-                            confirmText: "ลบกฎ",
-                            destructive: true,
-                          });
-                          if (ok) delRule.mutate(r.id);
-                        }}>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={async () => {
+                            const ok = await confirm({
+                              title: "ลบกฎ min/max นี้?",
+                              description: "ระบบจะไม่คำนวณแนะนำเติมสต๊อกให้สินค้านี้อีก",
+                              confirmText: "ลบกฎ",
+                              destructive: true,
+                            });
+                            if (ok) delRule.mutate(r.id);
+                          }}
+                        >
                           ลบ
                         </Button>
                       </TableCell>
@@ -298,21 +403,32 @@ export default function ReplenishmentPage() {
                 ))}
                 {ruleRows.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={canWrite ? 6 : 5} className="text-center text-muted-foreground py-8">
+                    <TableCell
+                      colSpan={canWrite ? 6 : 5}
+                      className="text-center text-muted-foreground py-8"
+                    >
                       ยังไม่มีกฎ
                     </TableCell>
                   </TableRow>
                 )}
                 {ruleRows.length > 0 && sRules.rows.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={canWrite ? 6 : 5} className="text-center text-muted-foreground py-8">
+                    <TableCell
+                      colSpan={canWrite ? 6 : 5}
+                      className="text-center text-muted-foreground py-8"
+                    >
                       ไม่พบข้อมูลที่ตรงกับคำว่า “{sRules.q}”
                     </TableCell>
                   </TableRow>
                 )}
               </TableBody>
             </Table>
-            <Pager page={pgRules.page} pages={pgRules.pages} total={pgRules.total} onPage={pgRules.setPage} />
+            <Pager
+              page={pgRules.page}
+              pages={pgRules.pages}
+              total={pgRules.total}
+              onPage={pgRules.setPage}
+            />
           </Card>
         </TabsContent>
       </Tabs>
@@ -322,17 +438,27 @@ export default function ReplenishmentPage() {
           <DialogHeader>
             <DialogTitle>ตั้งกฎเติมสต๊อก (min/max)</DialogTitle>
             <DialogDescription>
-              คงเหลือ + ของกำลังมา ต่ำกว่า min = ควรขอเติม · จำนวนแนะนำ = max − คงเหลือ − กำลังมา
+              คงเหลือ + ของกำลังมา ต่ำกว่า min = ควรขอเติม · จำนวนแนะนำ = max −
+              คงเหลือ − กำลังมา
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
             <div>
               <label className="text-sm font-medium">สินค้า</label>
-              <Select value={ruleForm.productId} onValueChange={(v) => setRuleForm({ ...ruleForm, productId: v })}>
-                <SelectTrigger className="mt-1"><SelectValue placeholder="เลือกสินค้า" /></SelectTrigger>
+              <Select
+                value={ruleForm.productId}
+                onValueChange={(v) =>
+                  setRuleForm({ ...ruleForm, productId: v })
+                }
+              >
+                <SelectTrigger className="mt-1">
+                  <SelectValue placeholder="เลือกสินค้า" />
+                </SelectTrigger>
                 <SelectContent>
                   {((products ?? []) as any[]).map((p) => (
-                    <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+                    <SelectItem key={p.id} value={p.id}>
+                      {p.name}
+                    </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -340,21 +466,39 @@ export default function ReplenishmentPage() {
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="text-sm font-medium">min (จุดเตือน)</label>
-                <Input type="number" className="mt-1" value={ruleForm.minQty}
-                  onChange={(e) => setRuleForm({ ...ruleForm, minQty: e.target.value })} />
+                <Input
+                  type="number"
+                  className="mt-1"
+                  value={ruleForm.minQty}
+                  onChange={(e) =>
+                    setRuleForm({ ...ruleForm, minQty: e.target.value })
+                  }
+                />
               </div>
               <div>
                 <label className="text-sm font-medium">max (ระดับเป้าหมาย)</label>
-                <Input type="number" className="mt-1" value={ruleForm.maxQty}
-                  onChange={(e) => setRuleForm({ ...ruleForm, maxQty: e.target.value })} />
+                <Input
+                  type="number"
+                  className="mt-1"
+                  value={ruleForm.maxQty}
+                  onChange={(e) =>
+                    setRuleForm({ ...ruleForm, maxQty: e.target.value })
+                  }
+                />
               </div>
             </div>
           </div>
           <DialogFooter>
-            <Button variant="ghost" onClick={() => setRuleOpen(false)}>ยกเลิก</Button>
+            <Button variant="ghost" onClick={() => setRuleOpen(false)}>
+              ยกเลิก
+            </Button>
             <Button
               onClick={() => saveRule.mutate()}
-              disabled={saveRule.isPending || !ruleForm.productId || !(Number(ruleForm.maxQty) > Number(ruleForm.minQty))}
+              disabled={
+                saveRule.isPending ||
+                !ruleForm.productId ||
+                !(Number(ruleForm.maxQty) > Number(ruleForm.minQty))
+              }
             >
               บันทึกกฎ
             </Button>

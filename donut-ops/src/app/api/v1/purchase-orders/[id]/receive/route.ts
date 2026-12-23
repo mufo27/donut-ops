@@ -40,8 +40,7 @@ export const POST = handler(
     const now = new Date();
     for (const it of body.items) {
       const poItem = byId.get(it.itemId);
-      if (!poItem)
-        throw new ApiError("VALIDATION", "รายการไม่อยู่ในใบสั่งซื้อนี้", 422);
+      if (!poItem) throw new ApiError("VALIDATION", "รายการไม่อยู่ในใบสั่งซื้อนี้", 422);
       if (seen.has(it.itemId))
         throw new ApiError("VALIDATION", "รายการซ้ำในคำขอรับเข้า", 422);
       seen.add(it.itemId);
@@ -55,6 +54,12 @@ export const POST = handler(
 
     let lotsCreated = 0;
     await prisma.$transaction(async (tx) => {
+      const claimed = await tx.purchaseOrder.updateMany({
+        where: { id: po.id, status: "APPROVED" },
+        data: { status: "RECEIVED" },
+      });
+      if (!claimed.count)
+        throw new ApiError("IDEMPOTENT_CONFLICT", "เอกสารถูกดำเนินการแล้ว", 409);
       for (const it of body.items) {
         const poItem = byId.get(it.itemId)!;
         const existing = await tx.stockLot.findUnique({

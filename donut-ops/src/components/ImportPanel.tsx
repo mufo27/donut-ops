@@ -50,7 +50,7 @@ export default function ImportPanel() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `donutops-${type}-template.xlsx`;
+    a.download = `branchflow-${type}-template.xlsx`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -58,44 +58,46 @@ export default function ImportPanel() {
   return (
     <div className="space-y-4">
       <div className="grid md:grid-cols-2 gap-4">
-        {[["products", "Import สินค้า", prodRef]].map(([type, label, ref]: any) => (
-          <Card key={type}>
-            <CardContent className="p-5">
-              <div className="flex items-center gap-2 text-sm font-semibold">
-                <FileSpreadsheet className="h-4 w-4" /> {label}
-              </div>
-              <p className="text-xs text-muted-foreground mt-1 mb-3">
-                คอลัมน์: sku, barcode, name, category, costPrice, retailPrice,
-                wholesalePrice, packSize, shelfLifeDays
-              </p>
-              <div className="flex gap-2">
-                <input
-                  ref={ref}
-                  type="file"
-                  accept=".xlsx,.xls"
-                  className="hidden"
-                  onChange={async (e: any) => {
-                    const file = e.target.files?.[0];
-                    if (!file) return;
-                    const ok = await confirm({
-                      title: "ยืนยัน Import ไฟล์นี้?",
-                      description: `ระบบจะนำเข้าข้อมูลจาก “${file.name}” และอาจสร้าง/แก้ไขสินค้าจำนวนมาก`,
-                      confirmText: "Import",
-                    });
-                    if (ok) upload(type, file);
-                    e.target.value = "";
-                  }}
-                />
-                <Button size="sm" onClick={() => ref.current?.click()}>
-                  <Upload /> เลือกไฟล์
-                </Button>
-                <Button size="sm" variant="outline" onClick={() => dl(type)}>
-                  <Download /> Template
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
+        {[["products", "Import สินค้า", prodRef]].map(
+          ([type, label, ref]: any) => (
+            <Card key={type}>
+              <CardContent className="p-5">
+                <div className="flex items-center gap-2 text-sm font-semibold">
+                  <FileSpreadsheet className="h-4 w-4" /> {label}
+                </div>
+                <p className="text-xs text-muted-foreground mt-1 mb-3">
+                  คอลัมน์: sku, barcode, name, category, costPrice, retailPrice,
+                  wholesalePrice, packSize, shelfLifeDays
+                </p>
+                <div className="flex gap-2">
+                  <input
+                    ref={ref}
+                    type="file"
+                    accept=".xlsx,.xls"
+                    className="hidden"
+                    onChange={async (e: any) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      const ok = await confirm({
+                        title: "ยืนยัน Import ไฟล์นี้?",
+                        description: `ระบบจะนำเข้าข้อมูลจาก “${file.name}” และอาจสร้าง/แก้ไขสินค้าจำนวนมาก`,
+                        confirmText: "Import",
+                      });
+                      if (ok) upload(type, file);
+                      e.target.value = "";
+                    }}
+                  />
+                  <Button size="sm" onClick={() => ref.current?.click()}>
+                    <Upload /> เลือกไฟล์
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => dl(type)}>
+                    <Download /> Template
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          ),
+        )}
       </div>
       <Card>
         <div className="border-b px-5 py-3.5 font-semibold text-sm">

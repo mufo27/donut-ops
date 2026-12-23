@@ -1,3 +1,4 @@
+import { lotBalances } from "@/lib/inventory";
 import { prisma } from "@/lib/prisma";
 import { handler, ok, requirePerm, num } from "@/lib/api";
 import { outletFilter } from "@/lib/scope";
@@ -19,7 +20,7 @@ export const GET = handler(async (req: Request) => {
   });
   // กฎ min/max ต่อสาขา×สินค้า ใช้ธง "ต่ำกว่าจุดเติม"
   const rules = await prisma.replenishmentRule.findMany({
-    where: { active: true },
+    where: { active: true, ...filter },
     select: { outletId: true, productId: true, minQty: true },
   });
   const ruleMap = new Map(
@@ -28,9 +29,10 @@ export const GET = handler(async (req: Request) => {
   // วันหมดอายุที่ใกล้ที่สุดของ lot ที่ยังมีของ
   const lots = await prisma.stockLot.findMany({
     where: { qty: { gt: 0 }, ...filter },
-    select: { outletId: true, productId: true, expiryDate: true },
+    select: { outletId: true, productId: true, expiryDate: true, qty: true },
     orderBy: { expiryDate: "asc" },
   });
+  const balances = lotBalances(lots);
   const expiryMap = new Map<string, Date>();
   for (const l of lots) {
     const k = `${l.outletId}:${l.productId}`;
@@ -38,6 +40,11 @@ export const GET = handler(async (req: Request) => {
   }
   const data = rows.map((r) => {
     const k = `${r.outletId}:${r.productId}`;
+    const { available, expired, expiring } = balances.get(k) ?? {
+      available: 0,
+      expired: 0,
+      expiring: 0,
+    };
     const min = ruleMap.get(k);
     const exp = expiryMap.get(k);
     return {
@@ -49,10 +56,14 @@ export const GET = handler(async (req: Request) => {
       sku: r.product?.sku,
       unit: "ชิ้น",
       qty: num(r.qty),
+      available,
+      expired,
+      expiring,
+      mismatch: Math.abs(num(r.qty) - available - expired) > 0.0001,
       reorder: min ?? null,
       cost: r.product ? num(r.product.costPrice) : null,
       expiryDate: exp ? exp.toISOString().slice(0, 10) : null,
-      low: min !== undefined ? num(r.qty) <= min : false,
+      low: min !== undefined ? available <= min : false,
     };
   });
   return ok(data);

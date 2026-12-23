@@ -24,13 +24,23 @@ export const GET = handler(async (req: Request) => {
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet("import");
   ws.addRow(cols);
-  ws.addRow(["X001", "8851234567890", "โดนัทช็อกโกแลต", "โดนัท", 6, 12, 10, 10, 3]);
+  ws.addRow([
+    "X001",
+    "8851234567890",
+    "โดนัทช็อกโกแลต",
+    "โดนัท",
+    6,
+    12,
+    10,
+    10,
+    3,
+  ]);
   const buf = await wb.xlsx.writeBuffer();
   return new NextResponse(buf as any, {
     headers: {
       "Content-Type":
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "Content-Disposition": `attachment; filename="donutops-${type}-template.xlsx"`,
+      "Content-Disposition": `attachment; filename="branchflow-${type}-template.xlsx"`,
     },
   });
 });

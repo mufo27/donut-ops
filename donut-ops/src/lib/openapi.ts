@@ -1,4 +1,4 @@
-// OpenAPI 3.0 ของ DonutOps v3 — เสิร์ฟที่ GET /api/v1/openapi และดูผ่าน /api-docs
+// OpenAPI 3.0 ของ BranchFlow v3 — เสิร์ฟที่ GET /api/v1/openapi และดูผ่าน /api-docs
 const err = {
   type: "object",
   properties: {
@@ -41,7 +41,7 @@ export function buildOpenApi() {
   return {
     openapi: "3.0.3",
     info: {
-      title: "DonutOps API",
+      title: "BranchFlow API",
       version: "3.0.0",
       description:
         "ระบบศูนย์กระจายสินค้า (DC) และเครือข่ายสาขา — ทุก endpoint ตรวจ session + สิทธิ์ (RBAC) + ขอบเขตข้อมูล (outlet scope) ฝั่งเซิร์ฟเวอร์ · ตอบ { data } หรือ { error: { code, message } } · การเปลี่ยนสต๊อกทั้งหมดอยู่ใน transaction และจ่ายออกแบบ FEFO (หมดอายุก่อนออกก่อน)",
@@ -136,6 +136,7 @@ export function buildOpenApi() {
       "/outlets": { get: op("Master", "สาขา/DC ทั้งหมด"), post: op("Master", "สร้างสาขา") },
       "/outlets/hubs": { get: op("Master", "รายการ DC (ต้นทางส่ง)") },
       "/outlets/mine": { get: op("Master", "สาขาที่ผู้ใช้มีสิทธิ์") },
+      "/shifts": { get: op("Sales","กะปัจจุบันและประวัติ"), post: op("Sales","เปิดกะ เงินเข้าออก ปิดกะ และอนุมัติ") },
       "/franchisees": { get: op("Master", "แฟรนไชส์ซี"), post: op("Master", "สร้างแฟรนไชส์ซี") },
       "/purchase-orders": {
         get: op("Purchase", "รายการใบสั่งซื้อ", { params: [q("status", "DRAFT|APPROVED|RECEIVED|CANCELLED"), q("outletId", "คลัง DC")] }),

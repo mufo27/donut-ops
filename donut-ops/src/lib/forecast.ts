@@ -10,7 +10,10 @@ async function servedOutlets(dcId: string): Promise<string[]> {
   return [...spokes.map((s) => s.id), dcId];
 }
 
-export async function avgDailySoldByProducts(days: number, outletIds?: string[]) {
+export async function avgDailySoldByProducts(
+  days: number,
+  outletIds?: string[],
+) {
   const from = new Date(Date.now() - days * 86400000);
   const items = await prisma.saleOrderItem.findMany({
     where: {
@@ -44,8 +47,11 @@ export async function purchaseSuggestion(dcId: string | undefined, days = 7) {
         },
       },
     }),
-    prisma.stock.findMany({
+    prisma.stockLot.findMany({
+      select: { qty: true, productId: true },
       where: {
+        expiryDate: { gt: new Date() },
+        qty: { gt: 0 },
         ...(dcId ? { outletId: dcId } : {}),
       },
     }),

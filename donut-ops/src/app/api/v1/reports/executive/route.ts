@@ -1,6 +1,7 @@
+import { lotBalances } from "@/lib/inventory";
 import { prisma } from "@/lib/prisma";
 import { handler, ok, requirePerm, num } from "@/lib/api";
-import { cogsMap } from "@/lib/calc";
+import { cogsMap, soldCost } from "@/lib/calc";
 import { outletFilter } from "@/lib/scope";
 
 type Agg = {
@@ -101,8 +102,9 @@ export const GET = handler(async (req: Request) => {
       wholesale += num(o.total);
       a.wholesale += num(o.total);
     }
+    const ratio = num(o.subtotal) > 0 ? num(o.total) / num(o.subtotal) : 0;
     for (const it of o.items) {
-      const c = num(it.qty) * (cogs[it.productId] || 0);
+      const c = soldCost(it, cogs);
       cogsTotal += c;
       a.cogs += c;
       const p = (byProduct[it.productId] = byProduct[it.productId] || {
@@ -113,10 +115,10 @@ export const GET = handler(async (req: Request) => {
         cogs: 0,
       });
       p.qty += num(it.qty);
-      p.revenue += num(it.lineTotal);
+      p.revenue += num(it.lineTotal) * ratio;
       p.cogs += c;
       byCat[it.product.category.name] =
-        (byCat[it.product.category.name] || 0) + num(it.lineTotal);
+        (byCat[it.product.category.name] || 0) + num(it.lineTotal) * ratio;
     }
   }
   for (const o of prevOrders) {
@@ -128,6 +130,17 @@ export const GET = handler(async (req: Request) => {
   const wasteByOutlet: Record<string, number> = {};
   for (const w of wastes)
     wasteByOutlet[w.outletId] = (wasteByOutlet[w.outletId] || 0) + num(w.cost);
+  const byReason = new Map<string, number>();
+  for (const w of wastes) {
+    const reason = w.reason || "ไม่ระบุ";
+    byReason.set(reason, (byReason.get(reason) ?? 0) + num(w.cost));
+  }
+  const branchExpense = new Map<string, number>();
+  for (const e of expenses)
+    branchExpense.set(
+      e.outletId,
+      (branchExpense.get(e.outletId) ?? 0) + num(e.amount),
+    );
   const expenseTotal = expenses.reduce((s, e) => s + num(e.amount), 0);
 
   const grossProfit = revenue - cogsTotal;
@@ -160,6 +173,11 @@ export const GET = handler(async (req: Request) => {
         type: o.type,
         franchisee: o.franchisee?.name ?? "บริษัท",
         revenue: +a.revenue.toFixed(2),
+        operatingProfit: +(gp - wv - (branchExpense.get(o.id) ?? 0)).toFixed(2),
+        royaltyEstimate: +(
+          (a.revenue * num(o.franchisee?.royaltyPct)) /
+          100
+        ).toFixed(2),
         grossProfit: +gp.toFixed(2),
         marginPct,
         wastePct,
@@ -190,26 +208,29 @@ export const GET = handler(async (req: Request) => {
   });
   const lim = Date.now() + 5 * 86400000;
   const expiring = lotRows
-    .filter((l) => l.expiryDate.getTime() <= lim)
+    .filter(
+      (l) =>
+        l.expiryDate.getTime() > lim - 5 * 86400000 &&
+        l.expiryDate.getTime() <= lim,
+    )
     .map((l) => ({
       name: l.product.name,
       lotCode: l.lotCode,
       qty: num(l.qty),
       daysLeft: Math.ceil((l.expiryDate.getTime() - Date.now()) / 86400000),
     }))
-    .sort((a, b) => a.daysLeft - b.daysLeft)
-    .slice(0, 8);
+    .sort((a, b) => a.daysLeft - b.daysLeft);
   const ruleRows = await prisma.replenishmentRule.findMany({
     where: { active: true, ...ofilter },
     include: { product: { select: { name: true } } },
   });
-  const stockRows = await prisma.stock.findMany({ where: ofilter });
   const stockMap = new Map(
-    stockRows.map((s) => [`${s.outletId}:${s.productId}`, num(s.qty)]),
+    Array.from(lotBalances(lotRows), ([key, value]) => [key, value.available]),
   );
   const lowStock = ruleRows
     .filter(
-      (r) => (stockMap.get(`${r.outletId}:${r.productId}`) ?? 0) <= num(r.minQty),
+      (r) =>
+        (stockMap.get(`${r.outletId}:${r.productId}`) ?? 0) <= num(r.minQty),
     )
     .map((r) => ({
       name: r.product.name,
@@ -276,6 +297,10 @@ export const GET = handler(async (req: Request) => {
 
   return ok({
     period: { from: from.toISOString(), to: to.toISOString(), days },
+    wasteReasons: Array.from(byReason, ([reason, cost]) => ({
+      reason,
+      cost,
+    })).sort((a, b) => b.cost - a.cost),
     pnl: {
       revenue: +revenue.toFixed(2),
       cogs: +cogsTotal.toFixed(2),
@@ -309,11 +334,16 @@ export const GET = handler(async (req: Request) => {
       .filter((p) => p.revenue > 0)
       .sort((a, b) => a.marginPct - b.marginPct)
       .slice(0, 4),
-    alerts: { expiring, lowStock, pendingPO, pendingDO },
+    alerts: {
+      expiringCount: expiring.length,
+      expiring: expiring.slice(0, 8),
+      lowStock,
+      pendingPO,
+      pendingDO,
+    },
     insights,
   });
 });
 
 // Vercel: route นี้ aggregate ข้อมูลหลายพันแถว ให้มีเวลาสูงสุด 60 วินาที
 export const maxDuration = 60;
-

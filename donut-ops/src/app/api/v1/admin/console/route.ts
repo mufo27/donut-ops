@@ -59,11 +59,17 @@ export const GET = handler(async () => {
       select: { name: true, sku: true },
     }),
     prisma.outlet.count({
-      where: { active: true, type: { not: "DISTRIBUTION_CENTER" }, hubId: null },
+      where: {
+        active: true,
+        type: { not: "DISTRIBUTION_CENTER" },
+        hubId: null,
+      },
     }),
     prisma.stock.count({ where: { qty: { lt: 0 } } }),
     prisma.stockLot.count({ where: { qty: { lt: 0 } } }),
-    prisma.stockLot.count({ where: { qty: { gt: 0 }, expiryDate: { lte: new Date() } } }),
+    prisma.stockLot.count({
+      where: { qty: { gt: 0 }, expiryDate: { lte: new Date() } },
+    }),
     prisma.purchaseOrder.count({ where: { status: "DRAFT" } }),
     prisma.purchaseOrder.count({ where: { status: "APPROVED" } }),
     prisma.dispatchOrder.count({ where: { status: "DISPATCHED" } }),
@@ -97,7 +103,9 @@ export const GET = handler(async () => {
 
   // invariant: Stock.qty ต้องเท่ากับผลรวม lot ต่อ outlet×สินค้า
   const [stocks, lotSums] = await Promise.all([
-    prisma.stock.findMany({ select: { outletId: true, productId: true, qty: true } }),
+    prisma.stock.findMany({
+      select: { outletId: true, productId: true, qty: true },
+    }),
     prisma.stockLot.groupBy({
       by: ["outletId", "productId"],
       _sum: { qty: true },
@@ -107,7 +115,9 @@ export const GET = handler(async () => {
     lotSums.map((s) => [`${s.outletId}:${s.productId}`, num(s._sum.qty)]),
   );
   const mismatch = stocks.filter(
-    (s) => Math.abs(num(s.qty) - (sumMap.get(`${s.outletId}:${s.productId}`) ?? 0)) > 0.001,
+    (s) =>
+      Math.abs(num(s.qty) - (sumMap.get(`${s.outletId}:${s.productId}`) ?? 0)) >
+      0.001,
   );
 
   const activeByRole = await prisma.user.groupBy({
@@ -174,7 +184,7 @@ export const GET = handler(async () => {
     health: {
       dbOk,
       env: process.env.NODE_ENV || "development",
-      version: "DonutOps v3",
+      version: "BranchFlow v3",
       uptimeSec: Math.floor((Date.now() - startedAt) / 1000),
       user: user.name,
     },

@@ -9,6 +9,10 @@ export const GET = handler(async (req: Request) => {
   const outletId = url.searchParams.get("outletId") || defaultOutlet(user);
   if (!outletId) throw new ApiError("VALIDATION", "ต้องระบุสาขา", 422);
   assertScope(user, outletId);
-  const data = await replenishmentSuggestion(outletId);
+  const days = Number(url.searchParams.get("days") || 7);
+  const horizon = Number(url.searchParams.get("horizon") || 0);
+  if (![7, 14, 30].includes(days) || ![0, 1, 3, 7].includes(horizon))
+    throw new ApiError("VALIDATION", "ช่วงเวลาไม่ถูกต้อง");
+  const data = await replenishmentSuggestion(outletId, days, horizon);
   return ok(data);
 });

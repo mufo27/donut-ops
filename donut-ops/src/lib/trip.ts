@@ -11,7 +11,11 @@ export async function departTrip(tripId: string, userId: string) {
   });
   if (!trip) throw new ApiError("NOT_FOUND", "ไม่พบรอบส่ง", 404);
   if (trip.status !== "PLANNED")
-    throw new ApiError("IDEMPOTENT_CONFLICT", "ออกรอบได้เฉพาะรอบสถานะ PLANNED", 409);
+    throw new ApiError(
+      "IDEMPOTENT_CONFLICT",
+      "ออกรอบได้เฉพาะรอบสถานะ PLANNED",
+      409,
+    );
   const drafts = trip.dispatches.filter((d) => d.status === "DRAFT");
   if (!drafts.length)
     throw new ApiError("VALIDATION", "รอบนี้ไม่มีใบส่งสถานะร่างให้ส่ง", 422);
@@ -22,11 +26,19 @@ export async function departTrip(tripId: string, userId: string) {
     for (const it of d.items)
       need[it.productId] = (need[it.productId] || 0) + num(it.qty);
   const now = new Date();
+  const available = await prisma.stockLot.groupBy({
+    by: ["productId"],
+    where: {
+      outletId: trip.dcId,
+      productId: { in: Object.keys(need) },
+      qty: { gt: 0 },
+      expiryDate: { gt: now },
+    },
+    _sum: { qty: true },
+  });
+  const totals = new Map(available.map((l) => [l.productId, num(l._sum.qty)]));
   for (const [productId, qty] of Object.entries(need)) {
-    const lots = await prisma.stockLot.findMany({
-      where: { outletId: trip.dcId, productId, qty: { gt: 0 }, expiryDate: { gt: now } },
-    });
-    const usable = lots.reduce((s, l) => s + num(l.qty), 0);
+    const usable = totals.get(productId) ?? 0;
     if (usable + 0.0001 < qty) {
       const p = await prisma.product.findUnique({ where: { id: productId } });
       throw new ApiError(
@@ -39,6 +51,12 @@ export async function departTrip(tripId: string, userId: string) {
 
   // ส่งจริงใน tx เดียวทั้งรอบ (ใบใดล้มเหลว = rollback ทุกรอบ)
   await prisma.$transaction(async (tx) => {
+    const claimed = await tx.deliveryTrip.updateMany({
+      where: { id: tripId, status: "PLANNED" },
+      data: { status: "DEPARTED" },
+    });
+    if (!claimed.count)
+      throw new ApiError("IDEMPOTENT_CONFLICT", "รอบส่งถูกดำเนินการแล้ว", 409);
     for (const d of drafts) {
       await dispatchOrder(tx, d, userId);
     }
@@ -62,7 +80,11 @@ export async function completeTrip(tripId: string, userId: string) {
   });
   if (!trip) throw new ApiError("NOT_FOUND", "ไม่พบรอบส่ง", 404);
   if (trip.status !== "DEPARTED")
-    throw new ApiError("VALIDATION", "จบรอบได้เฉพาะรอบที่ออกไปแล้ว (DEPARTED)", 422);
+    throw new ApiError(
+      "VALIDATION",
+      "จบรอบได้เฉพาะรอบที่ออกไปแล้ว (DEPARTED)",
+      422,
+    );
   const pending = trip.dispatches.filter(
     (d) => d.status !== "RECEIVED" && d.status !== "CANCELLED",
   );

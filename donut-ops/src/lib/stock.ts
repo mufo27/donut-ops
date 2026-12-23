@@ -26,23 +26,25 @@ export type LotAllocation = {
 // ยอดรวม Stock ต้องเปลี่ยนคู่กับ StockLot เสมอ (invariant: Stock.qty = ผลรวม lot)
 // เรียกภายใน tx เดียวกับการแตะ lot เท่านั้น
 export async function bumpStock(c: Client, k: StockKey, delta: number) {
-  const existing = await c.stock.findUnique({
-    where: { outletId_productId: { outletId: k.outletId, productId: k.productId } },
+  const { outletId, productId } = k;
+  if (delta >= 0) {
+    return c.stock.upsert({
+      where: { outletId_productId: { outletId, productId } },
+      create: { outletId, productId, qty: delta },
+      update: { qty: { increment: delta } },
+    });
+  }
+  const result = await c.stock.updateMany({
+    where: { outletId, productId, qty: { gte: -delta } },
+    data: { qty: { decrement: -delta } },
   });
-  const cur = num(existing?.qty);
-  const next = cur + delta;
-  if (next < -0.0001)
+  if (!result.count)
     throw new ApiError(
       "INSUFFICIENT_STOCK",
-      `สต๊อกไม่พอ (คงเหลือ ${cur} ต้องการตัด ${Math.abs(delta)})`,
-      400,
+      "ยอดรวมไม่พอ กรุณาตรวจสอบยอดรายล็อต",
+      409,
     );
-  if (existing) {
-    return c.stock.update({ where: { id: existing.id }, data: { qty: next } });
-  }
-  return c.stock.create({
-    data: { outletId: k.outletId, productId: k.productId, qty: next },
-  });
+  return getStock(c, k);
 }
 
 async function move(
@@ -94,6 +96,16 @@ export async function addLot(
   });
   let rec;
   if (existing) {
+    if (
+      existing.expiryDate.getTime() !== lot.expiryDate.getTime() ||
+      !existing.unitCost.equals(lot.unitCost)
+    ) {
+      throw new ApiError(
+        "LOT_CONFLICT",
+        "รหัสล็อตเดิมมีวันหมดอายุหรือต้นทุนต่างกัน กรุณาตรวจสอบก่อนรับเข้า",
+        409,
+      );
+    }
     rec = await c.stockLot.update({
       where: { id: existing.id },
       data: { qty: { increment: lot.qty } },
@@ -201,6 +213,8 @@ export async function adjustLot(
 
 export async function getStock(c: Client, k: StockKey) {
   return c.stock.findUnique({
-    where: { outletId_productId: { outletId: k.outletId, productId: k.productId } },
+    where: {
+      outletId_productId: { outletId: k.outletId, productId: k.productId },
+    },
   });
 }

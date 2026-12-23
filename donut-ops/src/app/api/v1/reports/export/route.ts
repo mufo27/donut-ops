@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import ExcelJS from "exceljs";
 import { prisma } from "@/lib/prisma";
 import { handler, requirePerm, num } from "@/lib/api";
-import { cogsMap } from "@/lib/calc";
+import { cogsMap, soldCost } from "@/lib/calc";
 import { outletFilter } from "@/lib/scope";
 
 export const POST = handler(async (req: Request) => {
@@ -15,7 +15,7 @@ export const POST = handler(async (req: Request) => {
   // กรองตามสิทธิ์ผู้ใช้ — เดิม export ได้ข้อมูลทั้งเครือข่ายแม้ scope แค่โซน/ร้านเดียว
   const filter = outletFilter(user, body.outletId || undefined);
   const wb = new ExcelJS.Workbook();
-  wb.creator = "DonutOps";
+  wb.creator = "BranchFlow";
   const ws = wb.addWorksheet("สรุป");
   ws.columns = [
     { header: "รายการ", key: "k", width: 26 },
@@ -30,8 +30,7 @@ export const POST = handler(async (req: Request) => {
     cogsTotal = 0;
   for (const o of orders) {
     revenue += num(o.total);
-    for (const it of o.items)
-      cogsTotal += num(it.qty) * (cogs[it.productId] || 0);
+    for (const it of o.items) cogsTotal += soldCost(it, cogs);
   }
   const wastes = await prisma.wasteLog.findMany({
     where: { createdAt: { gte: from, lte: to }, ...filter },
@@ -116,11 +115,10 @@ export const POST = handler(async (req: Request) => {
     headers: {
       "Content-Type":
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "Content-Disposition": `attachment; filename="donutops-report-${Date.now()}.xlsx"`,
+      "Content-Disposition": `attachment; filename="branchflow-report-${Date.now()}.xlsx"`,
     },
   });
 });
 
 // Vercel: route นี้ aggregate ข้อมูลหลายพันแถว ให้มีเวลาสูงสุด 60 วินาที
 export const maxDuration = 60;
-

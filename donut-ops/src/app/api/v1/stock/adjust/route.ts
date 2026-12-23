@@ -20,17 +20,32 @@ export const POST = handler(async (req: Request) => {
   const body = schema.parse(await req.json());
   assertScope(user, body.outletId);
   await prisma.$transaction(async (tx) => {
+    if (body.mode === "set")
+      await tx.$queryRaw`SELECT id FROM "StockLot" WHERE id=${body.lotId} AND "outletId"=${body.outletId} AND "productId"=${body.productId} FOR UPDATE`;
     const lot = await tx.stockLot.findFirst({
-      where: { id: body.lotId, outletId: body.outletId, productId: body.productId },
+      where: {
+        id: body.lotId,
+        outletId: body.outletId,
+        productId: body.productId,
+      },
     });
     if (!lot) throw new ApiError("NOT_FOUND", "ไม่พบล็อตสินค้า", 404);
     const delta = body.mode === "set" ? body.value - num(lot.qty) : body.value;
     if (delta !== 0)
       await adjustLot(
         tx,
-        { outletId: body.outletId, productId: body.productId, lotId: body.lotId },
+        {
+          outletId: body.outletId,
+          productId: body.productId,
+          lotId: body.lotId,
+        },
         delta,
-        { type: "ADJUST", refType: "ADJUST", userId: user.id, note: body.reason },
+        {
+          type: "ADJUST",
+          refType: "ADJUST",
+          userId: user.id,
+          note: body.reason,
+        },
       );
   });
   await audit({

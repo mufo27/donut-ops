@@ -1,5 +1,6 @@
 "use client";
-import { useMemo, useState } from "react";
+import { CashPanel } from "@/components/CashPanel";
+import { useMemo, useState, useRef } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,7 +12,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Search, Plus, Minus, Trash2, ShoppingCart, Tag, ScanBarcode } from "lucide-react";
+import {
+  Search,
+  Plus,
+  Minus,
+  Trash2,
+  ShoppingCart,
+  Tag,
+  ScanBarcode,
+} from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/client";
 import { useOutlet } from "@/hooks/useOutlet";
@@ -36,8 +45,7 @@ export default function PosPage() {
   });
   const { data: stock } = useQuery({
     queryKey: ["stock", outlet, "PRODUCT"],
-    queryFn: () =>
-      api(`/stock${outlet ? `?outletId=${outlet}` : ""}`),
+    queryFn: () => api(`/stock${outlet ? `?outletId=${outlet}` : ""}`),
   });
   const { data: preview } = useQuery({
     queryKey: [
@@ -61,7 +69,7 @@ export default function PosPage() {
 
   const stockOf = useMemo(() => {
     const m: Record<string, number> = {};
-    for (const s of stock ?? []) m[s.name] = s.qty;
+    for (const s of stock ?? []) m[s.productId] = s.available;
     return m;
   }, [stock]);
   const list = (products ?? []).filter(
@@ -74,18 +82,32 @@ export default function PosPage() {
   const discount = preview?.discount ?? 0;
   const total = preview?.total ?? subtotal - discount;
 
+  const request = useRef({ key: "", id: "" });
+  const { data: shift } = useQuery({
+    queryKey: ["shifts", outlet],
+    queryFn: () => api("/shifts?outletId=" + encodeURIComponent(outlet!)),
+    enabled: !!outlet,
+  });
   const checkout = useMutation({
-    mutationFn: () =>
-      api("/sales", {
+    mutationFn: () => {
+      const key = JSON.stringify([outlet, shift?.active?.id, items, method]);
+      if (request.current.key !== key)
+        request.current = { key, id: crypto.randomUUID() };
+      return api("/sales", {
         method: "POST",
         body: JSON.stringify({
           outletId: outlet,
           orderType: "RETAIL",
+          requestId: request.current.id,
+          shiftId: shift?.active?.id,
           items: items.map((c) => ({ productId: c.product.id, qty: c.qty })),
           paymentMethod: method,
         }),
-      }),
+      });
+    },
     onSuccess: (r: any) => {
+      request.current.key = "";
+      qc.invalidateQueries({ queryKey: ["shifts"] });
       toast.success(`ขายสำเร็จ ${r.code} · ${bath(r.total)}`);
       setCart({});
       qc.invalidateQueries({ queryKey: ["stock"] });
@@ -98,7 +120,9 @@ export default function PosPage() {
     const code = barcode.trim();
     if (!code) return;
     try {
-      const p = await api(`/products/lookup?barcode=${encodeURIComponent(code)}`);
+      const p = await api(
+        `/products/lookup?barcode=${encodeURIComponent(code)}`,
+      );
       add(p);
       setBarcode("");
     } catch (e: any) {
@@ -123,6 +147,7 @@ export default function PosPage() {
 
   return (
     <div className="grid lg:grid-cols-12 gap-4">
+      {outlet && <CashPanel key={outlet} outletId={outlet} data={shift} />}
       <Card className="lg:col-span-8">
         <div className="flex items-center justify-between border-b px-5 py-3.5 gap-3 flex-wrap">
           <div className="font-semibold text-sm">ขาย / POS</div>
@@ -149,7 +174,7 @@ export default function PosPage() {
         <CardContent className="p-4">
           <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3">
             {list.map((p: any) => {
-              const avail = stockOf[p.name];
+              const avail = stockOf[p.id];
               return (
                 <button
                   key={p.id}
@@ -165,7 +190,7 @@ export default function PosPage() {
                   <div
                     className={`mt-1 text-xs ${avail === undefined ? "text-muted-foreground" : avail <= 0 ? "text-destructive" : "text-muted-foreground"}`}
                   >
-                    {avail === undefined ? "—" : `คงเหลือ ${fmt(avail)}`}
+                    {avail === undefined ? "—" : `พร้อมขาย ${fmt(avail)}`}
                   </div>
                 </button>
               );
@@ -258,7 +283,9 @@ export default function PosPage() {
           </Select>
           <Button
             className="w-full"
-            disabled={items.length === 0 || checkout.isPending}
+            disabled={
+              items.length === 0 || checkout.isPending || !shift?.active
+            }
             onClick={async () => {
               const ok = await confirm({
                 title: "ยืนยันรับเงินและบันทึกการขาย?",
@@ -268,7 +295,11 @@ export default function PosPage() {
               if (ok) checkout.mutate();
             }}
           >
-            {checkout.isPending ? "กำลังบันทึก…" : "รับเงิน"}
+            {!shift?.active
+              ? "เปิดกะก่อนรับเงิน"
+              : checkout.isPending
+                ? "กำลังบันทึก…"
+                : "รับเงิน"}
           </Button>
         </CardContent>
       </Card>

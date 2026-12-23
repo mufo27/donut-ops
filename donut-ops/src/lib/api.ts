@@ -35,6 +35,7 @@ export function handler(fn: (req: Request, ctx: any) => Promise<NextResponse>) {
     try {
       return await fn(req, ctx);
     } catch (e: any) {
+      if (e?.digest === "DYNAMIC_SERVER_USAGE") throw e;
       if (e instanceof ApiError) return fail(e.code, e.message, e.status);
       if (e instanceof ZodError) {
         const first = e.issues?.[0];
@@ -52,7 +53,7 @@ export function handler(fn: (req: Request, ctx: any) => Promise<NextResponse>) {
         if (e.code === "P2003") return fail("FK", "มีความเกี่ยวข้องของข้อมูล", 400);
       }
       console.error("[api-error]", e);
-      return fail("INTERNAL", e?.message || "เกิดข้อผิดพลาดภายใน", 500);
+      return fail("INTERNAL", "เกิดข้อผิดพลาดภายใน", 500);
     }
   };
 }

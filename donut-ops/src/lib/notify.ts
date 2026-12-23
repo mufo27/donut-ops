@@ -15,7 +15,9 @@ export function notifWhere(user: NotifUser): Prisma.NotificationWhereInput {
     { OR: [{ roles: { isEmpty: true } }, { roles: { has: user.roleName } }] },
   ];
   if (user.scopeOutlets !== null) {
-    and.push({ OR: [{ outletId: null }, { outletId: { in: user.scopeOutlets } }] });
+    and.push({
+      OR: [{ outletId: null }, { outletId: { in: user.scopeOutlets } }],
+    });
   }
   return { AND: and };
 }
@@ -96,12 +98,20 @@ export async function scanStockAlerts(withinDays = 3) {
       outlet: { select: { name: true, type: true } },
     },
   });
+  const usable = await prisma.stockLot.groupBy({
+    by: ["outletId", "productId"],
+    where: { qty: { gt: 0 }, expiryDate: { gt: new Date() } },
+    _sum: { qty: true },
+  });
+  const totals = new Map(
+    usable.map((row) => [
+      row.outletId + ":" + row.productId,
+      num(row._sum.qty),
+    ]),
+  );
   let low = 0;
   for (const r of rules) {
-    const s = await prisma.stock.findUnique({
-      where: { outletId_productId: { outletId: r.outletId, productId: r.productId } },
-    });
-    const qty = num(s?.qty);
+    const qty = totals.get(r.outletId + ":" + r.productId) ?? 0;
     if (qty <= num(r.minQty)) {
       await notify({
         outletId: r.outletId,
@@ -120,7 +130,12 @@ export async function scanStockAlerts(withinDays = 3) {
 }
 
 // ร้านสร้างใบขอสินค้า (หรือระบบร่าง AUTO) → DC ต้องอนุมัติ
-export async function notifyStockRequestCreated(srNo: string, outletName: string, hubId: string, totalQty: number) {
+export async function notifyStockRequestCreated(
+  srNo: string,
+  outletName: string,
+  hubId: string,
+  totalQty: number,
+) {
   await notify({
     outletId: hubId,
     roles: ["DC_STAFF", "HQ_ADMIN"],
@@ -134,7 +149,11 @@ export async function notifyStockRequestCreated(srNo: string, outletName: string
 }
 
 // DC ส่งสินค้าแล้ว → ร้านต้องตรวจรับ
-export async function notifyDispatched(doNo: string, toOutletId: string, itemQty: number) {
+export async function notifyDispatched(
+  doNo: string,
+  toOutletId: string,
+  itemQty: number,
+) {
   await notify({
     outletId: toOutletId,
     roles: ["STORE_MANAGER", "CASHIER", "HQ_ADMIN"],

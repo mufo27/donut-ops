@@ -27,6 +27,7 @@ const daysFromNow = (d: number) => new Date(now + d * DAY);
 async function main() {
   console.log("seed v3: ล้างข้อมูลเดิม...");
   await prisma.$transaction([
+    prisma.cashEntry.deleteMany(),
     prisma.notificationRead.deleteMany(),
     prisma.notification.deleteMany(),
     prisma.auditLog.deleteMany(),
@@ -36,6 +37,7 @@ async function main() {
     prisma.wasteLog.deleteMany(),
     prisma.saleOrderItem.deleteMany(),
     prisma.saleOrder.deleteMany(),
+    prisma.cashShift.deleteMany(),
     prisma.customer.deleteMany(),
     prisma.promotion.deleteMany(),
     prisma.stockRequestItem.deleteMany(),
@@ -291,6 +293,7 @@ async function main() {
     unitCost: 5, sourceType: "PO", sourceId: "po_seed0", receivedAt: daysFromNow(-4),
   });
 
+  const dcExpiry = new Map<string, Date>(lotRows.map(l => [l.lotCode, l.expiryDate]));
   // ===== สต๊อกร้าน (lot เดิมโอนจาก DC) =====
   const storeProductSet: Record<string, string[]> = {
     out_ud1: ["D001", "D002", "D003", "D004", "D007", "K001", "K002", "K006", "S001", "S006", "H005"],
@@ -302,7 +305,7 @@ async function main() {
     for (const sku of skus) {
       const p = products.find((x) => x.sku === sku)!;
       const qty = ri(15, 60);
-      const exp = p.shelfLifeDays <= 7 ? daysFromNow(ri(1, 2)) : daysFromNow(Math.floor(p.shelfLifeDays * 0.6));
+      const exp = dcExpiry.get(`L-${sku}-A`)!;
       const lotId = `lot_${oid}_${sku}`;
       lotRows.push({
         id: lotId, outletId: oid, productId: p.id,
@@ -480,7 +483,7 @@ async function main() {
       const qty = ri(30, 60);
       const recv = d.status === "RECEIVED" ? (rnd() < 0.2 ? qty - ri(1, 3) : qty) : null;
       const alloc = d.status !== "DRAFT"
-        ? [{ lotId: `lot_dc_${sku}_a`, lotCode: `L-${sku}-A`, expiryDate: daysFromNow(1).toISOString(), qty, unitCost: Number(p.costPrice) }]
+        ? [{ lotId: `lot_dc_${sku}_a`, lotCode: `L-${sku}-A`, expiryDate: dcExpiry.get(`L-${sku}-A`)!.toISOString(), qty, unitCost: Number(p.costPrice) }]
         : null;
       doItemRows.push({
         id: `doi_${d.id}_${sku}`, dispatchId: d.id, productId: p.id,

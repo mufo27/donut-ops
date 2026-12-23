@@ -37,7 +37,7 @@ import { SearchInput, useSearch } from "@/components/Search";
 export type Field = {
   name: string;
   label: string;
-  type?: "text" | "number" | "select" | "textarea";
+  type?: "date" | "text" | "number" | "select" | "textarea";
   options?: { value: string; label: string }[];
   required?: boolean;
 };
@@ -99,7 +99,9 @@ export default function CrudTable({
       invalidate();
     },
     onError: (e: any) =>
-      toast.error(`บันทึกไม่สำเร็จ — ${e.message || "กรุณาลองใหม่หรือตรวจสอบข้อมูลที่กรอก"}`),
+      toast.error(
+        `บันทึกไม่สำเร็จ — ${e.message || "กรุณาลองใหม่หรือตรวจสอบข้อมูลที่กรอก"}`,
+      ),
   });
   const del = useMutation({
     mutationFn: (id: string) => api(`/${apiBase}/${id}`, { method: "DELETE" }),
@@ -108,13 +110,20 @@ export default function CrudTable({
       invalidate();
     },
     onError: (e: any) =>
-      toast.error(`ลบไม่สำเร็จ — ${e.message || "รายการนี้กำลังถูกใช้งานอยู่ กรุณาตรวจสอบก่อนลบ"}`),
+      toast.error(
+        `ลบไม่สำเร็จ — ${e.message || "รายการนี้กำลังถูกใช้งานอยู่ กรุณาตรวจสอบก่อนลบ"}`,
+      ),
   });
 
   function openModal(rec?: any) {
     setEditing(rec ?? null);
     const v: any = {};
-    if (rec) for (const f of fields) v[f.name] = rec[f.name] ?? "";
+    if (rec)
+      for (const f of fields)
+        v[f.name] =
+          f.type === "date"
+            ? (rec[f.name]?.slice(0, 10) ?? "")
+            : (rec[f.name] ?? "");
     setForm(v);
     setOpen(true);
   }
@@ -151,7 +160,9 @@ export default function CrudTable({
       );
     return (
       <Input
-        type={f.type === "number" ? "number" : "text"}
+        type={
+          f.type === "date" ? "date" : f.type === "number" ? "number" : "text"
+        }
         value={form[f.name] ?? ""}
         onChange={(e) =>
           setForm({
@@ -274,7 +285,12 @@ export default function CrudTable({
           )}
         </TableBody>
       </Table>
-      <Pager page={pg.page} pages={pg.pages} total={pg.total} onPage={pg.setPage} />
+      <Pager
+        page={pg.page}
+        pages={pg.pages}
+        total={pg.total}
+        onPage={pg.setPage}
+      />
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>

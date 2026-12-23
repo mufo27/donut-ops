@@ -1,3 +1,4 @@
+import { documentCode } from "@/lib/document";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { handler, ok, requirePerm, ApiError, num } from "@/lib/api";
@@ -25,7 +26,11 @@ export const POST = handler(
     });
     if (!rec) throw new ApiError("NOT_FOUND", "ไม่พบใบสั่งสินค้า", 404);
     if (rec.status === "CONVERTED")
-      throw new ApiError("IDEMPOTENT_CONFLICT", "แปลงเป็นใบส่งไปแล้ว ทำซ้ำไม่ได้", 409);
+      throw new ApiError(
+        "IDEMPOTENT_CONFLICT",
+        "แปลงเป็นใบส่งไปแล้ว ทำซ้ำไม่ได้",
+        409,
+      );
     if (rec.status !== "PENDING")
       throw new ApiError("VALIDATION", "อนุมัติได้เฉพาะสถานะรอดำเนินการ", 422);
     // ต้องเป็น hub ที่รับใบสั่งนี้ (global ผ่านได้)
@@ -47,11 +52,16 @@ export const POST = handler(
     if (!doItems.length)
       throw new ApiError("VALIDATION", "จำนวนอนุมัติต้องมากกว่า 0");
 
-    const dseq = (await prisma.dispatchOrder.count()) + 1;
     const created = await prisma.$transaction(async (tx) => {
+      const claimed = await tx.stockRequest.updateMany({
+        where: { id: rec.id, status: "PENDING" },
+        data: { status: "CONVERTED" },
+      });
+      if (!claimed.count)
+        throw new ApiError("IDEMPOTENT_CONFLICT", "เอกสารถูกดำเนินการแล้ว", 409);
       const doRec = await tx.dispatchOrder.create({
         data: {
-          code: `DO-${String(dseq).padStart(5, "0")}`,
+          code: await documentCode("DO", tx),
           fromHubId: rec.hubId,
           toOutletId: rec.outletId,
           status: "DRAFT",

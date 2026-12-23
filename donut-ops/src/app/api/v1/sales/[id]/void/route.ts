@@ -1,3 +1,4 @@
+import { lockShift } from "@/lib/shift";
 import { prisma } from "@/lib/prisma";
 import { handler, ok, requirePerm, ApiError, num } from "@/lib/api";
 import { restoreAllocations, addLot, type LotAllocation } from "@/lib/stock";
@@ -16,6 +17,13 @@ export const POST = handler(
     if (order.status === "VOID")
       throw new ApiError("IDEMPOTENT_CONFLICT", "ยกเลิกแล้ว ยกเลิกซ้ำไม่ได้", 409);
     await prisma.$transaction(async (tx) => {
+      if (order.shiftId) await lockShift(tx, order.shiftId);
+      const claimed = await tx.saleOrder.updateMany({
+        where: { id: order.id, status: "PAID" },
+        data: { status: "VOID" },
+      });
+      if (!claimed.count)
+        throw new ApiError("IDEMPOTENT_CONFLICT", "เอกสารถูกดำเนินการแล้ว", 409);
       for (const it of order.items) {
         const mv = {
           type: "IN" as const,

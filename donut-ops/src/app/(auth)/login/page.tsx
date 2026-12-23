@@ -14,35 +14,105 @@ const GROUPS = [
   {
     label: "ทั้งเครือข่าย",
     items: [
-      { role: "ผู้ดูแลระบบ", place: "ทั้งเครือข่าย", name: "ณัฐพล ศรีอุดม", email: "admin@donutops.test" },
-      { role: "ผู้บริหาร", place: "ทั้งเครือข่าย", name: "อานนท์ กิตติวรกุล", email: "exec@donutops.test" },
-      { role: "ฝ่ายบัญชี", place: "ทั้งเครือข่าย", name: "สุนิสา แสงจันทร์", email: "account@donutops.test" },
-      { role: "เจ้าหน้าที่ DC", place: "ศูนย์กระจายอุดรธานี", name: "สมโภชน์ ขันติโย", email: "produce@donutops.test" },
+      {
+        role: "ผู้ดูแลระบบ",
+        place: "ทั้งเครือข่าย",
+        name: "ณัฐพล ศรีอุดม",
+        email: "admin@donutops.test",
+      },
+      {
+        role: "ผู้บริหาร",
+        place: "ทั้งเครือข่าย",
+        name: "อานนท์ กิตติวรกุล",
+        email: "exec@donutops.test",
+      },
+      {
+        role: "ฝ่ายบัญชี",
+        place: "ทั้งเครือข่าย",
+        name: "สุนิสา แสงจันทร์",
+        email: "account@donutops.test",
+      },
+      {
+        role: "เจ้าหน้าที่ DC",
+        place: "ศูนย์กระจายอุดรธานี",
+        name: "สมโภชน์ ขันติโย",
+        email: "produce@donutops.test",
+      },
     ],
   },
   {
     label: "ผู้จัดการเขต",
     items: [
-      { role: "ผู้จัดการเขต", place: "โซนอุดรธานี", name: "ปิยะพงษ์ พงษ์ไพบูลย์", email: "manager@donutops.test" },
-      { role: "ผู้จัดการเขต", place: "โซนขอนแก่น", name: "จันทร์เพ็ญ อินทร์อ่อน", email: "manager2@donutops.test" },
+      {
+        role: "ผู้จัดการเขต",
+        place: "โซนอุดรธานี",
+        name: "ปิยะพงษ์ พงษ์ไพบูลย์",
+        email: "manager@donutops.test",
+      },
+      {
+        role: "ผู้จัดการเขต",
+        place: "โซนขอนแก่น",
+        name: "จันทร์เพ็ญ อินทร์อ่อน",
+        email: "manager2@donutops.test",
+      },
     ],
   },
   {
     label: "สาขาอุดรธานี",
     items: [
-      { role: "ผู้จัดการร้าน", place: "เซ็นทรัลอุดร", name: "วิไล จันทะคัด", email: "sm-ud-01@donutops.test" },
-      { role: "พนักงาน", place: "เซ็นทรัลอุดร", name: "อรุณี ผิวใส", email: "cashier@donutops.test" },
-      { role: "ผู้จัดการร้าน", place: "ตลาดบ้านห้วย", name: "ประสิทธิ์ บุญเรือง", email: "sm-ud-02@donutops.test" },
-      { role: "พนักงาน", place: "ตลาดบ้านห้วย", name: "กมลชนก ลีลา", email: "cashier-ud-02@donutops.test" },
+      {
+        role: "ผู้จัดการร้าน",
+        place: "เซ็นทรัลอุดร",
+        name: "วิไล จันทะคัด",
+        email: "sm-ud-01@donutops.test",
+      },
+      {
+        role: "พนักงาน",
+        place: "เซ็นทรัลอุดร",
+        name: "อรุณี ผิวใส",
+        email: "cashier@donutops.test",
+      },
+      {
+        role: "ผู้จัดการร้าน",
+        place: "ตลาดบ้านห้วย",
+        name: "ประสิทธิ์ บุญเรือง",
+        email: "sm-ud-02@donutops.test",
+      },
+      {
+        role: "พนักงาน",
+        place: "ตลาดบ้านห้วย",
+        name: "กมลชนก ลีลา",
+        email: "cashier-ud-02@donutops.test",
+      },
     ],
   },
   {
     label: "สาขาขอนแก่น",
     items: [
-      { role: "ผู้จัดการร้าน", place: "เซ็นทรัลขอนแก่น", name: "กานดา ศรีวิชา", email: "sm-kk-01@donutops.test" },
-      { role: "พนักงาน", place: "เซ็นทรัลขอนแก่น", name: "ศิริพร นาเมือง", email: "cashier-kk-01@donutops.test" },
-      { role: "ผู้จัดการร้าน", place: "ตลาดต้นตาล", name: "ธีรพงษ์ ทองแท้", email: "sm-kk-02@donutops.test" },
-      { role: "พนักงาน", place: "ตลาดต้นตาล", name: "บุญมี ตันเรือง", email: "cashier-kk-02@donutops.test" },
+      {
+        role: "ผู้จัดการร้าน",
+        place: "เซ็นทรัลขอนแก่น",
+        name: "กานดา ศรีวิชา",
+        email: "sm-kk-01@donutops.test",
+      },
+      {
+        role: "พนักงาน",
+        place: "เซ็นทรัลขอนแก่น",
+        name: "ศิริพร นาเมือง",
+        email: "cashier-kk-01@donutops.test",
+      },
+      {
+        role: "ผู้จัดการร้าน",
+        place: "ตลาดต้นตาล",
+        name: "ธีรพงษ์ ทองแท้",
+        email: "sm-kk-02@donutops.test",
+      },
+      {
+        role: "พนักงาน",
+        place: "ตลาดต้นตาล",
+        name: "บุญมี ตันเรือง",
+        email: "cashier-kk-02@donutops.test",
+      },
     ],
   },
 ];
@@ -82,7 +152,7 @@ export default function LoginPage() {
             </span>
             <div>
               <h1 className="text-lg font-semibold tracking-tight leading-none">
-                DonutOps
+                BranchFlow
               </h1>
               <p className="text-xs text-muted-foreground mt-1">
                 ระบบศูนย์กระจายสินค้าและเครือข่ายสาขา

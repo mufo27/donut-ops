@@ -1,0 +1,14 @@
+name: branchflow-test
+services:
+  postgres:
+    container_name: branchflow-test-pg
+    ports: !override
+      - "127.0.0.1:5433:5432"
+  app:
+    container_name: branchflow-test-app
+    ports: !override
+      - "127.0.0.1:3000:3000"
+  pgadmin:
+    container_name: branchflow-test-pgadmin
+    ports: !override
+      - "127.0.0.1:5050:80"

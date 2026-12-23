@@ -55,7 +55,12 @@ export default function StockPage() {
     "stock.adjust",
   );
   const [adj, setAdj] = useState<any>(null);
-  const [form, setForm] = useState<any>({ lotId: "", mode: "set", value: 0, reason: "" });
+  const [form, setForm] = useState<any>({
+    lotId: "",
+    mode: "set",
+    value: 0,
+    reason: "",
+  });
   const { data: levels, isLoading } = useQuery({
     queryKey: ["stock", outlet],
     queryFn: () => api(`/stock${outlet ? `?outletId=${outlet}` : ""}`),
@@ -73,7 +78,9 @@ export default function StockPage() {
   const { data: adjLots } = useQuery({
     queryKey: ["adj-lots", adj?.outletId, adj?.productId],
     queryFn: () =>
-      api(`/stock/lots?outletId=${adj.outletId}&productId=${adj.productId}&includeZero=1`),
+      api(
+        `/stock/lots?outletId=${adj.outletId}&productId=${adj.productId}&includeZero=1`,
+      ),
     enabled: !!adj,
   });
   const sLevels = useSearch((levels ?? []) as any[]);
@@ -126,7 +133,12 @@ export default function StockPage() {
           <Card>
             <div className="flex items-center justify-between gap-3 border-b px-5 py-3">
               <div className="text-sm font-semibold">ระดับสต๊อกปัจจุบัน</div>
-              <SearchInput value={sLevels.q} onChange={sLevels.setQ} placeholder="ค้นหาสาขา/รายการ…" className="w-52" />
+              <SearchInput
+                value={sLevels.q}
+                onChange={sLevels.setQ}
+                placeholder="ค้นหาสาขา/รายการ…"
+                className="w-52"
+              />
             </div>
             <Table>
               <TableHeader>
@@ -150,6 +162,18 @@ export default function StockPage() {
                       className={`text-right num ${r.low ? "text-destructive font-semibold" : ""}`}
                     >
                       {fmt(r.qty, 2)} {r.unit}
+                      <div className="text-xs text-muted-foreground">
+                        พร้อมขาย {fmt(r.available, 2)} · ใกล้หมดอายุ{" "}
+                        {fmt(r.expiring, 2)}
+                      </div>
+                      {r.expired > 0 && (
+                        <div className="text-xs text-destructive">
+                          หมดอายุ {fmt(r.expired, 2)}
+                        </div>
+                      )}
+                      {r.mismatch && (
+                        <Badge variant="destructive">ยอดรวมไม่ตรงกับล็อต</Badge>
+                      )}
                     </TableCell>
                     <TableCell className="text-right num text-muted-foreground">
                       {r.reorder ?? "—"}
@@ -164,7 +188,12 @@ export default function StockPage() {
                           variant="outline"
                           onClick={() => {
                             setAdj(r);
-                            setForm({ lotId: "", mode: "set", value: 0, reason: "" });
+                            setForm({
+                              lotId: "",
+                              mode: "set",
+                              value: 0,
+                              reason: "",
+                            });
                           }}
                         >
                           ปรับ
@@ -197,14 +226,26 @@ export default function StockPage() {
                   )}
               </TableBody>
             </Table>
-            <Pager page={pgLevels.page} pages={pgLevels.pages} total={pgLevels.total} onPage={pgLevels.setPage} />
+            <Pager
+              page={pgLevels.page}
+              pages={pgLevels.pages}
+              total={pgLevels.total}
+              onPage={pgLevels.setPage}
+            />
           </Card>
         </TabsContent>
         <TabsContent value="lots">
           <Card>
             <div className="flex items-center justify-between gap-3 border-b px-5 py-3">
-              <div className="text-sm font-semibold">ล็อตสินค้า (เรียงหมดอายุเก่าสุดก่อน)</div>
-              <SearchInput value={sLots.q} onChange={sLots.setQ} placeholder="ค้นหารายการ/ล็อต…" className="w-52" />
+              <div className="text-sm font-semibold">
+                ล็อตสินค้า (เรียงหมดอายุเก่าสุดก่อน)
+              </div>
+              <SearchInput
+                value={sLots.q}
+                onChange={sLots.setQ}
+                placeholder="ค้นหารายการ/ล็อต…"
+                className="w-52"
+              />
             </div>
             <Table>
               <TableHeader>
@@ -221,10 +262,16 @@ export default function StockPage() {
               <TableBody>
                 {pgLots.slice.map((l: any) => (
                   <TableRow key={l.id}>
-                    <TableCell className="text-muted-foreground">{l.outlet}</TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {l.outlet}
+                    </TableCell>
                     <TableCell className="font-medium">{l.name}</TableCell>
-                    <TableCell className="font-mono text-xs">{l.lotCode}</TableCell>
-                    <TableCell className="text-muted-foreground">{l.expiryDate}</TableCell>
+                    <TableCell className="font-mono text-xs">
+                      {l.lotCode}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {l.expiryDate}
+                    </TableCell>
                     <TableCell className="text-right">
                       <Badge
                         variant={
@@ -238,7 +285,9 @@ export default function StockPage() {
                         {l.expired ? "หมดอายุแล้ว" : `${l.daysLeft} วัน`}
                       </Badge>
                     </TableCell>
-                    <TableCell className="text-right num">{fmt(l.qty, 0)}</TableCell>
+                    <TableCell className="text-right num">
+                      {fmt(l.qty, 0)}
+                    </TableCell>
                     <TableCell className="text-right num text-muted-foreground">
                       {fmt(l.unitCost, 2)}
                     </TableCell>
@@ -246,28 +295,44 @@ export default function StockPage() {
                 ))}
                 {(lots ?? []).length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={7} className="text-center text-muted-foreground py-8">
+                    <TableCell
+                      colSpan={7}
+                      className="text-center text-muted-foreground py-8"
+                    >
                       ไม่มีล็อต
                     </TableCell>
                   </TableRow>
                 )}
                 {(lots ?? []).length > 0 && sLots.rows.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={7} className="text-center text-muted-foreground py-8">
+                    <TableCell
+                      colSpan={7}
+                      className="text-center text-muted-foreground py-8"
+                    >
                       ไม่พบข้อมูลที่ตรงกับคำว่า “{sLots.q}”
                     </TableCell>
                   </TableRow>
                 )}
               </TableBody>
             </Table>
-            <Pager page={pgLots.page} pages={pgLots.pages} total={pgLots.total} onPage={pgLots.setPage} />
+            <Pager
+              page={pgLots.page}
+              pages={pgLots.pages}
+              total={pgLots.total}
+              onPage={pgLots.setPage}
+            />
           </Card>
         </TabsContent>
         <TabsContent value="moves">
           <Card>
             <div className="flex items-center justify-between gap-3 border-b px-5 py-3">
               <div className="text-sm font-semibold">ประวัติการเคลื่อนไหวสต๊อก</div>
-              <SearchInput value={sMoves.q} onChange={sMoves.setQ} placeholder="ค้นหาสาขา/รายการ/เอกสาร…" className="w-56" />
+              <SearchInput
+                value={sMoves.q}
+                onChange={sMoves.setQ}
+                placeholder="ค้นหาสาขา/รายการ/เอกสาร…"
+                className="w-56"
+              />
             </div>
             <Table>
               <TableHeader>
@@ -319,7 +384,12 @@ export default function StockPage() {
                 )}
               </TableBody>
             </Table>
-            <Pager page={pgMoves.page} pages={pgMoves.pages} total={pgMoves.total} onPage={pgMoves.setPage} />
+            <Pager
+              page={pgMoves.page}
+              pages={pgMoves.pages}
+              total={pgMoves.total}
+              onPage={pgMoves.setPage}
+            />
           </Card>
         </TabsContent>
       </Tabs>
@@ -336,7 +406,11 @@ export default function StockPage() {
                 value={form.lotId}
                 onValueChange={(v) => {
                   const l = (adjLots ?? []).find((x: any) => x.id === v);
-                  setForm({ ...form, lotId: v, value: form.mode === "set" ? (l?.qty ?? 0) : form.value });
+                  setForm({
+                    ...form,
+                    lotId: v,
+                    value: form.mode === "set" ? (l?.qty ?? 0) : form.value,
+                  });
                 }}
               >
                 <SelectTrigger className="mt-1">

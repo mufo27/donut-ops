@@ -1,8 +1,10 @@
 {
-  "name": "donut-ops",
+  "name": "branchflow",
   "version": "2.0.0",
   "private": true,
   "scripts": {
+    "test": "tsx --test tests/unit.test.ts",
+    "test:integration": "node --test tests/integration.test.cjs",
     "dev": "next dev -p 3000",
     "build": "prisma generate && next build",
     "start": "next start -p 3000",

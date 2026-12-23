@@ -3,7 +3,7 @@ import "./globals.css";
 import Providers from "./providers";
 
 export const metadata: Metadata = {
-  title: "DonutOps — ระบบศูนย์กระจายสินค้าและเครือข่ายสาขา",
+  title: "BranchFlow — ระบบศูนย์กระจายสินค้าและเครือข่ายสาขา",
   description: "รับเข้า–กระจายสินค้า · ขายปลีก/ส่ง · แดชบอร์ดตามบทบาท",
 };
 

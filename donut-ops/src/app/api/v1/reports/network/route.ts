@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { handler, ok, requirePerm, num } from "@/lib/api";
-import { cogsMap } from "@/lib/calc";
+import { cogsMap, soldCost } from "@/lib/calc";
 import { outletFilter } from "@/lib/scope";
 
 export const GET = handler(async (req: Request) => {
@@ -33,12 +33,19 @@ export const GET = handler(async (req: Request) => {
     prisma.wasteLog.findMany({
       where: { createdAt: { gte: from, lte: to }, ...ofilter },
     }),
-    prisma.stock.findMany({ where: ofilter }),
+    prisma.stockLot.groupBy({
+      by: ["outletId", "productId"],
+      where: { ...ofilter, expiryDate: { gt: new Date() }, qty: { gt: 0 } },
+      _sum: { qty: true },
+    }),
     prisma.replenishmentRule.findMany({ where: { active: true, ...ofilter } }),
     prisma.stockLot.findMany({
       where: {
         qty: { gt: 0 },
-        expiryDate: { lte: new Date(Date.now() + 7 * 86400000) },
+        expiryDate: {
+          gt: new Date(),
+          lte: new Date(Date.now() + 7 * 86400000),
+        },
         ...ofilter,
       },
       select: { outletId: true },
@@ -67,14 +74,14 @@ export const GET = handler(async (req: Request) => {
     a.orders += 1;
     if (o.orderType === "RETAIL") a.retail += num(o.total);
     else a.wholesale += num(o.total);
-    for (const it of o.items) a.cogs += num(it.qty) * (cogs[it.productId] || 0);
+    for (const it of o.items) a.cogs += soldCost(it, cogs);
   }
   const wasteByOutlet: Record<string, number> = {};
   for (const w of wastes)
     wasteByOutlet[w.outletId] = (wasteByOutlet[w.outletId] || 0) + num(w.cost);
   const stockRisk: Record<string, number> = {};
   const stockMap = new Map(
-    stock.map((s) => [`${s.outletId}:${s.productId}`, num(s.qty)]),
+    stock.map((s) => [`${s.outletId}:${s.productId}`, num(s._sum.qty)]),
   );
   for (const r of rules) {
     const qty = stockMap.get(`${r.outletId}:${r.productId}`) ?? 0;
@@ -135,4 +142,3 @@ export const GET = handler(async (req: Request) => {
 
 // Vercel: route นี้ aggregate ข้อมูลหลายพันแถว ให้มีเวลาสูงสุด 60 วินาที
 export const maxDuration = 60;
-

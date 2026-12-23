@@ -1,0 +1,69 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { refill, lotBalances } from "../src/lib/inventory";
+import { soldCost } from "../src/lib/calc";
+import { pickFefo } from "../src/lib/fefo";
+import { outletFilter } from "../src/lib/scope";
+import type { Prisma } from "@prisma/client";
+
+test("expired inventory cannot satisfy replenishment demand", () => {
+  const balances = lotBalances(
+    [0, 30, 1].map((d, i) => ({
+      outletId: "A",
+      productId: "B",
+      expiryDate: new Date(d * 86400000),
+      qty: [80, 16, 4][i],
+    })),
+    0,
+  );
+  assert.deepEqual(balances.get("A:B"), {
+    available: 20,
+    expired: 80,
+    expiring: 4,
+  });
+  assert.equal(refill(10, 100, 20, 0, 0, 0, 1), 80);
+});
+test("forecast respects incoming quantity, safety and pack size", () => {
+  assert.equal(refill(5, 40, 3, 4, 5, 3, 6), 18);
+  assert.equal(refill(5, 40, 3, 40, 5, 3, 6), 0);
+  assert.equal(refill(5, 40, 3, 0, 100, 3, 6), 37);
+});
+test("historical lot costs and legacy fallback", () => {
+  const item = {
+    qty: 3,
+    productId: "a",
+    lotAllocations: [
+      { qty: 1, unitCost: 2 },
+      { qty: 2, unitCost: 3 },
+    ],
+  };
+  assert.equal(soldCost(item, { a: 10 }), 8);
+  assert.equal(soldCost({ ...item, lotAllocations: null }, { a: 10 }), 30);
+});
+test("restricted users cannot select another outlet", () => {
+  const user = { outletId: "a", scopeOutlets: ["a"], permissions: [] };
+  assert.throws(() => outletFilter(user, "b"), { status: 403 });
+  assert.deepEqual(outletFilter(user), { outletId: { in: ["a"] } });
+});
+test("FEFO skips expired stock and splits eligible lots", async () => {
+  const db = {
+    stockLot: {
+      findMany: async () =>
+        [-1, 1, 2].map((d) => ({
+          id: String(d),
+          expiryDate: new Date(Date.now() + d * 86400000),
+          qty: 4,
+          unitCost: 5,
+        })),
+    },
+  } as unknown as Prisma.TransactionClient;
+  const key = { outletId: "a", productId: "b" };
+  assert.deepEqual(
+    (await pickFefo(db, key, 5)).map((a) => [a.lotId, a.qty]),
+    [
+      ["1", 4],
+      ["2", 1],
+    ],
+  );
+  await assert.rejects(pickFefo(db, key, 9), { code: "LOT_EXPIRED" });
+});

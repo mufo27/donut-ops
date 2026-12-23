@@ -210,6 +210,9 @@ model User {
 
 // ===== Franchise / Outlet =====
 model Franchisee {
+  royaltyPct Decimal @default(0) @db.Decimal(5,2)
+  contractEnd DateTime?
+  creditLimit Decimal @default(0) @db.Decimal(14,2)
   id       String   @id @default(cuid())
   name     String
   contact  String?
@@ -514,6 +517,10 @@ model Customer {
 }
 
 model SaleOrder {
+  shiftId String?
+  shift CashShift? @relation(fields: [shiftId], references: [id])
+  requestId String? @unique
+  @@index([shiftId])
   id            String        @id @default(cuid())
   code          String        @unique
   outletId      String
@@ -661,4 +668,34 @@ model ImportJob {
   errors    Json?
   userId    String
   createdAt DateTime     @default(now())
+}
+model DocumentCounter {
+  prefix String @id
+  value Int
+}
+
+model CashShift {
+  id String @id @default(cuid())
+  outletId String
+  cashierId String
+  openKey String? @unique
+  opening Decimal @db.Decimal(14,2)
+  openedAt DateTime @default(now())
+  closedAt DateTime?
+  counted Decimal? @db.Decimal(14,2)
+  expected Decimal? @db.Decimal(14,2)
+  approvedBy String?
+  approvedAt DateTime?
+  entries CashEntry[]
+  orders SaleOrder[]
+  @@index([outletId, openedAt])
+}
+
+model CashEntry {
+  id String @id @default(cuid())
+  shiftId String
+  shift CashShift @relation(fields: [shiftId], references: [id])
+  amount Decimal @db.Decimal(14,2)
+  note String
+  createdAt DateTime @default(now())
 }

@@ -323,7 +323,7 @@ export default function AppShell({
           <span className="grid h-8 w-8 place-items-center rounded-lg bg-primary text-primary-foreground">
             <Store className="h-5 w-5" />
           </span>
-          <span className="font-semibold tracking-tight">DonutOps</span>
+          <span className="font-semibold tracking-tight">BranchFlow</span>
         </div>
         {canSwitch ? (
           <DropdownMenu>
@@ -398,7 +398,7 @@ export default function AppShell({
             </span>
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[13px] font-medium leading-tight">
-                {curOutlet?.name ?? "เดย์ลี่ โดนัท"}
+                {curOutlet?.name ?? "BranchFlow"}
               </span>
               <span className="block truncate text-[11px] text-muted-foreground">
                 สาขาของคุณ
@@ -518,7 +518,7 @@ export default function AppShell({
             <Menu />
           </Button>
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <span>DonutOps</span>
+            <span>BranchFlow</span>
             <ChevronDown className="h-3.5 w-3.5 -rotate-90" />
             <span className="font-medium text-foreground">
               {curOutlet?.name ?? "ทุกสาขา"}

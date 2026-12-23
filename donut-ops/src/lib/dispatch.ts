@@ -16,6 +16,12 @@ export async function dispatchOrder(
   },
   userId: string,
 ) {
+  const claimed = await tx.dispatchOrder.updateMany({
+    where: { id: doRec.id, status: "DRAFT" },
+    data: { status: "DISPATCHED" },
+  });
+  if (!claimed.count)
+    throw new ApiError("IDEMPOTENT_CONFLICT", "สถานะใบส่งเปลี่ยนแล้ว", 409);
   for (const it of doRec.items) {
     const allocations = await consumeFefo(
       tx,
@@ -36,7 +42,11 @@ export async function dispatchOrder(
   }
   await tx.dispatchOrder.update({
     where: { id: doRec.id },
-    data: { status: "DISPATCHED", dispatchedAt: new Date(), dispatchedBy: userId },
+    data: {
+      status: "DISPATCHED",
+      dispatchedAt: new Date(),
+      dispatchedBy: userId,
+    },
   });
 }
 
@@ -59,12 +69,22 @@ export async function receiveOrder(
   },
   userId: string,
 ) {
+  const claimed = await tx.dispatchOrder.updateMany({
+    where: { id: doRec.id, status: "DISPATCHED" },
+    data: { status: "RECEIVED" },
+  });
+  if (!claimed.count)
+    throw new ApiError("IDEMPOTENT_CONFLICT", "สถานะใบส่งเปลี่ยนแล้ว", 409);
   const variance: { productId: string; diff: number }[] = [];
   for (const it of doRec.items) {
     const recv = num(it.qtyReceived);
     const sent = num(it.qty);
     if (recv < 0 || recv > sent + 0.0001)
-      throw new ApiError("VALIDATION", "จำนวนรับจริงต้องอยู่ระหว่าง 0 ถึงจำนวนส่ง", 422);
+      throw new ApiError(
+        "VALIDATION",
+        "จำนวนรับจริงต้องอยู่ระหว่าง 0 ถึงจำนวนส่ง",
+        422,
+      );
     const allocations: LotAllocation[] = Array.isArray(it.lotAllocations)
       ? it.lotAllocations
       : [];

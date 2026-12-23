@@ -101,7 +101,10 @@ export default function MasterPage() {
                       { value: "KIOSK", label: "คีออส" },
                       { value: "SHOP", label: "ร้าน" },
                       { value: "EXTRA", label: "EXTRA" },
-                      { value: "DISTRIBUTION_CENTER", label: "ศูนย์กระจายสินค้า (DC)" },
+                      {
+                        value: "DISTRIBUTION_CENTER",
+                        label: "ศูนย์กระจายสินค้า (DC)",
+                      },
                     ],
                     required: true,
                   },
@@ -131,6 +134,15 @@ export default function MasterPage() {
                   { header: "จังหวัด", cell: (r) => r.province ?? "—" },
                   { header: "โทร", cell: (r) => r.phone ?? "—" },
                   { header: "จำนวนสาขา", cell: (r) => r.outlets?.length ?? 0 },
+                  { header: "ค่าสิทธิ์", cell: (r) => r.royaltyPct + "%" },
+                  {
+                    header: "วงเงิน (บาท)",
+                    cell: (r) => Number(r.creditLimit).toLocaleString("th-TH"),
+                  },
+                  {
+                    header: "สิ้นสุดสัญญา",
+                    cell: (r) => r.contractEnd?.slice(0, 10) ?? "—",
+                  },
                 ]}
                 fields={[
                   { name: "name", label: "ชื่อ", required: true },
@@ -138,6 +150,17 @@ export default function MasterPage() {
                   { name: "phone", label: "เบอร์โทร" },
                   { name: "email", label: "อีเมล" },
                   { name: "province", label: "จังหวัด" },
+                  {
+                    name: "royaltyPct",
+                    label: "ค่าสิทธิ์ (% ของยอดขายสุทธิ)",
+                    type: "number",
+                  },
+                  {
+                    name: "creditLimit",
+                    label: "วงเงินเครดิต (บาท)",
+                    type: "number",
+                  },
+                  { name: "contractEnd", label: "วันสิ้นสุดสัญญา", type: "date" },
                 ]}
               />
             </TabsContent>
