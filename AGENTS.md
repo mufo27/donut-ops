@@ -24,6 +24,7 @@ donut-ops/                         # Root ของแอป (รันคำส
 │   ├── schema.prisma              # Schema v3 (StockLot, DeliveryTrip, ReplenishmentRule, CashShift ฯลฯ)
 │   ├── seed.ts                    # Seed ข้อมูลตัวอย่าง (ล้างข้อมูลเดิม — ห้ามรันกับฐานจริง)
 │   ├── portfolio.cjs              # สคริปต์ข้อมูลโหมดสาธิต
+│   ├── sync-rbac.ts               # ซิงก์ Permission/RolePermission ให้ตรง rbac.ts (ปลอดภัย ไม่ลบข้อมูล)
 │   └── upgrade-branchflow.sql     # สคริปต์อัปเกรดฐาน v3 เดิมเท่านั้น
 ├── docs/
 │   ├── operations.md              # การแยก env, backup/restore, checklist ก่อนเปิดระบบ
@@ -87,6 +88,7 @@ donut-ops/                         # Root ของแอป (รันคำส
 | Sync schema (ฐาน dev/test เท่านั้น) | `npm run db:push` |
 | Generate Prisma Client | `npm run db:generate` |
 | Seed (ล้างข้อมูลเดิม — เฉพาะฐานทดสอบ/demo) | `npm run db:seed` |
+| ซิงก์สิทธิ์ RBAC (ปลอดภัย ไม่ลบข้อมูล) | `npx tsx prisma/sync-rbac.ts` |
 | Docker Compose (pg + redis + app + pgAdmin4) | `npm run docker:up` / `docker:down` / `docker:logs` / `docker:ps` |
 
 **การทดสอบ integration:** ต้องตั้ง `DATABASE_URL` ชี้ที่ `127.0.0.1:5432/branchflow_test` (ดูลำดับใน `.github/workflows/branchflow.yml`) เซิร์ฟเวอร์ทดสอบรันที่พอร์ต `33147` และเขียนข้อมูลจริงลงฐานทดสอบ
@@ -96,14 +98,14 @@ donut-ops/                         # Root ของแอป (รันคำส
 ### RBAC 7 บทบาท (`src/lib/rbac.ts`, `src/lib/auth.ts`, `src/app/api/v1/roles`)
 `HQ_ADMIN`, `EXECUTIVE`, `NETWORK_MANAGER`, `DC_STAFF`, `STORE_MANAGER`, `CASHIER`, `ACCOUNTANT`
 - `GLOBAL_ROLES = ["HQ_ADMIN", "EXECUTIVE", "ACCOUNTANT"]` (`scopeOutlets === null`)
-- **แหล่งความจริงของสิทธิ์ใน runtime:** `auth.ts` โหลดสิทธิ์จากตาราง `RolePermission` ใน DB (จะ fallback ไป `permissionsForRole()` ใน `rbac.ts` เฉพาะเมื่อบทบาทนั้นยังไม่มีแถวใน `RolePermission`) → **หากเพิ่ม/เปลี่ยนสิทธิ์ใน `rbac.ts` ต้องซิงก์ตาราง `Permission` และ `RolePermission` ใน DB ด้วย** (ห้ามรัน `db:seed` ทับฐานจริง)
+- **แหล่งความจริงของสิทธิ์ใน runtime:** `auth.ts` โหลดสิทธิ์จากตาราง `RolePermission` ใน DB (จะ fallback ไป `permissionsForRole()` ใน `rbac.ts` เฉพาะเมื่อบทบาทนั้นยังไม่มีแถวใน `RolePermission`) → **หากเพิ่ม/เปลี่ยนสิทธิ์ใน `rbac.ts` ต้องรัน `npx tsx prisma/sync-rbac.ts` ซิงก์ตาราง `Permission` และ `RolePermission` ใน DB ด้วย** (ห้ามรัน `db:seed` ทับฐานจริง)
 - บทบาทที่มี scope สาขาจะถูกจำกัดที่ backend ทุก endpoint ผ่าน `outletFilter()` / `assertScope()` ใน `src/lib/scope.ts` — ข้ามสาขาต้องคืน `403 OUT_OF_SCOPE`
 - **สิทธิ์และแยกหน้าที่สำคัญ:**
   - `HQ_ADMIN`: แยกหน้าที่เด็ดขาด — คงเฉพาะ `master.*`, `franchise.*`, `user.*`, `audit.read`, `notification.read`, `admin.view` (ดูแลข้อมูลหลัก, นำเข้า, บัญชีผู้ใช้ `/settings`, บทบาทและสิทธิ์ `/roles`, `/audit`, `/api-docs`) ไม่ถือสิทธิ์ปฏิบัติการหน้าร้าน/คลัง/บัญชี
   - `EXECUTIVE`: ดูภาพรวมผู้บริหาร (`/executive/*`, `executive.read`, `finance.read`, `cost.read`) และอนุมัติ PO ของ DC ที่ไม่มีเขต (`purchase.read`, `purchase.approve`, ห้ามอนุมัติงานตนเอง)
   - `NETWORK_MANAGER`: อนุมัติ PO ในเขตที่ตรงกัน, ติดตามเครือข่ายในเขต, อ่าน `audit-logs` เฉพาะสาขาในเขต
   - `DC_STAFF`: ผูกกับ DC ประจำ, สร้าง/รับ PO, สร้าง/ส่ง DO และรอบส่ง (`trip`), พิจารณา `StockRequest` (ไม่ขาย)
-  - `STORE_MANAGER` / `CASHIER`: ขายปลีกต้องมี `CashShift` เปิดอยู่ (`POST /api/v1/shifts`); ต้องมีสิทธิ์ `shift.read` เพื่อเรียก `GET /api/v1/shifts`; `CASHIER` เห็นและ VOID เฉพาะบิลตนเองในกะเปิด (ห้ามเห็นต้นทุน/ขายส่ง/กะผู้อื่น) และมีหน้า **ภาพรวมกะ (`/`)** แยกจากหน้า **ขาย / POS (`/pos`)**; `STORE_MANAGER` ดูทั้งร้านและ VOID ได้เฉพาะกะเปิด
+  - `STORE_MANAGER` / `CASHIER`: ทั้ง **ขายปลีก (`RETAIL`, `/pos`)** และ **ขายส่ง (`WHOLESALE`, `/wholesale`)** ต้องมี `CashShift` เปิดอยู่ (`POST /api/v1/shifts`, ผูก `shiftId` และเรียก `lockShift()`); ต้องมีสิทธิ์ `shift.read` เพื่อเรียก `GET /api/v1/shifts`; `CASHIER` มีสิทธิ์ `wholesale.read` / `wholesale.write`, เห็นและ VOID บิลขายปลีกเฉพาะตนเองในกะเปิด (ห้ามเห็นต้นทุน/กะผู้อื่น) และมีหน้า **ภาพรวมกะ (`/`)** แยกจากหน้า **ขายปลีก (`/pos`)** กับ **ขายส่ง (`/wholesale`)**; ใน `GET /api/v1/sales` หากเป็น `CASHIER` + `orderType=WHOLESALE` จะกรองเฉพาะ `cashierId` (ไม่บังคับกะเปิดเพื่อให้ดูประวัติขายส่งได้); `STORE_MANAGER` ดูทั้งร้านและ VOID ได้เฉพาะกะเปิด
   - `ACCOUNTANT`: อ่านอย่างเดียวสำหรับ `sales.read` (`/sales`), `waste.read` (`/waste`), `shift.read` (`/shifts`), `finance.read`, `cost.read`, `report.export` และจัดการ `expenses` (`/expenses`)
 
 ### Inventory & Lot Invariants (`src/lib/stock.ts`, `src/lib/fefo.ts`)
@@ -119,7 +121,7 @@ donut-ops/                         # Root ของแอป (รันคำส
 - Response format: สำเร็จ `{ data }`, ผิดพลาด `{ error: { code, message } }`
 - Error mapping ใน `handler`: `ApiError` → status ตามที่ระบุ, `ZodError` → `400 VALIDATION`, Prisma `P2002` → `409 DUPLICATE`, `P2025` → `404 NOT_FOUND`, `P2003` → `400 FK`, อื่นๆ → `500 INTERNAL` พร้อม `errorEvent().id`
 - **Caching:** Endpoint รายงานหลัก (`reports/executive`, `reports/network`, `reports/sales-trend`, `reports/summary`) ใช้ `buildCacheKey()` + `getOrSetCache()` + `okCached()` จาก `@/lib/cache` รองรับ Upstash REST หรือ `REDIS_URL` (`ioredis`) แบบ fail-open (หาก Redis ล่มหรือไม่ได้ตั้งค่าจะคืน `BYPASS` และดึงจาก DB ปกติ)
-- **ขายปลีก (`POST /api/v1/sales` แบบ `RETAIL`):** ต้องส่ง `shiftId`, `expectedTotal` (จาก `/promotions/preview`) และ `requestId` (UUID สำหรับ idempotency) — ถ้าราคาเปลี่ยนคืน `409 PRICE_CHANGED`
+- **ขายปลีก / ขายส่ง (`POST /api/v1/sales`):** ทั้ง `RETAIL` และ `WHOLESALE` ต้องมี `CashShift` เปิดอยู่และผูก `shiftId` (`409 SHIFT_REQUIRED` / `SHIFT_CHANGED`); `RETAIL` ต้องส่ง `shiftId`, `expectedTotal` (จาก `/promotions/preview`) และ `requestId` (UUID สำหรับ idempotency) — ถ้าราคาเปลี่ยนคืน `409 PRICE_CHANGED`; หน้า `/wholesale` ใช้ layout/UX แบบเดียวกับ `/pos` (`CashPanel`, ค้นหา, สแกนบาร์โค้ด, หมวดหมู่, กริดสินค้า, พักบิล, เงินทอน, confirm dialog) ต่างที่บังคับเลือกลูกค้า, ใช้ `wholesalePrice` (ไม่คำนวณโปรโมชัน) และพิมพ์จำนวนตัวเลขในตะกร้าได้ตรงๆ (บทบาทอ่านอย่างเดียวเห็นตารางประวัติเต็มหน้า)
 - **เหตุผลบังคับ:** ยกเลิกบิล, ปรับสต๊อก, บันทึกของเสีย ต้องมี `reason`; รายจ่ายต้องมี `note`
 - **ข้อกำหนดวันที่/เวลา:** ช่วงวันที่แดชบอร์ดเริ่มเที่ยงคืนไทย; สินค้าใกล้หมดอายุ = ยังขายได้และเหลือ ≤ 120 ชั่วโมง (5 วัน)
 
@@ -129,7 +131,7 @@ donut-ops/                         # Root ของแอป (รันคำส
 - **Imports:** ใช้ alias `@/` สำหรับไฟล์ใน `src/`
 - **Numeric / Decimal:** แปลง Prisma `Decimal` ด้วย `num()` จาก `@/lib/api`
 - **ภาษา UI & ข้อความ Error:** ใช้ภาษาไทยที่กระชับ ชัดเจน ไม่มี CJK/เวียดนาม/อิโมจิหลุดใน `src/` และ `prisma/`
-- **Navigation (`src/lib/navigation.ts`):** ใช้ allowlist `roles` + `perm` + `names` (ชื่อเมนูตามบทบาท) และปรับการแสดงผลสำหรับ `ACCOUNTANT` ตาม `ViewKind` (`all` / `dc` / `region` / `store`)
+- **Navigation (`src/lib/navigation.ts`):** ใช้ allowlist `roles` + `perm` + `names` (ชื่อเมนูตามบทบาท), เมนู `/pos` ใช้ชื่อ **`ขายปลีก`** และวาง `/wholesale` (**`ขายส่ง`**) ต่อท้ายสำหรับ `STORE_MANAGER` และ `CASHIER`, และปรับการแสดงผลสำหรับ `ACCOUNTANT` ตาม `ViewKind` (`all` / `dc` / `region` / `store`)
 
 ## 6. ข้อควรระวังและขอบเขตที่ห้ามแก้ไขโดยไม่ยืนยัน
 
