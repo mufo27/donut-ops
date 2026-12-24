@@ -21,7 +21,7 @@
 | /               | ANDSCB | A ดู admin/console ส่วนรายงาน reports/summary, network, sales-trend, expiring ใช้ AENDSB (ทุกคนยกเว้น C)                                                        |
 | /executive      | AE     | reports/executive เฉพาะ AE ปุ่มส่งออกตรวจ report.export                                                                                                       |
 | /pos            | ASC    | sales อ่าน ANSC ขายและ void ASC, promotions/preview ANSC, shifts อ่านและเขียน ASC อนุมัติกะผู้อื่น AS กะปิดห้าม void                                                   |
-| /wholesale      | ASB    | sales แบบ WHOLESALE และ customers อ่าน ANSB เขียน AS เขตไม่มีเมนู                                                                                               |
+| /wholesale      | ACSB   | sales แบบ WHOLESALE และ customers อ่าน ACNSB เขียน ACS เขตไม่มีเมนู                                                                                            |
 | /receiving      | ANDB   | purchase-orders อ่าน ANDB สร้างและยกเลิก AD อนุมัติ AN รับล็อต AD                                                                                                  |
 | /stock-requests | ANDS   | อ่าน SR ทั้งต้นทางหรือปลายทาง ใช้ stockrequest.write ร่วม ADS สร้างและยกเลิกตรวจร้าน ปฏิเสธและแปลงเป็น DO ตรวจ hub ปุ่มพิจารณาใช้บทบาท AD                                  |
 | /dispatch       | ANDSC  | สร้างและส่ง AND รับ ASC ตรวจปลายทาง ต้องเปลี่ยนชื่อเมนูร้านเป็นตรวจรับ                                                                                                 |

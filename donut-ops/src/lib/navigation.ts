@@ -135,7 +135,7 @@ const NAV: NavItem[] = [
     perm: "wholesale.read",
     section: "ปฏิบัติการ",
     ops: true,
-    roles: ["NETWORK_MANAGER", "STORE_MANAGER", "ACCOUNTANT"],
+    roles: ["NETWORK_MANAGER", "STORE_MANAGER", "CASHIER", "ACCOUNTANT"],
   },
   {
     key: "/sales",

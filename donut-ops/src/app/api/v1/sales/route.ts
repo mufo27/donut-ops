@@ -187,7 +187,7 @@ export const GET = handler(async (req: Request) => {
   if (!user.permissions.includes("wholesale.read")) where.orderType = "RETAIL";
   if (user.roleName === "CASHIER") {
     where.cashierId = user.id;
-    where.shift = { closedAt: null };
+    if (orderType !== "WHOLESALE") where.shift = { closedAt: null };
   }
   const rows = await prisma.saleOrder.findMany({
     where,
