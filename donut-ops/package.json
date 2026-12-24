@@ -14,10 +14,10 @@
     "db:push": "prisma db push",
     "db:generate": "prisma generate",
     "db:seed": "tsx prisma/seed.ts",
-    "docker:up": "docker compose -f docker-compose.yml -f compose.test.yaml up -d --build",
-    "docker:down": "docker compose -f docker-compose.yml -f compose.test.yaml down",
-    "docker:logs": "docker compose -f docker-compose.yml -f compose.test.yaml logs -f",
-    "docker:ps": "docker compose -f docker-compose.yml -f compose.test.yaml ps"
+    "docker:up": "docker compose up -d --build",
+    "docker:down": "docker compose down",
+    "docker:logs": "docker compose logs -f",
+    "docker:ps": "docker compose ps"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
