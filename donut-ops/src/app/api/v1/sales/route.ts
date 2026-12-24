@@ -55,16 +55,18 @@ export const POST = handler(async (req: Request) => {
   )
     throw new ApiError("CONFIRM_REQUIRED", "กรุณายืนยันยอดและกะก่อนขาย", 422);
   const result = await prisma.$transaction(async (tx) => {
-    const shift = isWholesale
-      ? null
-      : await tx.cashShift.findUnique({
-          where: { openKey: body.outletId + ":" + user.id },
-        });
-    if (!isWholesale && !shift)
-      throw new ApiError("SHIFT_REQUIRED", "กรุณาเปิดกะก่อนขายหน้าร้าน", 409);
-    if (body.shiftId && shift?.id !== body.shiftId)
+    const shift = await tx.cashShift.findUnique({
+      where: { openKey: body.outletId + ":" + user.id },
+    });
+    if (!shift)
+      throw new ApiError(
+        "SHIFT_REQUIRED",
+        isWholesale ? "กรุณาเปิดกะก่อนขายส่ง" : "กรุณาเปิดกะก่อนขายหน้าร้าน",
+        409,
+      );
+    if (body.shiftId && shift.id !== body.shiftId)
       throw new ApiError("SHIFT_CHANGED", "กะเปลี่ยนแล้ว กรุณาตรวจสอบใหม่", 409);
-    if (shift) await lockShift(tx, shift.id);
+    await lockShift(tx, shift.id);
 
     const products = await tx.product.findMany({
       where: { id: { in: body.items.map((i) => i.productId) } },

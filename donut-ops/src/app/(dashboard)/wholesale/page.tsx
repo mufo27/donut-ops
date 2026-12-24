@@ -1,5 +1,6 @@
 "use client";
 import { PageHeader } from "@/components/PageHeader";
+import { CashPanel } from "@/components/CashPanel";
 import { useMemo, useRef, useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -140,6 +141,11 @@ export default function WholesalePage() {
     queryFn: () => api(`/stock${outlet ? `?outletId=${outlet}` : ""}`),
     enabled: canWrite && !!outlet,
   });
+  const { data: shift } = useQuery({
+    queryKey: ["shifts", outlet],
+    queryFn: () => api("/shifts?outletId=" + encodeURIComponent(outlet!)),
+    enabled: canWrite && !!outlet,
+  });
 
   const wsParams = scopeParams(viewScope);
   wsParams.set("orderType", "WHOLESALE");
@@ -210,6 +216,7 @@ export default function WholesalePage() {
 
   const canSubmit =
     !!outlet &&
+    !!shift?.active &&
     !!customerId &&
     cartItems.length > 0 &&
     !hasShortage &&
@@ -217,6 +224,7 @@ export default function WholesalePage() {
 
   const requestKey = JSON.stringify([
     outlet,
+    shift?.active?.id,
     customerId,
     paymentMethod,
     cartItems.map((c) => [c.product.id, c.qty]),
@@ -241,6 +249,7 @@ export default function WholesalePage() {
         body: JSON.stringify({
           outletId: outlet,
           orderType: "WHOLESALE",
+          shiftId: shift?.active?.id,
           customerId,
           paymentMethod,
           requestId: requests.current.get(requestKey),
@@ -257,10 +266,14 @@ export default function WholesalePage() {
       setCart(() => ({}));
       if (outlet) setCash((prev) => ({ ...prev, [outlet]: "" }));
       qc.invalidateQueries({ queryKey: ["sales-ws"] });
+      qc.invalidateQueries({ queryKey: ["shifts"] });
       qc.invalidateQueries({ queryKey: ["stock"] });
       qc.invalidateQueries({ queryKey: ["summary"] });
     },
-    onError: (e: any) => toast.error(e.message),
+    onError: (e: any) => {
+      toast.error(e.message);
+      void qc.invalidateQueries({ queryKey: ["shifts"] });
+    },
   });
 
   const addToCart = (p: any) => {
@@ -594,6 +607,22 @@ export default function WholesalePage() {
             </Card>
           ) : (
             <div className="grid lg:grid-cols-12 gap-4">
+              <CashPanel
+                key={outlet}
+                outletId={outlet}
+                data={shift}
+                extraActions={
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setTab("history")}
+                  >
+                    <ClipboardList className="h-4 w-4 mr-1.5" />
+                    ประวัติบิล
+                  </Button>
+                }
+              />
               {/* ซ้าย: ค้นหา สแกนบาร์โค้ด หมวดหมู่ และกริดสินค้า (เหมือน /pos) */}
               <Card className="lg:col-span-8">
                 <div className="border-b px-4 py-3 space-y-2.5">
@@ -1048,11 +1077,13 @@ export default function WholesalePage() {
                       if (ok) create.mutate(requestKey);
                     }}
                   >
-                    {!customerId
-                      ? "เลือกลูกค้าก่อนบันทึก"
-                      : create.isPending
-                        ? "กำลังบันทึก…"
-                        : "บันทึกขายส่ง"}
+                    {!shift?.active
+                      ? "เปิดกะก่อนบันทึกขายส่ง"
+                      : !customerId
+                        ? "เลือกลูกค้าก่อนบันทึก"
+                        : create.isPending
+                          ? "กำลังบันทึก…"
+                          : "บันทึกขายส่ง"}
                   </Button>
                 </CardContent>
               </Card>
