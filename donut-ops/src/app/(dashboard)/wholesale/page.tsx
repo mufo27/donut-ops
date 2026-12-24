@@ -959,14 +959,8 @@ export default function WholesalePage() {
                     </p>
                   )}
 
-                  <div className="rounded-xl bg-muted/60 p-3 space-y-1.5 text-sm">
-                    <div className="flex justify-between text-muted-foreground">
-                      <span>จำนวนรวม</span>
-                      <span className="num">
-                        {fmt(cartItems.length)} SKU · {fmt(itemCount)} ชิ้น
-                      </span>
-                    </div>
-                    <div className="flex justify-between items-baseline font-semibold pt-1 border-t">
+                  <div className="rounded-xl bg-muted/60 p-3 text-sm">
+                    <div className="flex justify-between items-baseline font-semibold">
                       <span>ยอดสุทธิ (ราคาส่ง)</span>
                       <span className="num text-xl text-primary">
                         {bath(total)}
