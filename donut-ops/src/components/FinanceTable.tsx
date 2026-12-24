@@ -19,21 +19,12 @@ export function FinanceTable({ period }: { period: string }) {
     queryKey: ["finance", period],
     queryFn: () => api<any[]>("/reports/finance" + period),
   });
-  const mineQuery = useQuery({
-    queryKey: ["outlets-mine"],
-    queryFn: () => api<{ global: boolean; outlets: any[] }>("/outlets/mine"),
-  });
   const state = useQueryStatus([query]);
   if (state.blocked) return state.notice;
 
-  const dcNames = new Set(
-    (mineQuery.data?.outlets ?? [])
-      .filter((o: any) => o.type === "DISTRIBUTION_CENTER")
-      .map((o: any) => o.name),
-  );
   const allRows = (query.data ?? []) as any[];
-  const storeRows = allRows.filter((r) => !dcNames.has(r.name));
-  const dcRows = allRows.filter((r) => dcNames.has(r.name));
+  const storeRows = allRows.filter((r) => r.type !== "DISTRIBUTION_CENTER");
+  const dcRows = allRows.filter((r) => r.type === "DISTRIBUTION_CENTER");
 
   return (
     <div className="space-y-4">
@@ -56,7 +47,11 @@ export function FinanceTable({ period }: { period: string }) {
                 <TableRow key={i}>
                   {Object.keys(financeColumns).map((k) => (
                     <TableCell className="whitespace-nowrap" key={k}>
-                      {k === "name" ? r[k] : r[k] === null ? "—" : bath(r[k])}
+                      {k === "name"
+                        ? r[k] + (r.active ? "" : " (ปิด)")
+                        : r[k] === null
+                          ? "—"
+                          : bath(r[k])}
                     </TableCell>
                   ))}
                 </TableRow>
@@ -95,6 +90,7 @@ export function FinanceTable({ period }: { period: string }) {
                 <TableRow key={i}>
                   <TableCell className="font-medium whitespace-nowrap">
                     {r.name}
+                    {!r.active && " (ปิด)"}
                   </TableCell>
                   <TableCell className="text-right num whitespace-nowrap">
                     {bath(r.waste)}

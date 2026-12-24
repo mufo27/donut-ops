@@ -1,7 +1,27 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { num, ApiError } from "@/lib/api";
 import { dispatchOrder } from "@/lib/dispatch";
 import { notifyDispatched } from "@/lib/notify";
+
+export async function attachDrafts(
+  tx: Prisma.TransactionClient,
+  tripId: string,
+  dcId: string,
+  ids: string[],
+) {
+  if (!ids.length) return;
+  const result = await tx.dispatchOrder.updateMany({
+    where: { id: { in: ids }, tripId: null, status: "DRAFT", fromHubId: dcId },
+    data: { tripId },
+  });
+  if (result.count !== ids.length)
+    throw new ApiError(
+      "IDEMPOTENT_CONFLICT",
+      "ใบส่งเปลี่ยนสถานะหรือถูกผูกกับรอบอื่นแล้ว",
+      409,
+    );
+}
 
 // ออกรอบส่ง: ส่ง DO(DRAFT) ทุกรอบใน transaction เดียว — ใบใดสต๊อกไม่พอ ทั้งรอบไม่ออก
 export async function departTrip(tripId: string, userId: string) {
@@ -57,6 +77,15 @@ export async function departTrip(tripId: string, userId: string) {
     });
     if (!claimed.count)
       throw new ApiError("IDEMPOTENT_CONFLICT", "รอบส่งถูกดำเนินการแล้ว", 409);
+    const current = await tx.dispatchOrder.count({
+      where: { tripId, status: "DRAFT" },
+    });
+    if (current !== drafts.length)
+      throw new ApiError(
+        "IDEMPOTENT_CONFLICT",
+        "รายการใบส่งเปลี่ยนแล้ว กรุณาโหลดใหม่",
+        409,
+      );
     for (const d of drafts) {
       await dispatchOrder(tx, d, userId);
     }

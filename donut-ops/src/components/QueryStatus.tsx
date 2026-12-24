@@ -19,7 +19,7 @@ export function useQueryStatus(queries: UseQueryResult<unknown, unknown>[]) {
   );
   const offline = !online || queries.some((q) => q.isPaused);
   const failed = queries.filter((q) => q.isError);
-  const loading = queries.some((q) => q.isPending);
+  const loading = queries.some((q) => q.isLoading);
   const refreshing = queries.some((q) => q.isFetching);
   const blocked = offline || failed.length > 0 || loading;
   const message = offline
@@ -51,4 +51,27 @@ export function useQueryStatus(queries: UseQueryResult<unknown, unknown>[]) {
     </div>
   ) : null;
   return { notice, blocked, refreshing };
+}
+
+export function queryFailure(
+  results: Pick<UseQueryResult, "refetch" | "isError" | "fetchStatus">[],
+) {
+  const queries = results.filter(
+    (q) => q.isError && q.fetchStatus !== "paused",
+  );
+  if (!queries.length) return null;
+  return (
+    <div role="alert" className="flex flex-wrap items-center gap-3 p-4 text-sm">
+      โหลดข้อมูลไม่สำเร็จ
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => {
+          for (const query of queries) void query.refetch();
+        }}
+      >
+        ลองใหม่
+      </Button>
+    </div>
+  );
 }

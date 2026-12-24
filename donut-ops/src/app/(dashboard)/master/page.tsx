@@ -1,4 +1,5 @@
 "use client";
+import { queryFailure } from "@/components/QueryStatus";
 import { PageHeader } from "@/components/PageHeader";
 import { useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -13,28 +14,32 @@ import { bath } from "@/lib/utils";
 
 export default function MasterPage() {
   const { data: session } = useSession();
-  const perms = (session?.user as any)?.permissions ?? [];
+  const perms = session?.user.permissions ?? [];
   const canWrite = perms.includes("master.write");
   const canDelete = perms.includes("master.delete");
   const canFranchiseWrite = perms.includes("franchise.write");
   const canFranchise = perms.includes("franchise.read");
-  const { data: units } = useQuery({
+  const unitsQueryState = useQuery({
     queryKey: ["units"],
     queryFn: () => api("/units"),
   });
-  const { data: cats } = useQuery({
+  const { data: units } = unitsQueryState;
+  const catsQueryState = useQuery({
     queryKey: ["categories"],
     queryFn: () => api("/categories"),
   });
-  const { data: franchises } = useQuery({
+  const { data: cats } = catsQueryState;
+  const franchisesQueryState = useQuery({
     queryKey: ["franchisees"],
     enabled: canFranchise,
     queryFn: () => api("/franchisees"),
   });
-  const { data: hubs } = useQuery({
+  const { data: franchises } = franchisesQueryState;
+  const hubsQueryState = useQuery({
     queryKey: ["hubs"],
     queryFn: () => api("/outlets/hubs"),
   });
+  const { data: hubs } = hubsQueryState;
   const catOpts = (cats ?? []).map((c: any) => ({
     value: c.id,
     label: c.name,
@@ -48,6 +53,13 @@ export default function MasterPage() {
     label: h.name,
   }));
 
+  const failure = queryFailure([
+    unitsQueryState,
+    catsQueryState,
+    franchisesQueryState,
+    hubsQueryState,
+  ]);
+  if (failure) return failure;
   return (
     <div className="space-y-5">
       <div>
@@ -212,7 +224,10 @@ export default function MasterPage() {
           />
         </TabsContent>
         <TabsContent value="supplierPrices">
-          <SupplierPrices canWrite={perms.includes("master.write")} />
+          <SupplierPrices
+            canWrite={canWrite}
+            canRead={perms.includes("cost.read")}
+          />
         </TabsContent>
         <TabsContent value="products">
           <CrudTable

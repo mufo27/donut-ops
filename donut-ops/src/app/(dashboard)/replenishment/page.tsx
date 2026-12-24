@@ -1,4 +1,5 @@
 "use client";
+import { queryFailure } from "@/components/QueryStatus";
 import { PageHeader } from "@/components/PageHeader";
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
@@ -57,10 +58,11 @@ export default function ReplenishmentPage() {
     maxQty: 50,
   });
 
-  const { data: mine } = useQuery({
+  const mineQueryState = useQuery({
     queryKey: ["outlets-mine"],
     queryFn: () => api<{ global: boolean; outlets: any[] }>("/outlets/mine"),
   });
+  const { data: mine } = mineQueryState;
   const targetOutlet =
     outlet ??
     (mine?.outlets ?? []).find((o: any) => o.type !== "DISTRIBUTION_CENTER")
@@ -68,7 +70,7 @@ export default function ReplenishmentPage() {
 
   const [days, setDays] = useState(7);
   const [horizon, setHorizon] = useState(0);
-  const { data: suggestions } = useQuery({
+  const suggestionsQueryState = useQuery({
     queryKey: ["replenish-suggest", targetOutlet, days, horizon],
     queryFn: () =>
       api(
@@ -76,16 +78,19 @@ export default function ReplenishmentPage() {
       ),
     enabled: !!targetOutlet,
   });
-  const { data: rules } = useQuery({
+  const { data: suggestions } = suggestionsQueryState;
+  const rulesQueryState = useQuery({
     queryKey: ["replenish-rules", outlet],
     queryFn: () =>
       api(`/replenishment/rules${outlet ? `?outletId=${outlet}` : ""}`),
   });
-  const { data: products } = useQuery({
+  const { data: rules } = rulesQueryState;
+  const productsQueryState = useQuery({
     queryKey: ["products"],
     queryFn: () => api("/products"),
     enabled: canWrite,
   });
+  const { data: products } = productsQueryState;
 
   const sug = (suggestions ?? []) as any[];
   const sSug = useSearch(sug);
@@ -145,6 +150,13 @@ export default function ReplenishmentPage() {
     onError: (e: any) => toast.error(e.message),
   });
 
+  const failure = queryFailure([
+    mineQueryState,
+    suggestionsQueryState,
+    rulesQueryState,
+    productsQueryState,
+  ]);
+  if (failure) return failure;
   return (
     <div className="space-y-5">
       <div className="flex items-end justify-between gap-4 flex-wrap">
@@ -462,7 +474,7 @@ export default function ReplenishmentPage() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="text-sm font-medium">min (จุดเตือน)</label>
                 <Input

@@ -29,19 +29,26 @@ export const POST = handler(
         409,
       );
 
+    const received = new Map(
+      items.map((item) => [item.productId, item.qtyReceived]),
+    );
+    if (
+      received.size !== items.length ||
+      received.size !== doRec.items.length ||
+      doRec.items.some((i) => !received.has(i.productId))
+    )
+      throw new ApiError(
+        "VALIDATION",
+        "กรุณาระบุยอดรับของทุกสินค้าอย่างละหนึ่งครั้ง หากไม่ได้รับให้ระบุ 0",
+        422,
+      );
     const merged = doRec.items.map((i) => ({
-      id: i.id,
-      productId: i.productId,
-      qty: i.qty,
-      lotAllocations: i.lotAllocations,
-      qtyReceived:
-        items.find((x) => x.productId === i.productId)?.qtyReceived ?? 0,
+      ...i,
+      qtyReceived: received.get(i.productId)!,
     }));
-    let variance: any[] = [];
-    await prisma.$transaction(async (tx) => {
-      const r = await receiveOrder(tx, { ...doRec, items: merged }, user.id);
-      variance = r.variance;
-    });
+    const { variance } = await prisma.$transaction((tx) =>
+      receiveOrder(tx, { ...doRec, items: merged }, user.id),
+    );
     await audit({
       userId: user.id,
       action: "RECEIVE",

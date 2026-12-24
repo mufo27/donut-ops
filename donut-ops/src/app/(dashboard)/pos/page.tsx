@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 import {
   ReceiptHistory,
   type LastPaymentInfo,
@@ -255,7 +256,7 @@ export default function PosPage() {
   if (health.blocked) return health.notice;
 
   return (
-    <div className="grid lg:grid-cols-12 gap-4">
+    <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(340px,33%)] gap-4">
       {health.notice && <div className="col-span-full">{health.notice}</div>}
 
       <CashPanel
@@ -273,7 +274,7 @@ export default function PosPage() {
         }
       />
 
-      <Card className="lg:col-span-8">
+      <Card>
         <div className="border-b px-4 py-3 space-y-2.5">
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative flex-1 min-w-[180px]">
@@ -339,7 +340,7 @@ export default function PosPage() {
               ไม่พบสินค้า
             </p>
           )}
-          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,114px),1fr))] sm:grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-2 sm:gap-3">
             {list.map((p: any) => {
               const avail = stockOf[p.id];
               const inCart = cart[p.id]?.qty ?? 0;
@@ -352,7 +353,7 @@ export default function PosPage() {
                     checkout.isPending || health.refreshing || unavailable
                   }
                   onClick={() => add(p)}
-                  className={`relative group text-left rounded-xl border p-3.5 transition-all ${
+                  className={`relative group text-left rounded-xl border p-2 sm:p-3.5 transition-all ${
                     inCart > 0
                       ? "border-primary bg-primary/5 ring-1 ring-primary/30 shadow-sm"
                       : outOfStock
@@ -366,7 +367,10 @@ export default function PosPage() {
                     </span>
                   )}
                   {p.image && (
-                    <img
+                    <Image
+                      unoptimized
+                      width={160}
+                      height={96}
                       className="rounded-lg object-cover w-full h-24 mb-2"
                       alt=""
                       src={p.image}
@@ -375,7 +379,7 @@ export default function PosPage() {
                   <div className="text-sm font-medium leading-snug">
                     {p.name}
                   </div>
-                  <div className="mt-2 flex items-center justify-between gap-2">
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                     <span className="text-sm font-semibold num">
                       {bath(Number(p.retailPrice))}
                     </span>
@@ -415,9 +419,9 @@ export default function PosPage() {
 
       <Card
         id="cart"
-        className="lg:col-span-4 self-start lg:sticky lg:top-3 lg:max-h-[85vh] lg:overflow-auto"
+        className="self-start lg:sticky lg:top-3 lg:max-h-[calc(100dvh-6rem)] lg:overflow-auto"
       >
-        <div className="flex items-center gap-2 border-b px-4 py-3">
+        <div className="flex flex-wrap items-center gap-2 border-b px-4 py-3">
           <ShoppingCart className="h-4 w-4 text-primary" />
           <span className="font-semibold text-sm">ตะกร้า</span>
           {itemCount > 0 && (
@@ -504,10 +508,10 @@ export default function PosPage() {
             {items.map((c) => (
               <div
                 key={c.product.id}
-                className="flex items-center gap-2 rounded-lg border bg-background/60 p-2"
+                className="grid grid-cols-[1fr_auto_auto] items-center gap-2 rounded-lg border bg-background/60 p-2"
               >
-                <div className="flex-1 min-w-0">
-                  <div className="text-sm font-medium truncate">
+                <div className="col-span-full min-w-0">
+                  <div className="text-sm font-medium break-words">
                     {c.product.name}
                   </div>
                   <div className="text-xs text-muted-foreground num">
@@ -518,7 +522,7 @@ export default function PosPage() {
                   <Button
                     variant="outline"
                     size="icon"
-                    className="h-7 w-7"
+                    className="h-9 w-9"
                     onClick={() => setQty(c.product.id, c.qty - 1)}
                   >
                     <Minus className="h-3.5 w-3.5" />
@@ -529,7 +533,7 @@ export default function PosPage() {
                   <Button
                     variant="outline"
                     size="icon"
-                    className="h-7 w-7"
+                    className="h-9 w-9"
                     disabled={
                       checkout.isPending ||
                       health.refreshing ||
@@ -540,13 +544,13 @@ export default function PosPage() {
                     <Plus className="h-3.5 w-3.5" />
                   </Button>
                 </div>
-                <div className="w-16 text-right text-sm font-semibold num">
+                <div className="text-right text-sm font-semibold num">
                   {bath(Number(c.product.retailPrice) * c.qty)}
                 </div>
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-7 w-7 text-muted-foreground hover:text-destructive shrink-0"
+                  className="h-9 w-9 text-muted-foreground hover:text-destructive shrink-0"
                   onClick={() => setQty(c.product.id, 0)}
                 >
                   <Trash2 className="h-3.5 w-3.5" />

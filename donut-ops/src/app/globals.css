@@ -168,3 +168,50 @@
     font-size: 12px !important;
   }
 }
+
+@layer base {
+  main,
+  [role="dialog"] {
+    overflow-wrap: anywhere;
+  }
+
+  :where(main, [role="dialog"], form) :is(input, select, textarea) {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  @media (max-width: 639px) {
+    :where(main, [role="dialog"])
+      .flex:not(.flex-col):has(> input, > select, > [role="combobox"], > h1) {
+      flex-wrap: wrap;
+    }
+    body :is(input, textarea, select, [role="combobox"]) {
+      font-size: 1rem;
+    }
+    :where(main, header, aside, form, [role="dialog"])
+      :is(button, input, select):not(
+        [role="checkbox"],
+        [role="switch"],
+        [type="checkbox"],
+        [type="radio"]
+      ) {
+      min-height: 2.5rem;
+    }
+    main h1 {
+      font-size: 1.25rem;
+      line-height: 1.75rem;
+    }
+  }
+}
+
+/* Recharts keeps the previous tooltip coordinates after a resize. */
+.recharts-tooltip-wrapper[style*="visibility: hidden"] {
+  transform: none !important;
+}
+.recharts-tooltip-wrapper {
+  max-width: 100%;
+}
+.recharts-default-tooltip {
+  white-space: normal !important;
+  overflow-wrap: anywhere;
+}

@@ -85,6 +85,8 @@ export const POST = handler(async (req: Request) => {
   const user = await requirePerm("dispatch.write");
   const body = schema.parse(await req.json());
   assertScope(user, body.fromHubId);
+  if (new Set(body.items.map((i) => i.productId)).size !== body.items.length)
+    throw new ApiError("VALIDATION", "สินค้าซ้ำในใบส่ง", 422);
   const destination = await prisma.outlet.findFirst({
     where: {
       id: body.toOutletId,
@@ -113,16 +115,26 @@ export const POST = handler(async (req: Request) => {
         422,
       );
   }
-  const doRec = await prisma.dispatchOrder.create({
-    data: {
-      code: await documentCode("DO"),
-      fromHubId: body.fromHubId,
-      toOutletId: body.toOutletId,
-      tripId: body.tripId ?? null,
-      note: body.note,
-      createdBy: user.id,
-      items: { create: body.items },
-    },
+  const doRec = await prisma.$transaction(async (tx) => {
+    if (body.tripId) {
+      const claim = await tx.deliveryTrip.updateMany({
+        where: { id: body.tripId, dcId: body.fromHubId, status: "PLANNED" },
+        data: { status: "PLANNED" },
+      });
+      if (!claim.count)
+        throw new ApiError("IDEMPOTENT_CONFLICT", "สถานะรอบส่งเปลี่ยนแล้ว", 409);
+    }
+    return tx.dispatchOrder.create({
+      data: {
+        code: await documentCode("DO", tx),
+        fromHubId: body.fromHubId,
+        toOutletId: body.toOutletId,
+        tripId: body.tripId ?? null,
+        note: body.note,
+        createdBy: user.id,
+        items: { create: body.items },
+      },
+    });
   });
   await audit({
     userId: user.id,

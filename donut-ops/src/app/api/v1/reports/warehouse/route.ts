@@ -1,20 +1,24 @@
+import { reportDays, reportPeriod } from "@/lib/reportPeriod";
 import { lotBalances } from "@/lib/inventory";
 import { prisma } from "@/lib/prisma";
 import { handler, ok, requirePerm, num, ApiError } from "@/lib/api";
 
 export const GET = handler(async (req: Request) => {
-  await requirePerm("executive.read");
+  const user = await requirePerm("executive.read");
   const url = new URL(req.url);
-  const days = Math.max(1, Number(url.searchParams.get("days") || 30));
+  const days = reportDays(url.searchParams, 30);
   const dcIdParam = url.searchParams.get("dcId") || null;
 
-  const to = new Date();
-  const from = new Date(to.getTime() - days * 86400000);
+  const { from, to } = reportPeriod(url.searchParams, days);
   const now = Date.now();
   const expiringLimit = new Date(now + 5 * 86400000);
 
   const dcs = await prisma.outlet.findMany({
-    where: { active: true, type: "DISTRIBUTION_CENTER" },
+    where: {
+      active: true,
+      type: "DISTRIBUTION_CENTER",
+      id: user.scopeOutlets ? { in: user.scopeOutlets } : undefined,
+    },
     select: { id: true, name: true, code: true, province: true },
     orderBy: { code: "asc" },
   });

@@ -19,14 +19,16 @@ export const PATCH = handler(
         422,
       );
     await prisma.$transaction(async (tx) => {
+      const claim = await tx.deliveryTrip.updateMany({
+        where: { id: trip.id, status: "PLANNED" },
+        data: { status: "CANCELLED" },
+      });
+      if (!claim.count)
+        throw new ApiError("IDEMPOTENT_CONFLICT", "สถานะรอบส่งเปลี่ยนแล้ว", 409);
       // ถอด DO ออกจากรอบก่อนยกเลิก
       await tx.dispatchOrder.updateMany({
         where: { tripId: trip.id },
         data: { tripId: null },
-      });
-      await tx.deliveryTrip.update({
-        where: { id: trip.id },
-        data: { status: "CANCELLED" },
       });
     });
     await audit({

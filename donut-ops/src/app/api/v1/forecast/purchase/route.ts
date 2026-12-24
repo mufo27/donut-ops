@@ -1,3 +1,4 @@
+import { reportDays } from "@/lib/reportPeriod";
 import { assertScope } from "@/lib/scope";
 import { prisma } from "@/lib/prisma";
 import { handler, ok, requirePerm, ApiError } from "@/lib/api";
@@ -20,6 +21,6 @@ export const GET = handler(async (req: Request) => {
     });
     if (!dc) throw new ApiError("VALIDATION", "กรุณาเลือกศูนย์กระจายสินค้า", 422);
   }
-  const days = Number(url.searchParams.get("days") ?? 7);
+  const days = reportDays(url.searchParams, 7, "days");
   return ok(await purchaseSuggestion(dcId, days));
 });

@@ -243,7 +243,7 @@ export default function ExecutiveStoresPage() {
           <span className="text-xs font-medium text-muted-foreground whitespace-nowrap">
             ช่วงเวลา
           </span>
-          <div className="flex rounded-md border p-0.5 bg-background">
+          <div className="flex max-w-full flex-wrap rounded-md border p-0.5 bg-background">
             {RANGES.map((r) => (
               <button
                 key={r.d}
@@ -275,7 +275,7 @@ export default function ExecutiveStoresPage() {
       {/* Mode 1: All Stores Comparison */}
       {!storeId ? (
         <>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,180px),1fr))] gap-3">
             <Tile
               icon={Store}
               label="จำนวนสาขาขาย"
@@ -463,7 +463,7 @@ export default function ExecutiveStoresPage() {
       ) : (
         /* Mode 2: Single Store Drill-down */
         <>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,180px),1fr))] gap-3">
             <Tile
               icon={DollarSign}
               label="ยอดขายสาขา"

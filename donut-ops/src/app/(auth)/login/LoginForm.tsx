@@ -142,12 +142,12 @@ export default function LoginForm({ demo }: { demo: boolean }) {
   }
 
   return (
-    <div className="min-h-screen grid place-items-center p-4 bg-background">
+    <div className="min-h-dvh grid grid-cols-1 place-items-center p-3 pt-16 sm:px-4 bg-background">
       <div className="absolute top-4 right-4">
         <ModeToggle />
       </div>
       <Card className="w-full max-w-md shadow-lg">
-        <CardContent className="p-7">
+        <CardContent className="p-4 sm:p-7">
           <div className="flex items-center gap-2.5">
             <span className="grid h-9 w-9 place-items-center rounded-lg bg-primary text-primary-foreground">
               <Cookie className="h-5 w-5" />

@@ -84,6 +84,8 @@ export const POST = handler(async (req: Request) => {
   const body = schema.parse(await req.json());
 
   // สาขาที่ขอ: scoped role ต้องเป็นร้านตัวเอง; global ใช้ที่ส่งมา (ต้องมี)
+  if (new Set(body.items.map((i) => i.productId)).size !== body.items.length)
+    throw new ApiError("VALIDATION", "สินค้าซ้ำในใบขอ", 422);
   let outletId = body.outletId;
   if (user.scopeOutlets) {
     if (!outletId) outletId = user.outletId ?? user.scopeOutlets[0];

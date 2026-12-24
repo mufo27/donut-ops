@@ -1,4 +1,5 @@
 "use client";
+import { queryFailure } from "@/components/QueryStatus";
 import { useSearchParams } from "next/navigation";
 import { PageHeader } from "@/components/PageHeader";
 import { useState } from "react";
@@ -85,31 +86,36 @@ export default function DispatchPage() {
   const [recv, setRecv] = useState<any>(null); // DO ที่กำลังตรวจรับ
   const [recvItems, setRecvItems] = useState<any[]>([]);
 
-  const { data: list } = useQuery({
+  const listQueryState = useQuery({
     queryKey: ["dispatch", outlet],
     queryFn: () => api(`/dispatch${outlet ? `?outletId=${outlet}` : ""}`),
   });
-  const { data: hubs } = useQuery({
+  const { data: list } = listQueryState;
+  const hubsQueryState = useQuery({
     queryKey: ["hubs"],
     queryFn: () => api("/outlets/hubs"),
     enabled: canDispatch,
   });
-  const { data: outlets } = useQuery({
+  const { data: hubs } = hubsQueryState;
+  const outletsQueryState = useQuery({
     queryKey: ["outlets-dispatchable"],
     queryFn: () => api("/outlets/dispatchable"),
     enabled: canDispatch || hasPerm(perms, "stockrequest.write"),
   });
-  const { data: products } = useQuery({
+  const { data: outlets } = outletsQueryState;
+  const productsQueryState = useQuery({
     queryKey: ["products"],
     queryFn: () => api("/products"),
     enabled: canDispatch,
   });
+  const { data: products } = productsQueryState;
   // lot ที่ DC ต้นทาง — ใช้พรีวิวว่าระบบจะหยิบ lot ไหนบ้าง (FEFO)
-  const { data: dcLots } = useQuery({
+  const dcLotsQueryState = useQuery({
     queryKey: ["dc-lots", form.fromHubId],
     queryFn: () => api(`/stock/lots?outletId=${form.fromHubId}`),
     enabled: open && !!form.fromHubId,
   });
+  const { data: dcLots } = dcLotsQueryState;
 
   // พรีวิว FEFO ต่อแถว: หักจำนวนที่แถวก่อนหน้า (สินค้าเดียวกัน) ใช้ไปแล้วด้วย
   const fefoPreview = (idx: number) => {
@@ -240,6 +246,14 @@ export default function DispatchPage() {
     (o: any) => o.type !== "DISTRIBUTION_CENTER" && o.hubId === form.fromHubId,
   );
 
+  const failure = queryFailure([
+    listQueryState,
+    hubsQueryState,
+    outletsQueryState,
+    productsQueryState,
+    dcLotsQueryState,
+  ]);
+  if (failure) return failure;
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between gap-4 flex-wrap">
@@ -712,7 +726,7 @@ export default function DispatchPage() {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="text-sm font-medium">จากศูนย์กระจายสินค้า</label>
                 <Select

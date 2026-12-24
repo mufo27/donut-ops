@@ -1,4 +1,5 @@
 "use client";
+import { queryFailure } from "@/components/QueryStatus";
 import { useSearchParams } from "next/navigation";
 import { PageHeader } from "@/components/PageHeader";
 import { useState } from "react";
@@ -68,11 +69,12 @@ export default function StockRequestsPage() {
   const { data: session } = useSession();
   const perms = (session?.user as any)?.permissions ?? [];
   const role = (session?.user as any)?.roleName as string;
-  const { data: destinations } = useQuery({
+  const destinationsQueryState = useQuery({
     queryKey: ["request-destinations"],
     queryFn: () => api("/outlets/dispatchable"),
     enabled: role === "STORE_MANAGER" || role === "HQ_ADMIN",
   });
+  const { data: destinations } = destinationsQueryState;
   const canCreate =
     hasPerm(perms, "stockrequest.write") &&
     !!destinations?.some(
@@ -87,19 +89,22 @@ export default function StockRequestsPage() {
   const [approve, setApprove] = useState<any>(null); // ใบที่กำลังอนุมัติ
   const [approveItems, setApproveItems] = useState<any[]>([]);
 
-  const { data: list } = useQuery({
+  const listQueryState = useQuery({
     queryKey: ["stock-requests", outlet],
     queryFn: () => api(`/stock-requests${outlet ? `?outletId=${outlet}` : ""}`),
   });
-  const { data: products } = useQuery({
+  const { data: list } = listQueryState;
+  const productsQueryState = useQuery({
     queryKey: ["products"],
     queryFn: () => api("/products"),
   });
-  const { data: hubStock } = useQuery({
+  const { data: products } = productsQueryState;
+  const hubStockQueryState = useQuery({
     queryKey: ["hub-stock"],
     queryFn: () => api("/stock"),
     enabled: isHub,
   });
+  const { data: hubStock } = hubStockQueryState;
   // key = outletId:productId — กันสต๊อกคนละสาขาปนกัน (admin เห็นหลาย outlet)
   const stockByKey: Record<string, number> = {};
   (hubStock ?? []).forEach((s: any) => {
@@ -170,6 +175,13 @@ export default function StockRequestsPage() {
     );
   };
 
+  const failure = queryFailure([
+    destinationsQueryState,
+    listQueryState,
+    productsQueryState,
+    hubStockQueryState,
+  ]);
+  if (failure) return failure;
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between gap-4 flex-wrap">

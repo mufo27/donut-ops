@@ -100,8 +100,7 @@ module.exports = async function browserChecks(base, signIn) {
     assert.equal(await loginPage.locator("#password").inputValue(), "");
     assert.equal(await loginPage.getByText(/บัญชีทดลอง/).count(), 0);
     await loginPage.close();
-    const admin = await signIn("admin", context);
-    await admin("shifts", { outletId: "out_ud1", action: "open", amount: 10 });
+    await signIn("admin", context);
     const page = await context.newPage();
     page.setDefaultTimeout(8000);
     await page.addInitScript(() =>
@@ -119,11 +118,7 @@ module.exports = async function browserChecks(base, signIn) {
     await retry.click();
     await page.getByText("แดชบอร์ดระบบ").first().waitFor();
     assert.equal(await page.getByText("งานและการอนุมัติ").count(), 0);
-    await page.goto(base + "/approvals");
-    await page.getByRole("button", { name: /รอฉันอนุมัติ/ }).waitFor();
-    await page.getByRole("button", { name: /ประวัติ ·/ }).click();
-    if (process.env.QA_CAPTURE)
-      await page.screenshot({ path: "docs/work-queue.png" });
+    const cashier = await signIn("cashier", context);
     await page.goto(base + "/pos");
     const product = page
       .locator("button:enabled")
@@ -152,21 +147,7 @@ module.exports = async function browserChecks(base, signIn) {
       .locator("button:enabled")
       .filter({ hasText: /^รับเงิน$/ })
       .waitFor();
-    await page
-      .getByRole("button", { name: /เลือกสาขา/ })
-      .first()
-      .click();
-    await page.getByRole("menuitem", { name: /ตลาดบ้านห้วย/ }).click();
-    await page.getByText("ยังไม่มีสินค้า", { exact: true }).waitFor();
-    await page
-      .getByRole("button", { name: /เลือกสาขา/ })
-      .first()
-      .click();
-    await page.getByRole("menuitem", { name: /เซ็นทรัลอุดร/ }).click();
-    await page
-      .locator("button:enabled")
-      .filter({ hasText: /^รับเงิน$/ })
-      .waitFor();
+    await cashier("stock?outletId=out_ud2", undefined, 403);
     await button("พักบิล").click();
     await button("เรียกบิลคืน").click();
     const cash = page.getByPlaceholder(/เงินรับ/);
@@ -213,7 +194,7 @@ module.exports = async function browserChecks(base, signIn) {
     await product.waitFor();
     if (process.env.QA_CAPTURE)
       await page.screenshot({ path: "docs/pos-mobile-dark.png" });
-    const { active } = await admin("shifts?outletId=out_ud1");
+    const { active } = await cashier("shifts?outletId=out_ud1");
     assert.ok(active.cash > 0);
     await button("จัดการกะ").click();
     await page
@@ -233,6 +214,7 @@ module.exports = async function browserChecks(base, signIn) {
       id: closed.id,
       outletId: "out_ud1",
     });
+    await signIn("admin", context);
     await page.route("**/outlets?**", fail);
     await page.goto(base + "/master");
     await page.getByRole("tab", { name: "สาขา" }).click();
@@ -255,18 +237,16 @@ module.exports = async function browserChecks(base, signIn) {
     await page.getByRole("button", { name: "แสดงแถบเมนู" }).waitFor();
     await page.getByRole("button", { name: "แสดงแถบเมนู" }).click();
     await page.getByRole("tab", { name: "สินค้า", exact: true }).click();
-    await page.getByPlaceholder("ค้นหาในตาราง…").fill("D003");
-    await page.getByRole("cell", { name: "D003", exact: true }).waitFor();
+    await page.getByPlaceholder("ค้นหาในตาราง…").fill("K003");
+    await page.getByRole("cell", { name: "K003", exact: true }).waitFor();
     const file = await context.request.get(
-      base + "/api/v1/products?page=1&q=D003&export=csv",
+      base + "/api/v1/products?page=1&q=K003&export=csv",
     );
-    assert.equal(file.status(), 200);
-    assert.match(await file.text(), /D003/);
-    assert.doesNotMatch(await file.text(), /D002/);
+    assert.equal(file.status(), 403);
     if (process.env.QA_CAPTURE)
       await page.screenshot({ path: "docs/master-dark.png" });
     for (const [login, path, label] of [
-      ["exec", "executive", "ภาพรวมผู้บริหาร"],
+      ["exec", "executive", "ภาพรวมเครือข่าย"],
       ["account", "receiving", "ต้นทุนจัดซื้อ"],
       ["manager", "dispatch", "ติดตามการจัดส่ง"],
       ["produce", "stock-requests", "คำขอจากสาขา"],
@@ -278,6 +258,15 @@ module.exports = async function browserChecks(base, signIn) {
         viewport: { width: 1366, height: 850 },
       });
       await signIn(login, c);
+      if (login === "manager") {
+        const csv = await c.request.get(
+          base + "/api/v1/products?page=1&q=K003&export=csv",
+        );
+        assert.equal(csv.status(), 200);
+        const contents = await csv.text();
+        assert.match(contents, /K003/);
+        assert.doesNotMatch(contents, /K002/);
+      }
       const p = await c.newPage();
       p.setDefaultTimeout(8000);
       await p.goto(base + "/" + path);
@@ -293,11 +282,18 @@ module.exports = async function browserChecks(base, signIn) {
         await p.goto(base);
         await p.getByRole("button", { name: "30 วัน", exact: true }).click();
         assert.equal(await p.getByText("งานและการอนุมัติ").count(), 0);
-        await p.goto(base + "/approvals");
-        await p.getByRole("button", { name: /รอฉันอนุมัติ/ }).waitFor();
         await p.getByText("ยอดขาย 30 วัน", { exact: true }).waitFor();
         await p.getByText("ดูยอดขายรายวันและสินค้า").click();
         await p.locator(".recharts-wrapper").first().waitFor();
+        if (login !== "account") {
+          await p.goto(base + "/approvals");
+          await p.getByRole("button", { name: /รอฉันอนุมัติ/ }).waitFor();
+          if (login === "manager") {
+            await p.getByRole("button", { name: /ประวัติ ·/ }).click();
+            if (process.env.QA_CAPTURE)
+              await p.screenshot({ path: "docs/work-queue.png" });
+          }
+        }
       }
       await responsive(p, login);
       await c.close();

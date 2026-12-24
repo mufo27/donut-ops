@@ -11,7 +11,7 @@ export interface CrudConfig {
   permDelete?: string;
   include?: any;
   orderBy?: any;
-  toData?: (body: any) => any;
+  toData: (body: unknown) => unknown;
   searchField?: string;
 }
 
@@ -109,7 +109,7 @@ export function makeCreateRoute(cfg: CrudConfig) {
   return handler(async (req: Request) => {
     const user = await requirePerm(cfg.permWrite ?? cfg.permRead);
     const body = await req.json();
-    const data = cfg.toData ? cfg.toData(body) : body;
+    const data = cfg.toData(body);
     const created = await (prisma as any)[cfg.model].create({ data });
     await audit({
       userId: user.id,
@@ -117,6 +117,8 @@ export function makeCreateRoute(cfg: CrudConfig) {
       entity: cfg.model,
       entityId: created.id,
     });
+    if (cfg.model === "product" && !user.permissions.includes("cost.read"))
+      delete created.costPrice;
     return ok(created, 201);
   });
 }
@@ -142,7 +144,7 @@ export function makeUpdateRoute(cfg: CrudConfig) {
     async (req: Request, { params }: { params: { id: string } }) => {
       const user = await requirePerm(cfg.permWrite ?? cfg.permRead);
       const body = await req.json();
-      const data = cfg.toData ? cfg.toData(body) : body;
+      const data = cfg.toData(body);
       const updated = await (prisma as any)[cfg.model].update({
         where: { id: params.id },
         data,
@@ -153,6 +155,8 @@ export function makeUpdateRoute(cfg: CrudConfig) {
         entity: cfg.model,
         entityId: params.id,
       });
+      if (cfg.model === "product" && !user.permissions.includes("cost.read"))
+        delete updated.costPrice;
       return ok(updated);
     },
   );

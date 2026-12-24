@@ -1,3 +1,4 @@
+import { reportPeriod } from "@/lib/reportPeriod";
 import {
   buildCacheKey,
   getOrSetCache,
@@ -12,12 +13,7 @@ import { resolveScopeFilter } from "@/lib/scope";
 export const GET = handler(async (req: Request) => {
   const user = await requirePerm("report.read");
   const url = new URL(req.url);
-  const from = url.searchParams.get("from")
-    ? new Date(url.searchParams.get("from")!)
-    : new Date(new Date().setHours(0, 0, 0, 0));
-  const to = url.searchParams.get("to")
-    ? new Date(url.searchParams.get("to")!)
-    : new Date();
+  const { from, to } = reportPeriod(url.searchParams);
   const filter = await resolveScopeFilter(
     user,
     url.searchParams.get("outletId") || undefined,

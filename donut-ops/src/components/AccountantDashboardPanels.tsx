@@ -28,7 +28,7 @@ export function RegionSummaryTable({
   financeRows: any[];
   outlets: OutletMeta[];
 }) {
-  const outletByName = new Map(outlets.map((o) => [o.name, o]));
+  const outletById = new Map(outlets.map((o) => [o.id, o]));
   const map = new Map<
     string,
     {
@@ -44,7 +44,7 @@ export function RegionSummaryTable({
   >();
 
   for (const r of financeRows) {
-    const meta = outletByName.get(r.name);
+    const meta = outletById.get(r.id) ?? r;
     if (meta?.type === "DISTRIBUTION_CENTER") continue;
     const region = meta?.region?.trim() || "ไม่ระบุเขต";
     const cur = map.get(region) ?? {

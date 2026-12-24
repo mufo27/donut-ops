@@ -1,4 +1,5 @@
 "use client";
+import { queryFailure } from "@/components/QueryStatus";
 import { PageHeader } from "@/components/PageHeader";
 import { useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
@@ -59,28 +60,32 @@ export default function WastePage() {
   const [form, setForm] = useState<any>({});
 
   const wasteQs = scopeParams(viewScope).toString();
-  const { data: list } = useQuery({
+  const listQueryState = useQuery({
     queryKey: ["waste", wasteQs],
     queryFn: () => api(`/waste${wasteQs ? `?${wasteQs}` : ""}`),
   });
-  const { data: products } = useQuery({
+  const { data: list } = listQueryState;
+  const productsQueryState = useQuery({
     queryKey: ["products"],
     queryFn: () => api("/products"),
     enabled: canWrite,
   });
-  const { data: mine } = useQuery({
+  const { data: products } = productsQueryState;
+  const mineQueryState = useQuery({
     queryKey: ["outlets-mine"],
     queryFn: () => api<{ global: boolean; outlets: any[] }>("/outlets/mine"),
     enabled: canWrite,
   });
+  const { data: mine } = mineQueryState;
   // lot ของสินค้า+สาขาที่เลือก (ไม่เลือก lot = ระบบหักแบบ FEFO)
   const wasteOutlet = form.outletId || outlet;
-  const { data: lotOptions } = useQuery({
+  const lotOptionsQueryState = useQuery({
     queryKey: ["waste-lots", wasteOutlet, form.productId],
     queryFn: () =>
       api(`/stock/lots?outletId=${wasteOutlet}&productId=${form.productId}`),
     enabled: canWrite && !!form.productId && !!wasteOutlet,
   });
+  const { data: lotOptions } = lotOptionsQueryState;
 
   const rows = (list ?? []) as any[];
   const search = useSearch(rows);
@@ -115,6 +120,13 @@ export default function WastePage() {
     onError: (e: any) => toast.error(e.message),
   });
 
+  const failure = queryFailure([
+    listQueryState,
+    productsQueryState,
+    mineQueryState,
+    lotOptionsQueryState,
+  ]);
+  if (failure) return failure;
   return (
     <div className="space-y-5">
       <div className="flex items-end justify-between gap-4 flex-wrap">
@@ -284,7 +296,7 @@ export default function WastePage() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="text-sm font-medium">ล็อต (ไม่บังคับ)</label>
                 <Select

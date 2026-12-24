@@ -1,6 +1,14 @@
 import type { Metadata } from "next";
+import { IBM_Plex_Sans_Thai, Inter } from "next/font/google";
 import "./globals.css";
 import Providers from "./providers";
+
+const thai = IBM_Plex_Sans_Thai({
+  subsets: ["thai"],
+  weight: ["300", "400", "500", "600", "700"],
+  variable: "--font-thai",
+});
+const latin = Inter({ subsets: ["latin"], variable: "--font-latin" });
 
 export const metadata: Metadata = {
   title: "BranchFlow — ระบบศูนย์กระจายสินค้าและเครือข่ายสาขา",
@@ -14,21 +22,11 @@ export default function RootLayout({
 }) {
   return (
     <html lang="th" suppressHydrationWarning>
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link
-          rel="preconnect"
-          href="https://fonts.gstatic.com"
-          crossOrigin="anonymous"
-        />
-        <link
-          href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&family=Inter:wght@400;500;600;700&display=swap"
-          rel="stylesheet"
-        />
-      </head>
       <body
+        className={thai.variable + " " + latin.variable}
         style={{
-          fontFamily: "'IBM Plex Sans Thai', 'Inter', system-ui, sans-serif",
+          fontFamily:
+            "var(--font-thai), var(--font-latin), system-ui, sans-serif",
         }}
       >
         <Providers>{children}</Providers>

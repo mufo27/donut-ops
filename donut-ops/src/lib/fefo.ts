@@ -17,17 +17,17 @@ export async function pickFefo(
   k: StockKey,
   qty: number,
 ): Promise<LotAllocation[]> {
-  if (qty <= 0) throw new ApiError("VALIDATION", "จำนวนต้องมากกว่า 0", 422);
+  if (!Number.isFinite(qty) || qty <= 0)
+    throw new ApiError("VALIDATION", "จำนวนต้องมากกว่า 0", 422);
   const now = new Date();
   const lots = await c.stockLot.findMany({
     where: { outletId: k.outletId, productId: k.productId, qty: { gt: 0 } },
-    orderBy: [{ expiryDate: "asc" }, { receivedAt: "asc" }],
+    orderBy: [{ expiryDate: "asc" }, { receivedAt: "asc" }, { id: "asc" }],
   });
   const usable = lots.filter((l) => l.expiryDate > now);
   const totalUsable = usable.reduce((s, l) => s + num(l.qty), 0);
   if (totalUsable + 0.0001 < qty) {
-    const totalAll = lots.reduce((s, l) => s + num(l.qty), 0);
-    if (totalAll + 0.0001 >= qty && totalUsable < qty)
+    if (lots.length && !usable.length)
       throw new ApiError(
         "LOT_EXPIRED",
         "สินค้าคงเหลืออยู่ในล็อตที่หมดอายุแล้ว ไม่สามารถจ่ายออกได้",

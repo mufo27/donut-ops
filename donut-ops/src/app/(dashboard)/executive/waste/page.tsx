@@ -85,9 +85,10 @@ export default function ExecutiveWastePage() {
   });
 
   const expParams = new URLSearchParams({ days: String(expDays) });
+  if (region) expParams.set("region", region);
   if (storeId) expParams.set("outletId", storeId);
   const expQuery = useQuery({
-    queryKey: ["executive-expiring", expDays, storeId],
+    queryKey: ["executive-expiring", expDays, storeId, region],
     queryFn: () => api(`/reports/expiring?${expParams.toString()}`),
   });
 
@@ -190,7 +191,7 @@ export default function ExecutiveWastePage() {
           <span className="text-xs font-medium text-muted-foreground whitespace-nowrap">
             ย้อนหลัง
           </span>
-          <div className="flex rounded-md border p-0.5 bg-background">
+          <div className="flex max-w-full flex-wrap rounded-md border p-0.5 bg-background">
             {RANGES.map((r) => (
               <button
                 key={r.d}
@@ -206,7 +207,7 @@ export default function ExecutiveWastePage() {
           <span className="text-xs font-medium text-muted-foreground whitespace-nowrap">
             ใกล้หมดอายุภายใน
           </span>
-          <div className="flex rounded-md border p-0.5 bg-background">
+          <div className="flex max-w-full flex-wrap rounded-md border p-0.5 bg-background">
             {EXP_DAYS.map((r) => (
               <button
                 key={r.d}
@@ -237,7 +238,7 @@ export default function ExecutiveWastePage() {
       </div>
 
       {/* KPIs */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,180px),1fr))] gap-3">
         <Tile
           icon={Trash2}
           label={`มูลค่าของเสีย (${days} วัน)`}
@@ -275,8 +276,8 @@ export default function ExecutiveWastePage() {
       </div>
 
       {/* Branch Waste Chart + Reasons */}
-      <div className="grid lg:grid-cols-12 gap-4">
-        <Card className="lg:col-span-7">
+      <div className="grid xl:grid-cols-12 gap-4">
+        <Card className="xl:col-span-7">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm">เปรียบเทียบ Waste% รายสาขา</CardTitle>
           </CardHeader>
@@ -332,7 +333,7 @@ export default function ExecutiveWastePage() {
           </CardContent>
         </Card>
 
-        <Card className="lg:col-span-5">
+        <Card className="xl:col-span-5">
           <CardHeader className="pb-3">
             <CardTitle className="text-sm">มูลค่าของเสียแยกตามสาเหตุ</CardTitle>
           </CardHeader>

@@ -231,7 +231,11 @@ function RoleDashboard({ role }: { role: string }) {
       const res = await fetch("/api/v1/reports/export", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ outletId: outlet ?? undefined, from }),
+        body: JSON.stringify({
+          outletId: outlet ?? undefined,
+          region: viewScope.kind === "region" ? viewScope.region : undefined,
+          from,
+        }),
       });
       if (!res.ok) throw new Error("ส่งออกรายงานไม่สำเร็จ กรุณาลองใหม่อีกครั้ง");
       const blob = await res.blob();
@@ -337,7 +341,7 @@ function RoleDashboard({ role }: { role: string }) {
   const accShifts = (accShiftsQuery.data?.history ?? []) as any[];
   const dcFinanceRow = isDcView
     ? ((financeQuery.data ?? []) as any[]).find(
-        (r) => r.name === curOutletObj?.name,
+        (r) => r.id === curOutletObj?.id,
       )
     : null;
   const dList = (dispatch ?? []) as any[];
@@ -447,7 +451,7 @@ function RoleDashboard({ role }: { role: string }) {
           <div className="h-52">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={trend.data}>
-                <XAxis dataKey="date" />
+                <XAxis minTickGap={24} dataKey="date" />
                 <YAxis />
                 <Tooltip />
                 <Bar
@@ -492,7 +496,7 @@ function RoleDashboard({ role }: { role: string }) {
         </div>
       )}
       {/* KPI */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,180px),1fr))] gap-3">
         {isDcView ? (
           <>
             <Stat

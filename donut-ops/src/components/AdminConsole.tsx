@@ -118,7 +118,7 @@ export function AdminConsole() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,180px),1fr))] gap-3">
         <Stat
           icon={Database}
           label="ฐานข้อมูล"
@@ -167,8 +167,8 @@ export function AdminConsole() {
         />
       </div>
 
-      <div className="grid lg:grid-cols-12 gap-4">
-        <Card className="lg:col-span-7">
+      <div className="grid xl:grid-cols-12 gap-4">
+        <Card className="xl:col-span-7">
           <CardHeader className="pb-3">
             <CardTitle className="text-sm flex items-center gap-2">
               <AlertTriangle className="h-4 w-4" /> ความสมบูรณ์ของข้อมูลหลักและระบบ
@@ -211,7 +211,7 @@ export function AdminConsole() {
           </CardContent>
         </Card>
 
-        <Card className="lg:col-span-5">
+        <Card className="xl:col-span-5">
           <CardHeader className="pb-3">
             <CardTitle className="text-sm flex items-center gap-2">
               <Activity className="h-4 w-4" /> ระบบนำเข้า &amp; ทางลัดผู้ดูแล
@@ -256,8 +256,8 @@ export function AdminConsole() {
         </Card>
       </div>
 
-      <div className="grid lg:grid-cols-12 gap-4">
-        <Card className="lg:col-span-5">
+      <div className="grid xl:grid-cols-12 gap-4">
+        <Card className="xl:col-span-5">
           <CardHeader className="pb-3">
             <CardTitle className="text-sm flex items-center gap-2">
               <Boxes className="h-4 w-4" /> ข้อมูลหลัก (Master Data)
@@ -287,7 +287,7 @@ export function AdminConsole() {
           </CardContent>
         </Card>
 
-        <Card className="lg:col-span-7">
+        <Card className="xl:col-span-7">
           <CardHeader className="pb-3">
             <CardTitle className="text-sm flex items-center gap-2">
               <Users className="h-4 w-4" /> ผู้ใช้ &amp; กิจกรรมล่าสุด

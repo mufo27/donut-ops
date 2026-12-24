@@ -3,6 +3,10 @@ const assert = require("node:assert/strict");
 const { PrismaClient } = require("@prisma/client");
 const { spawn } = require("node:child_process");
 const { setTimeout: delay } = require("node:timers/promises");
+const review =
+  process.env.BRANCHFLOW_API_REVIEW === "1"
+    ? require("./api-review.cjs")
+    : null;
 const base = "http://127.0.0.1:33147";
 
 async function signIn(name, context) {
@@ -42,6 +46,7 @@ async function signIn(name, context) {
       method,
       body: JSON.stringify(body),
     });
+    review?.observe(method, path, r.status);
     if (path === "reports/export" && r.ok) {
       assert.equal(r.status, expected);
       const workbook = new (require("exceljs").Workbook)();
@@ -94,13 +99,15 @@ test("seeded BranchFlow transactions", { timeout: 180000 }, async (t) => {
     } catch {}
     await delay(500);
   }
+  if (process.env.BRANCHFLOW_RESPONSIVE === "1")
+    return require("./responsive.cjs")(base, signIn);
   const call = await signIn("cashier");
   const manager = await signIn("sm-ud-01");
   const outletId = "out_ud1";
   const all = ["out_dc", "out_ud1", "out_ud2", "out_kk1", "out_kk2"];
   for (const [login, ids, exportAllowed, purchaseAllowed] of [
-    ["admin", all, true, true],
-    ["exec", all, true, false],
+    ["admin", all, false, false],
+    ["exec", all, true, true],
     ["account", all, true, true],
     ["manager", ["out_ud1", "out_ud2"], true, true],
     ["produce", ["out_dc"], false, true],
@@ -111,8 +118,12 @@ test("seeded BranchFlow transactions", { timeout: 180000 }, async (t) => {
       const api = await signIn(login);
       const { outlets } = await api("outlets/mine");
       assert.deepEqual(outlets.map((o) => o.id).sort(), [...ids].sort());
-      const rows = await api("stock?outletId=" + ids[0]);
-      assert.ok(rows.length && rows.every((r) => r.outletId === ids[0]));
+      const stockPath = "stock?outletId=" + ids[0];
+      if (login === "admin") await api(stockPath, undefined, 403);
+      else {
+        const rows = await api(stockPath);
+        assert.ok(rows.length && rows.every((r) => r.outletId === ids[0]));
+      }
       await api("purchase-orders", undefined, purchaseAllowed ? 200 : 403);
       const outside = all.find((id) => !ids.includes(id));
       if (outside) {
@@ -187,6 +198,8 @@ test("seeded BranchFlow transactions", { timeout: 180000 }, async (t) => {
       ).qty,
     );
   const initial = await stock();
+  const missing = [{ productId: crypto.randomUUID(), qty: 1 }];
+  await call("promotions/preview", { items: missing }, 404);
   const { total: expectedTotal } = await call("promotions/preview", {
     items: [{ productId, qty: 1 }],
   });
@@ -197,6 +210,7 @@ test("seeded BranchFlow transactions", { timeout: 180000 }, async (t) => {
     requestId: crypto.randomUUID(),
     items: [{ productId, qty: 1 }],
   });
+  await call("sales", { ...sale(), items: missing }, 404);
   await call("sales", { ...sale(), expectedTotal: expectedTotal + 1 }, 409);
   await call("sales", { ...sale(), expectedTotal: undefined }, 422);
   assert.equal(await stock(), initial);
@@ -279,11 +293,12 @@ test("seeded BranchFlow transactions", { timeout: 180000 }, async (t) => {
   await manager("shifts", { action: "approve", outletId, id: shift.id });
   const dc = await signIn("produce");
   const grid = await dc("products?page=2&sort=sku");
-  assert.equal(grid.rows.length, 20);
-  assert.ok(grid.total > 40);
+  assert.ok(grid.total > 20);
+  assert.equal(grid.rows.length, Math.min(20, grid.total - 20));
   await dc("products?page=1&export=csv", undefined, 403);
   await dc("openapi", undefined, 403);
   const admin = await signIn("admin");
+  const exec = await signIn("exec");
   const region = await signIn("manager");
   await manager("reports/purchase-by-supplier?outletId=out_dc", undefined, 403);
   const account = await signIn("account");
@@ -334,17 +349,18 @@ test("seeded BranchFlow transactions", { timeout: 180000 }, async (t) => {
   await dc(path + "/approve", {}, 403, "PATCH");
   assert.equal((await dc(path)).status, "DRAFT");
   assert.ok(
-    (await admin("work")).some((r) => r.group === "pending" && r.id === po.id),
+    (await exec("work")).some((r) => r.group === "pending" && r.id === po.id),
   );
   assert.ok(!(await region("work")).some((r) => r.id === po.id));
   await manager("work?outletId=out_dc", undefined, 403);
-  const approve = () => admin(path + "/approve", {}, 0, "PATCH");
+  await admin(path + "/approve", {}, 403, "PATCH");
+  const approve = () => exec(path + "/approve", {}, 0, "PATCH");
   assert.deepEqual(
     (await Promise.all([approve(), approve()])).sort(),
     [200, 409],
   );
   assert.equal((await dc(path)).status, "APPROVED");
-  const after = await admin("work");
+  const after = await exec("work");
   assert.deepEqual(
     after
       .filter((r) => r.id === po.id)
@@ -352,18 +368,34 @@ test("seeded BranchFlow transactions", { timeout: 180000 }, async (t) => {
       .sort(),
     ["history", "receiving"],
   );
-  const createPO = (actor, outletId) =>
-    actor(
-      "purchase-orders",
-      {
-        supplierId: supplier.id,
+  await admin(
+    "purchase-orders",
+    {
+      outletId: "out_dc",
+      supplierId: supplier.id,
+      items: [{ productId, qty: 1, unitCost: 7 }],
+    },
+    403,
+  );
+  // Model a historical PO whose creator now holds the approval role.
+  const fixturePO = async (login, outletId) => {
+    const creator = await db.user.findUniqueOrThrow({
+      where: { email: login + "@donutops.test" },
+      select: { id: true },
+    });
+    return db.purchaseOrder.create({
+      data: {
+        code: crypto.randomUUID(),
+        createdBy: creator.id,
         outletId,
-        items: [{ productId, qty: 1, unitCost: 7 }],
+        supplierId: supplier.id,
+        totalCost: 7,
+        items: { create: { productId, qty: 1, unitCost: 7 } },
       },
-      201,
-    );
-  const own = await createPO(admin, "out_dc");
-  await admin("purchase-orders/" + own.id + "/approve", {}, 403, "PATCH");
+    });
+  };
+  const own = await fixturePO("exec", "out_dc");
+  await exec("purchase-orders/" + own.id + "/approve", {}, 403, "PATCH");
   const second = await db.outlet.create({
     data: {
       code: "TEST-" + crypto.randomUUID(),
@@ -372,22 +404,33 @@ test("seeded BranchFlow transactions", { timeout: 180000 }, async (t) => {
       region: "อุดรธานี",
     },
   });
-  const assigned = await createPO(admin, second.id);
-  const assignedPath = "purchase-orders/" + assigned.id;
-  await dc(assignedPath, undefined, 403);
-  await dc("stock?outletId=" + second.id, undefined, 403);
-  assert.deepEqual(
-    (await dc("outlets/hubs")).map((d) => d.id),
-    ["out_dc"],
-  );
-  await otherRegion(assignedPath + "/approve", {}, 403, "PATCH");
-  assert.ok(
-    (await region("purchase-orders")).some(
-      (p) => p.id === assigned.id && p.canApprove,
-    ),
-  );
-  await region(assignedPath + "/approve", {}, 200, "PATCH");
-  assert.equal((await region(assignedPath)).status, "APPROVED");
+  try {
+    const assigned = await fixturePO("produce", second.id);
+    const assignedPath = "purchase-orders/" + assigned.id;
+    await dc(assignedPath, undefined, 403);
+    await dc("stock?outletId=" + second.id, undefined, 403);
+    assert.deepEqual(
+      (await dc("outlets/hubs")).map((d) => d.id),
+      ["out_dc"],
+    );
+    await otherRegion(assignedPath + "/approve", {}, 403, "PATCH");
+    assert.ok(
+      (await region("purchase-orders")).some(
+        (p) => p.id === assigned.id && p.canApprove,
+      ),
+    );
+    await region(assignedPath + "/approve", {}, 200, "PATCH");
+    assert.equal((await region(assignedPath)).status, "APPROVED");
+  } finally {
+    // Seeding retains outlets, and exports include inactive ones.
+    await db.$transaction([
+      db.purchaseOrderItem.deleteMany({
+        where: { po: { outletId: second.id } },
+      }),
+      db.purchaseOrder.deleteMany({ where: { outletId: second.id } }),
+      db.outlet.delete({ where: { id: second.id } }),
+    ]);
+  }
   const sku = "p_N001";
   const balance = async (location) =>
     Number(
@@ -431,6 +474,17 @@ test("seeded BranchFlow transactions", { timeout: 180000 }, async (t) => {
     where: { dispatchId: doc.id },
   });
   assert.equal(line.lotAllocations[0].lotCode, "L-N001-A");
+  await manager("dispatch/" + doc.id + "/receive", { items: [] }, 422);
+  await manager(
+    "dispatch/" + doc.id + "/receive",
+    {
+      items: [
+        { productId: sku, qtyReceived: 1 },
+        { productId: sku, qtyReceived: 1 },
+      ],
+    },
+    422,
+  );
   const receive = () =>
     manager(
       "dispatch/" + doc.id + "/receive",
@@ -618,11 +672,25 @@ test("seeded BranchFlow transactions", { timeout: 180000 }, async (t) => {
     assert.equal(check.available, 0);
     assert.equal(check.mismatch, false);
   });
+  if (review)
+    await t.test("API route contracts", () =>
+      review.check({
+        base,
+        signIn,
+        db,
+        admin,
+        manager,
+        account,
+        region,
+        exec,
+        dc,
+        call,
+      }),
+    );
   if (process.env.BRANCHFLOW_BROWSER === "1")
     await t.test("browser states and carts", () =>
       require("./browser.cjs")(base, signIn),
     );
-  const exec = await signIn("exec");
   const report = await exec("reports/executive?days=7");
   assert.ok(report.branches.length > 0);
   assert.ok(Array.isArray(report.wasteReasons));

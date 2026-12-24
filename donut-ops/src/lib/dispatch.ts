@@ -12,12 +12,13 @@ export async function dispatchOrder(
     id: string;
     code: string;
     fromHubId: string;
-    items: { id: string; productId: string; qty: any }[];
+    tripId: string | null;
+    items: { id: string; productId: string; qty: Prisma.Decimal }[];
   },
   userId: string,
 ) {
   const claimed = await tx.dispatchOrder.updateMany({
-    where: { id: doRec.id, status: "DRAFT" },
+    where: { id: doRec.id, status: "DRAFT", tripId: doRec.tripId },
     data: { status: "DISPATCHED" },
   });
   if (!claimed.count)
@@ -37,7 +38,7 @@ export async function dispatchOrder(
     );
     await tx.dispatchOrderItem.update({
       where: { id: it.id },
-      data: { lotAllocations: allocations as any },
+      data: { lotAllocations: allocations },
     });
   }
   await tx.dispatchOrder.update({
@@ -88,6 +89,16 @@ export async function receiveOrder(
     const allocations: LotAllocation[] = Array.isArray(it.lotAllocations)
       ? it.lotAllocations
       : [];
+    if (
+      !allocations.length ||
+      allocations.some((a) => !Number.isFinite(a?.qty) || a.qty <= 0) ||
+      Math.abs(allocations.reduce((sum, a) => sum + a.qty, 0) - sent) > 0.0001
+    )
+      throw new ApiError(
+        "LOT_CONFLICT",
+        "ยอดล็อตไม่ตรงกับยอดส่ง กรุณาตรวจสอบใบส่ง",
+        409,
+      );
     await tx.dispatchOrderItem.update({
       where: { id: it.id },
       data: { qtyReceived: recv },

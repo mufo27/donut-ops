@@ -1,4 +1,5 @@
 "use client";
+import { queryFailure } from "@/components/QueryStatus";
 import { PageHeader } from "@/components/PageHeader";
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
@@ -63,21 +64,24 @@ export default function StockPage() {
     value: 0,
     reason: "",
   });
-  const { data: levels, isLoading } = useQuery({
+  const levelsQueryState = useQuery({
     queryKey: ["stock", outlet],
     queryFn: () => api(`/stock${outlet ? `?outletId=${outlet}` : ""}`),
   });
-  const { data: lots } = useQuery({
+  const { data: levels, isLoading } = levelsQueryState;
+  const lotsQueryState = useQuery({
     queryKey: ["lots", outlet],
     queryFn: () => api(`/stock/lots${outlet ? `?outletId=${outlet}` : ""}`),
   });
-  const { data: moves } = useQuery({
+  const { data: lots } = lotsQueryState;
+  const movesQueryState = useQuery({
     queryKey: ["moves", outlet],
     queryFn: () =>
       api(`/stock/movements${outlet ? `?outletId=${outlet}` : ""}`),
   });
+  const { data: moves } = movesQueryState;
   // lot ของรายการที่กำลังปรับ (เลือก lot ที่จะแก้)
-  const { data: adjLots } = useQuery({
+  const adjLotsQueryState = useQuery({
     queryKey: ["adj-lots", adj?.outletId, adj?.productId],
     queryFn: () =>
       api(
@@ -85,6 +89,7 @@ export default function StockPage() {
       ),
     enabled: !!adj,
   });
+  const { data: adjLots } = adjLotsQueryState;
   const sLevels = useSearch((levels ?? []) as any[]);
   const sLots = useSearch((lots ?? []) as any[]);
   const sMoves = useSearch((moves ?? []) as any[]);
@@ -117,6 +122,13 @@ export default function StockPage() {
     onError: (e: any) => toast.error(e.message),
   });
 
+  const failure = queryFailure([
+    levelsQueryState,
+    lotsQueryState,
+    movesQueryState,
+    adjLotsQueryState,
+  ]);
+  if (failure) return failure;
   return (
     <div className="space-y-5">
       <div>

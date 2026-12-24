@@ -1,5 +1,7 @@
 import { makeListRoute, makeCreateRoute } from "@/lib/crud";
+import { masterFields } from "@/lib/masterFields";
 const cfg = {
+  toData: masterFields("outlet", false),
   model: "outlet" as const,
   permRead: "franchise.read",
   permWrite: "franchise.write",

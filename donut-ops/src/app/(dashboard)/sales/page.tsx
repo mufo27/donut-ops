@@ -1,4 +1,5 @@
 "use client";
+import { queryFailure } from "@/components/QueryStatus";
 import { useState } from "react";
 import { PageHeader } from "@/components/PageHeader";
 import { Card, CardContent } from "@/components/ui/card";
@@ -55,19 +56,21 @@ export default function SalesHistoryPage() {
   const [filter, setFilter] = useState<SaleFilter>("ALL");
   const [detail, setDetail] = useState<any>(null);
 
-  const { data: mine } = useQuery({
+  const mineQueryState = useQuery({
     queryKey: ["outlets-mine"],
     queryFn: () => api<{ global: boolean; outlets: any[] }>("/outlets/mine"),
   });
+  const { data: mine } = mineQueryState;
   const curOutlet = (mine?.outlets ?? []).find((o: any) => o.id === outlet);
   const isDc = curOutlet?.type === "DISTRIBUTION_CENTER";
   const qs = scopeParams(viewScope).toString();
 
-  const { data } = useQuery({
+  const dataQueryState = useQuery({
     queryKey: ["sales-audit", qs],
     queryFn: () => api<any[]>(`/sales${qs ? `?${qs}` : ""}`),
     enabled: !isDc,
   });
+  const { data } = dataQueryState;
 
   const allRows = (data ?? []) as any[];
   const paidRows = allRows.filter((r) => r.status === "PAID");
@@ -113,6 +116,8 @@ export default function SalesHistoryPage() {
     );
   }
 
+  const failure = queryFailure([mineQueryState, dataQueryState]);
+  if (failure) return failure;
   return (
     <div className="space-y-5">
       <div>

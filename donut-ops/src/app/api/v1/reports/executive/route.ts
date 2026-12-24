@@ -1,3 +1,4 @@
+import { reportDays, reportPeriod } from "@/lib/reportPeriod";
 import {
   buildCacheKey,
   getOrSetCache,
@@ -28,13 +29,10 @@ const newAgg = (): Agg => ({
 export const GET = handler(async (req: Request) => {
   const user = await requirePerm("executive.read");
   const url = new URL(req.url);
-  const days = Math.max(1, Number(url.searchParams.get("days") || 30));
-  const to = url.searchParams.get("to")
-    ? new Date(url.searchParams.get("to")!)
-    : new Date();
-  const from = new Date(to.getTime() - days * 86400000);
+  const days = reportDays(url.searchParams, 30);
+  const { from, to } = reportPeriod(url.searchParams, days);
   const prevTo = from;
-  const prevFrom = new Date(from.getTime() - (to.getTime() - from.getTime()));
+  const prevFrom = new Date(from.getTime() - days * 86400000);
 
   const f = outletFilter(user, url.searchParams.get("outletId") || undefined);
   let ids: string[] | null;
@@ -55,6 +53,7 @@ export const GET = handler(async (req: Request) => {
     scope: user.scopeOutlets,
     params: {
       days,
+      from: timeBucket(url.searchParams.get("from"), 60),
       to: timeBucket(url.searchParams.get("to"), 60),
       outletId: url.searchParams.get("outletId") || "",
       franchiseeId: franchiseeParam,

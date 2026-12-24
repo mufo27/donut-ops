@@ -1,4 +1,5 @@
 "use client";
+import { queryFailure } from "@/components/QueryStatus";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PageHeader } from "@/components/PageHeader";
@@ -88,18 +89,19 @@ export default function RolesPage() {
   const [description, setDescription] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
 
-  const { data: rolesData, isLoading } = useQuery({
+  const rolesDataQueryState = useQuery({
     queryKey: ["roles"],
     queryFn: () => api<RoleItem[]>("/roles"),
   });
-  const { data: permsData } = useQuery({
+  const { data: rolesData, isLoading } = rolesDataQueryState;
+  const permsDataQueryState = useQuery({
     queryKey: ["permissions"],
     queryFn: () => api<string[]>("/permissions"),
   });
+  const { data: permsData } = permsDataQueryState;
 
   const roles = rolesData ?? [];
-  const allPerms = permsData ?? [];
-  const groups = useMemo(() => groupPermissions(allPerms), [allPerms]);
+  const groups = useMemo(() => groupPermissions(permsData ?? []), [permsData]);
 
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ["roles"] });
@@ -127,9 +129,7 @@ export default function RolesPage() {
             }),
           }),
     onSuccess: () => {
-      toast.success(
-        editing ? "บันทึกสิทธิ์บทบาทแล้ว" : "สร้างบทบาทใหม่แล้ว",
-      );
+      toast.success(editing ? "บันทึกสิทธิ์บทบาทแล้ว" : "สร้างบทบาทใหม่แล้ว");
       setOpen(false);
       setEditing(null);
       refresh();
@@ -193,6 +193,8 @@ export default function RolesPage() {
     if (ok) remove.mutate(r.id);
   }
 
+  const failure = queryFailure([rolesDataQueryState, permsDataQueryState]);
+  if (failure) return failure;
   return (
     <div className="space-y-5">
       <div className="flex items-end justify-between gap-4 flex-wrap">
@@ -346,8 +348,9 @@ export default function RolesPage() {
 
           <div className="flex items-center justify-between text-xs text-muted-foreground border-y py-2">
             <span>
-              เลือกแล้ว <strong className="text-foreground num">{selected.length}</strong>{" "}
-              / {allPerms.length} สิทธิ์
+              เลือกแล้ว{" "}
+              <strong className="text-foreground num">{selected.length}</strong>{" "}
+              / {permsData?.length ?? 0} สิทธิ์
             </span>
             {editing?.name === "HQ_ADMIN" && (
               <span className="flex items-center gap-1">

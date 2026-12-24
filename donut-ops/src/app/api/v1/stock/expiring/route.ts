@@ -1,12 +1,13 @@
+import { reportDays } from "@/lib/reportPeriod";
 import { prisma } from "@/lib/prisma";
 import { handler, ok, requirePerm, num } from "@/lib/api";
 import { outletFilter } from "@/lib/scope";
 
-// lot ใกล้หมดอายุ (รวมที่หมดอายุแล้วด้วย — daysLeft ติดลบ)
+// เฉพาะล็อตที่ยังขายได้ภายในช่วงวันที่เลือก
 export const GET = handler(async (req: Request) => {
   const user = await requirePerm("stock.read");
   const url = new URL(req.url);
-  const within = Number(url.searchParams.get("withinDays") ?? 5);
+  const within = reportDays(url.searchParams, 5, "withinDays");
   const filter = outletFilter(
     user,
     url.searchParams.get("outletId") || undefined,

@@ -133,7 +133,7 @@ export default function ExecutiveWarehousePage() {
           <span className="text-xs font-medium text-muted-foreground whitespace-nowrap">
             ช่วงเวลา
           </span>
-          <div className="flex rounded-md border p-0.5 bg-background">
+          <div className="flex max-w-full flex-wrap rounded-md border p-0.5 bg-background">
             {RANGES.map((r) => (
               <button
                 key={r.d}
@@ -158,7 +158,7 @@ export default function ExecutiveWarehousePage() {
       </div>
 
       {/* KPIs */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,180px),1fr))] gap-3">
         <Tile
           icon={Boxes}
           label="มูลค่าสต๊อกคลัง"

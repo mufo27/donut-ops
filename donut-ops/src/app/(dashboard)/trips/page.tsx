@@ -1,4 +1,5 @@
 "use client";
+import { queryFailure } from "@/components/QueryStatus";
 import { PageHeader } from "@/components/PageHeader";
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
@@ -57,19 +58,22 @@ export default function TripsPage() {
     dispatchIds: [] as string[],
   });
 
-  const { data: trips } = useQuery({
+  const tripsQueryState = useQuery({
     queryKey: ["trips", outlet],
     queryFn: () => api(`/trips${outlet ? `?outletId=${outlet}` : ""}`),
   });
-  const { data: dos } = useQuery({
+  const { data: trips } = tripsQueryState;
+  const dosQueryState = useQuery({
     queryKey: ["dispatch", outlet],
     queryFn: () => api(`/dispatch${outlet ? `?outletId=${outlet}` : ""}`),
     enabled: canWrite,
   });
-  const { data: mine } = useQuery({
+  const { data: dos } = dosQueryState;
+  const mineQueryState = useQuery({
     queryKey: ["outlets-mine"],
     queryFn: () => api<{ global: boolean; outlets: any[] }>("/outlets/mine"),
   });
+  const { data: mine } = mineQueryState;
   const dcId =
     outlet ??
     (mine?.outlets ?? []).find((o: any) => o.type === "DISTRIBUTION_CENTER")
@@ -154,6 +158,12 @@ export default function TripsPage() {
     setDetail(d);
   };
 
+  const failure = queryFailure([
+    tripsQueryState,
+    dosQueryState,
+    mineQueryState,
+  ]);
+  if (failure) return failure;
   return (
     <div className="space-y-5">
       <div className="flex items-end justify-between gap-4 flex-wrap">
@@ -263,7 +273,7 @@ export default function TripsPage() {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="text-sm font-medium">สายทาง</label>
                 <Input

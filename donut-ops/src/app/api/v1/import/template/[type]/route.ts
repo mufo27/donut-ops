@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import ExcelJS from "exceljs";
-import { handler, requirePerm } from "@/lib/api";
+import { ApiError, handler, requirePerm } from "@/lib/api";
 
 const HEADERS: Record<string, string[]> = {
   products: [
@@ -21,6 +21,8 @@ export const GET = handler(async (req: Request) => {
   const url = new URL(req.url);
   const type = (url.pathname.split("/").pop() ?? "products").toLowerCase();
   const cols = HEADERS[type] ?? HEADERS.products;
+  if (type !== "products")
+    throw new ApiError("VALIDATION", "ไม่มีแบบฟอร์มประเภทนี้", 400);
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet("import");
   ws.addRow(cols);

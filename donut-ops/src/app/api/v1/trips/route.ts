@@ -1,3 +1,4 @@
+import { attachDrafts } from "@/lib/trip";
 import { documentCode } from "@/lib/document";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
@@ -101,19 +102,20 @@ export const POST = handler(async (req: Request) => {
         throw new ApiError("VALIDATION", `ใบ ${d.code} ผูกกับรอบอื่นอยู่แล้ว`, 422);
     }
   }
-  const trip = await prisma.deliveryTrip.create({
-    data: {
-      code: await documentCode("TRIP"),
-      dcId,
-      routeName: body.routeName,
-      scheduledDate: body.scheduledDate,
-      driverName: body.driverName ?? null,
-      note: body.note ?? null,
-      createdBy: user.id,
-      dispatches: body.dispatchIds?.length
-        ? { connect: body.dispatchIds.map((id) => ({ id })) }
-        : undefined,
-    },
+  const trip = await prisma.$transaction(async (tx) => {
+    const created = await tx.deliveryTrip.create({
+      data: {
+        code: await documentCode("TRIP", tx),
+        dcId,
+        routeName: body.routeName,
+        scheduledDate: body.scheduledDate,
+        driverName: body.driverName ?? null,
+        note: body.note ?? null,
+        createdBy: user.id,
+      },
+    });
+    await attachDrafts(tx, created.id, dcId, body.dispatchIds ?? []);
+    return created;
   });
   await audit({
     userId: user.id,

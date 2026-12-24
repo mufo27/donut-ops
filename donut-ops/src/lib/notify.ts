@@ -73,9 +73,10 @@ function stockAlertRoles(outletType?: OutletType) {
 
 export async function scanStockAlerts(withinDays = 5) {
   // ใกล้หมดอายุ: สแกนราย lot
-  const lim = Date.now() + withinDays * 86400000;
+  const now = new Date();
+  const lim = now.getTime() + withinDays * 86400000;
   const lots = await prisma.stockLot.findMany({
-    where: { qty: { gt: 0 }, expiryDate: { lte: new Date(lim) } },
+    where: { qty: { gt: 0 }, expiryDate: { gt: now, lte: new Date(lim) } },
     include: {
       product: { select: { name: true } },
       outlet: { select: { name: true, type: true } },

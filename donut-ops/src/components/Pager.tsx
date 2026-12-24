@@ -40,18 +40,19 @@ export function Pager({
 }) {
   if (total === 0) return null;
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-3 border-t px-4 py-2.5 text-sm">
+    <div className="flex flex-wrap items-center justify-between gap-2 border-t px-4 py-2.5 text-sm">
       <span className="text-xs text-muted-foreground num">
         {total} {unit} · หน้า {page}/{pages}
         {note ? (
           <span className="text-muted-foreground/75"> · {note}</span>
         ) : null}
       </span>
-      <div className="flex items-center gap-1">
+      <div className="flex flex-wrap items-center gap-1">
         <Button
           variant="outline"
           size="icon"
-          className="h-7 w-7"
+          className="h-9 w-9 sm:h-7 sm:w-7"
+          aria-label="หน้าก่อน"
           disabled={page <= 1}
           onClick={() => onPage(page - 1)}
         >
@@ -66,15 +67,19 @@ export function Pager({
           }, [])
           .map((p, i) =>
             p === "…" ? (
-              <span key={`e${i}`} className="px-1 text-muted-foreground">
+              <span
+                key={`e${i}`}
+                className="hidden sm:inline px-1 text-muted-foreground"
+              >
                 …
               </span>
             ) : (
               <Button
                 key={p}
+                aria-current={p === page ? "page" : undefined}
                 variant={p === page ? "default" : "ghost"}
                 size="icon"
-                className="h-7 w-7 num text-xs"
+                className="hidden sm:inline-flex h-7 w-7 num text-xs"
                 onClick={() => onPage(p as number)}
               >
                 {p}
@@ -84,7 +89,8 @@ export function Pager({
         <Button
           variant="outline"
           size="icon"
-          className="h-7 w-7"
+          className="h-9 w-9 sm:h-7 sm:w-7"
+          aria-label="หน้าถัดไป"
           disabled={page >= pages}
           onClick={() => onPage(page + 1)}
         >

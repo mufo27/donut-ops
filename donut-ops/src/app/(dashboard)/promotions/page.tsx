@@ -1,4 +1,5 @@
 "use client";
+import { queryFailure } from "@/components/QueryStatus";
 import { PageHeader } from "@/components/PageHeader";
 import { useSession } from "next-auth/react";
 import { useState } from "react";
@@ -58,11 +59,35 @@ const scopeName: Record<string, string> = {
   PRODUCT: "ตามสินค้า",
 };
 
-function detail(p: any) {
+type Promotion = {
+  id: string;
+  name: string;
+  active: boolean;
+  type: string;
+  scope: string;
+  scopeId?: string;
+  buyQty?: number;
+  getQty?: number;
+  percent?: number | string;
+  bundlePrice?: number | string;
+  validFrom?: string | null;
+  validTo?: string | null;
+};
+function schedule(value?: string | null) {
+  return value
+    ? new Date(value).toLocaleString("th-TH", {
+        timeZone: "Asia/Bangkok",
+        dateStyle: "short",
+        timeStyle: "short",
+      })
+    : "ไม่จำกัด";
+}
+function detail(p: Promotion) {
   if (p.type === "BUY_X_GET_Y")
     return `ซื้อ ${p.buyQty ?? 0} แถม ${p.getQty ?? 0}`;
   if (p.type === "PERCENT_OFF") return `ลด ${p.percent ?? 0}%`;
-  if (p.type === "SET_PRICE") return `ราคาเหมา ${bath(p.bundlePrice ?? 0)}`;
+  if (p.type === "SET_PRICE")
+    return `ราคาเหมา ${bath(Number(p.bundlePrice ?? 0))}`;
   return "—";
 }
 
@@ -72,29 +97,39 @@ export default function PromotionsPage() {
   const qc = useQueryClient();
   const confirm = useConfirm();
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState<any>({
+  const [form, setForm] = useState<Partial<Promotion>>({
     type: "BUY_X_GET_Y",
     scope: "ALL",
     active: true,
   });
-  const { data: list, isLoading } = useQuery({
+  const listQueryState = useQuery({
     queryKey: ["promotions"],
-    queryFn: () => api("/promotions"),
+    queryFn: () => api<Promotion[]>("/promotions"),
   });
-  const { data: cats } = useQuery({
+  const { data: list, isLoading } = listQueryState;
+  const catsQueryState = useQuery({
     queryKey: ["categories"],
     queryFn: () => api("/categories"),
     enabled: open && form.scope === "CATEGORY",
   });
-  const { data: prods } = useQuery({
+  const { data: cats } = catsQueryState;
+  const prodsQueryState = useQuery({
     queryKey: ["products-mini"],
     queryFn: () => api("/products"),
     enabled: open && form.scope === "PRODUCT",
   });
+  const { data: prods } = prodsQueryState;
 
   const create = useMutation({
     mutationFn: () =>
-      api("/promotions", { method: "POST", body: JSON.stringify(form) }),
+      api("/promotions", {
+        method: "POST",
+        body: JSON.stringify({
+          ...form,
+          validFrom: form.validFrom ? form.validFrom + ":00+07:00" : null,
+          validTo: form.validTo ? form.validTo + ":00+07:00" : null,
+        }),
+      }),
     onSuccess: () => {
       toast.success("สร้างโปรโมชั่นแล้ว");
       setOpen(false);
@@ -104,7 +139,7 @@ export default function PromotionsPage() {
     onError: (e: any) => toast.error(e.message),
   });
   const toggle = useMutation({
-    mutationFn: (p: any) =>
+    mutationFn: (p: Promotion) =>
       api(`/promotions/${p.id}`, {
         method: "PUT",
         body: JSON.stringify({ active: !p.active }),
@@ -124,6 +159,12 @@ export default function PromotionsPage() {
   const pg = usePagination(list ?? [], 10);
   if (!perms.includes("master.write")) return <p>ไม่มีสิทธิ์จัดการโปรโมชั่น</p>;
 
+  const failure = queryFailure([
+    listQueryState,
+    catsQueryState,
+    prodsQueryState,
+  ]);
+  if (failure) return failure;
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between gap-4 flex-wrap">
@@ -150,9 +191,16 @@ export default function PromotionsPage() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {pg.slice.map((p: any) => (
+            {pg.slice.map((p: Promotion) => (
               <TableRow key={p.id}>
-                <TableCell className="font-medium">{p.name}</TableCell>
+                <TableCell className="font-medium">
+                  {p.name}
+                  {(p.validFrom || p.validTo) && (
+                    <div className="text-xs font-normal text-muted-foreground">
+                      {schedule(p.validFrom)} – {schedule(p.validTo)} (ไทย)
+                    </div>
+                  )}
+                </TableCell>
                 <TableCell>
                   <Badge variant="secondary">{typeName[p.type]}</Badge>
                 </TableCell>
@@ -315,7 +363,7 @@ export default function PromotionsPage() {
               </div>
             )}
             {form.type === "BUY_X_GET_Y" && (
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="text-sm font-medium">ซื้อ (ชิ้น)</label>
                   <Input
@@ -366,6 +414,23 @@ export default function PromotionsPage() {
                 />
               </div>
             )}
+            <div className="grid gap-3 sm:grid-cols-2">
+              {(["validFrom", "validTo"] as const).map((key) => (
+                <label key={key} className="min-w-0 text-sm">
+                  {key === "validFrom" ? "เริ่ม" : "สิ้นสุด"} (เวลาไทย)
+                  <Input
+                    type="datetime-local"
+                    value={form[key] ?? ""}
+                    onChange={(e) =>
+                      setForm({ ...form, [key]: e.target.value })
+                    }
+                  />
+                </label>
+              ))}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              เว้นว่างได้ ส่วนลดจะหยุดเมื่อถึงเวลาสิ้นสุด
+            </p>
             <label className="flex items-center gap-2 text-sm pt-1">
               <Switch
                 checked={!!form.active}

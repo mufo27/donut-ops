@@ -1,19 +1,40 @@
-import { financialRows, thaiStart } from "@/lib/finance";
+import { financialRows, thaiStart, thaiDate } from "@/lib/finance";
 import { financeColumns } from "@/lib/financeColumns";
 import { NextResponse } from "next/server";
 import ExcelJS from "exceljs";
 import { prisma } from "@/lib/prisma";
 import { handler, requirePerm, num } from "@/lib/api";
-import { cogsMap, soldCost } from "@/lib/calc";
-import { outletFilter } from "@/lib/scope";
+import { resolveScopeFilter } from "@/lib/scope";
+import { z } from "zod";
 
 export const POST = handler(async (req: Request) => {
   const user = await requirePerm("report.export");
-  const body = await req.json().catch(() => ({}));
+  const body = z
+    .object({
+      outletId: z.string().nullish(),
+      region: z.string().nullish(),
+      orderType: z.enum(["RETAIL", "WHOLESALE"]).optional(),
+      from: z.string().nullish(),
+      to: z.string().nullish(),
+    })
+    .parse(await req.json().catch(() => null));
   const from = body.from ? new Date(body.from) : thaiStart();
   const to = body.to ? new Date(body.to) : new Date();
   // กรองตามสิทธิ์ผู้ใช้ — เดิม export ได้ข้อมูลทั้งเครือข่ายแม้ scope แค่โซน/ร้านเดียว
-  const filter = outletFilter(user, body.outletId || undefined);
+  const region = body.region || undefined;
+  const financial = await financialRows(
+    user,
+    body.outletId || undefined,
+    from,
+    to,
+    region,
+    body.orderType,
+  );
+  const filter = await resolveScopeFilter(
+    user,
+    body.outletId || undefined,
+    region,
+  );
   const wb = new ExcelJS.Workbook();
   wb.creator = "BranchFlow";
   const ws = wb.addWorksheet("สรุป");
@@ -21,31 +42,20 @@ export const POST = handler(async (req: Request) => {
     { header: "รายการ", key: "k", width: 26 },
     { header: "ค่า", key: "v", width: 18 },
   ];
-  const orders = await prisma.saleOrder.findMany({
-    where: { status: "PAID", createdAt: { gte: from, lte: to }, ...filter },
-    include: { items: true },
-  });
-  const cogs = await cogsMap();
-  let revenue = 0,
-    cogsTotal = 0;
-  for (const o of orders) {
-    revenue += num(o.total);
-    for (const it of o.items) cogsTotal += soldCost(it, cogs);
-  }
-  const wastes = await prisma.wasteLog.findMany({
-    where: { createdAt: { gte: from, lte: to }, ...filter },
-  });
-  const wasteValue = wastes.reduce((s, w) => s + num(w.cost), 0);
+  const sum = (key: "paidOrders" | "revenue" | "cost" | "waste") =>
+    financial.reduce((total, row) => total + num(row[key]), 0);
+  const revenue = sum("revenue"),
+    cogsTotal = sum("cost"),
+    wasteValue = sum("waste");
   [
-    [
-      "ช่วงเวลา",
-      `${from.toISOString().slice(0, 10)} - ${to.toISOString().slice(0, 10)}`,
-    ],
-    ["จำนวนออเดอร์", orders.length],
+    ["ช่วงเวลา", `${thaiDate(from)} - ${thaiDate(to)}`],
+    ["ช่องทางขาย", body.orderType ?? "ทั้งหมด"],
+    ["เขต", region ?? "ทั้งหมด"],
+    ["จำนวนออเดอร์", sum("paidOrders")],
     ["ยอดขายรวม", +revenue.toFixed(2)],
     ["COGS", +cogsTotal.toFixed(2)],
     ["กำไรขั้นต้น", +(revenue - cogsTotal).toFixed(2)],
-    ["มูลค่าสินค้า", +wasteValue.toFixed(2)],
+    ["มูลค่าของเสีย", +wasteValue.toFixed(2)],
   ].forEach((r) => ws.addRow({ k: r[0], v: r[1] }));
 
   const ws2 = wb.addWorksheet("เครือข่ายสาขา");
@@ -54,26 +64,15 @@ export const POST = handler(async (req: Request) => {
     { header: "ประเภท", key: "type" },
     { header: "ยอดขาย", key: "rev" },
     { header: "Waste฿", key: "waste" },
+    { header: "สถานะปัจจุบัน", key: "status", width: 18 },
   ];
-  const outletWhere =
-    typeof (filter as any).outletId === "string"
-      ? { id: (filter as any).outletId }
-      : (filter as any).outletId?.in
-        ? { id: { in: (filter as any).outletId.in } }
-        : {};
-  const outlets = await prisma.outlet.findMany({ where: outletWhere });
-  for (const o of outlets) {
-    const rev = orders
-      .filter((x) => x.outletId === o.id)
-      .reduce((s, x) => s + num(x.total), 0);
-    const wv = wastes
-      .filter((x) => x.outletId === o.id)
-      .reduce((s, x) => s + num(x.cost), 0);
+  for (const row of financial) {
     ws2.addRow({
-      name: o.name,
-      type: o.type,
-      rev: +rev.toFixed(2),
-      waste: +wv.toFixed(2),
+      name: row.name,
+      type: row.type,
+      rev: row.revenue,
+      waste: row.waste,
+      status: row.active ? "เปิด" : "ปิด",
     });
   }
   // ชีทล็อตใกล้หมดอายุ (ภายใน 5 วัน) — มูลค่าตามต้นทุน lot จริง
@@ -104,7 +103,7 @@ export const POST = handler(async (req: Request) => {
       outlet: l.outlet.name,
       name: l.product.name,
       lot: l.lotCode,
-      exp: l.expiryDate.toISOString().slice(0, 10),
+      exp: thaiDate(l.expiryDate),
       qty: num(l.qty),
       cost: num(l.unitCost),
       value: +(num(l.qty) * num(l.unitCost)).toFixed(2),
@@ -116,9 +115,7 @@ export const POST = handler(async (req: Request) => {
     header,
     width: 22,
   }));
-  finance.addRows(
-    await financialRows(user, body.outletId || undefined, from, to),
-  );
+  finance.addRows(financial);
   const buf = await wb.xlsx.writeBuffer();
   return new NextResponse(buf as any, {
     headers: {

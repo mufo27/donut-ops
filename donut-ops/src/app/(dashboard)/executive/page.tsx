@@ -105,6 +105,8 @@ export default function ExecutiveNetworkPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           outletId: null,
+          region: region || undefined,
+          orderType: orderType || undefined,
           from: d?.period?.from,
           to: d?.period?.to,
         }),
@@ -202,7 +204,7 @@ export default function ExecutiveNetworkPage() {
           <span className="text-xs font-medium text-muted-foreground whitespace-nowrap">
             ช่วงเวลา
           </span>
-          <div className="flex rounded-md border p-0.5 bg-background">
+          <div className="flex max-w-full flex-wrap rounded-md border p-0.5 bg-background">
             {RANGES.map((r) => (
               <button
                 key={r.d}
@@ -230,7 +232,7 @@ export default function ExecutiveNetworkPage() {
       </div>
 
       {/* scorecard */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,180px),1fr))] gap-3">
         <Tile
           icon={DollarSign}
           label="ยอดขายรวม"
@@ -292,8 +294,8 @@ export default function ExecutiveNetworkPage() {
       </div>
 
       {/* P&L + splits + insights */}
-      <div className="grid lg:grid-cols-12 gap-4">
-        <Card className="lg:col-span-5">
+      <div className="grid xl:grid-cols-12 gap-4">
+        <Card className="xl:col-span-5">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm">งบกำไรย่อ (P&amp;L)</CardTitle>
           </CardHeader>
@@ -326,7 +328,7 @@ export default function ExecutiveNetworkPage() {
           </CardContent>
         </Card>
 
-        <Card className="lg:col-span-4">
+        <Card className="xl:col-span-4">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm">สัดส่วนช่องทางขาย</CardTitle>
           </CardHeader>
@@ -399,7 +401,7 @@ export default function ExecutiveNetworkPage() {
           </CardContent>
         </Card>
 
-        <Card className="lg:col-span-3">
+        <Card className="xl:col-span-3">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm flex items-center gap-2">
               <Lightbulb className="h-4 w-4" /> ข้อสังเกต &amp; แนะนำ

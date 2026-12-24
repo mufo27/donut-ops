@@ -38,6 +38,14 @@ export const POST = handler(
       throw new ApiError("VALIDATION", "อนุมัติได้เฉพาะสถานะรอดำเนินการ", 422);
     // ต้องเป็น hub ที่รับใบสั่งนี้ (global ผ่านได้)
 
+    if (
+      body.items &&
+      (new Set(body.items.map((i) => i.productId)).size !== body.items.length ||
+        body.items.some(
+          (i) => !rec.items.some((line) => line.productId === i.productId),
+        ))
+    )
+      throw new ApiError("VALIDATION", "รายการอนุมัติซ้ำหรือไม่ตรงกับใบขอ", 422);
     const approved = (it: { productId: string; qty: any }) => {
       const a = body.items?.find(
         (x) => x.productId === it.productId,

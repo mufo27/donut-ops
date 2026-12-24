@@ -1,4 +1,5 @@
 "use client";
+import { queryFailure } from "@/components/QueryStatus";
 import { PageHeader } from "@/components/PageHeader";
 import { useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
@@ -68,15 +69,17 @@ export default function ExpensesPage() {
   if (to) params.set("to", to);
   const qs = params.toString();
 
-  const { data: list } = useQuery({
+  const listQueryState = useQuery({
     queryKey: ["expenses", qs],
     queryFn: () => api(`/expenses${qs ? `?${qs}` : ""}`),
   });
-  const { data: mine } = useQuery({
+  const { data: list } = listQueryState;
+  const mineQueryState = useQuery({
     queryKey: ["outlets-mine"],
     queryFn: () => api<{ global: boolean; outlets: any[] }>("/outlets/mine"),
     enabled: canWrite,
   });
+  const { data: mine } = mineQueryState;
 
   const rows = (list ?? []) as any[];
   const search = useSearch(rows);
@@ -101,6 +104,7 @@ export default function ExpensesPage() {
       setForm({});
       qc.invalidateQueries({ queryKey: ["expenses"] });
       qc.invalidateQueries({ queryKey: ["summary"] });
+      qc.invalidateQueries({ queryKey: ["finance"] });
     },
     onError: (e: any) => toast.error(e.message),
   });
@@ -110,7 +114,11 @@ export default function ExpensesPage() {
       const res = await fetch("/api/v1/reports/export", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ outletId: outlet ?? undefined }),
+        body: JSON.stringify({
+          ...Object.fromEntries(scopeParams(viewScope)),
+          from: from ? from + "T00:00:00+07:00" : undefined,
+          to: to ? to + "T23:59:59.999+07:00" : undefined,
+        }),
       });
       if (!res.ok) throw new Error("ส่งออกรายงานไม่สำเร็จ กรุณาลองใหม่อีกครั้ง");
       const blob = await res.blob();
@@ -128,6 +136,8 @@ export default function ExpensesPage() {
     }
   };
 
+  const failure = queryFailure([listQueryState, mineQueryState]);
+  if (failure) return failure;
   return (
     <div className="space-y-5">
       <div className="flex items-end justify-between gap-4 flex-wrap">
@@ -300,7 +310,7 @@ export default function ExpensesPage() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="text-sm font-medium">หมวด</label>
                 <Select
@@ -329,7 +339,7 @@ export default function ExpensesPage() {
                 />
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="text-sm font-medium">วันที่</label>
                 <Input

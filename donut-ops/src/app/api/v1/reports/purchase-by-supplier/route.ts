@@ -19,8 +19,8 @@ export const GET = handler(async (req: Request) => {
     { supplier: string; orders: number; amount: number }
   > = {};
   for (const p of pos) {
-    const n = p.supplier?.name ?? "-";
-    map[n] = map[n] || { supplier: n, orders: 0, amount: 0 };
+    const n = p.supplierId;
+    map[n] = map[n] || { supplier: p.supplier.name, orders: 0, amount: 0 };
     map[n].orders += 1;
     map[n].amount += num(p.totalCost);
   }

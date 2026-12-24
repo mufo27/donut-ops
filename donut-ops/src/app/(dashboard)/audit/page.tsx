@@ -1,4 +1,5 @@
 "use client";
+import { queryFailure } from "@/components/QueryStatus";
 import { PageHeader } from "@/components/PageHeader";
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
@@ -36,10 +37,11 @@ const actionVariant: Record<string, any> = {
 
 export default function AuditPage() {
   const [entity, setEntity] = useState("");
-  const { data, isLoading } = useQuery({
+  const dataQueryState = useQuery({
     queryKey: ["audit-logs"],
     queryFn: () => api("/audit-logs"),
   });
+  const { data, isLoading } = dataQueryState;
   const all = (data ?? []) as any[];
   const base = entity ? all.filter((r) => r.entity === entity) : all;
   const search = useSearch(base);
@@ -49,6 +51,8 @@ export default function AuditPage() {
     ...new Set(all.map((r) => r.entity).filter(Boolean)),
   ] as string[];
 
+  const failure = queryFailure([dataQueryState]);
+  if (failure) return failure;
   return (
     <div className="space-y-5">
       <div className="flex items-end justify-between gap-4 flex-wrap">

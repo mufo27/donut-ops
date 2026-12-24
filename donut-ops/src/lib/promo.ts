@@ -14,8 +14,11 @@ export type PromoInput = {
   scopeId: string | null;
   buyQty: number | null;
   getQty: number | null;
-  percent: any;
-  bundlePrice: any;
+  percent: number | { toNumber(): number } | null;
+  bundlePrice: number | { toNumber(): number } | null;
+  validFrom?: Date | null;
+  validTo?: Date | null;
+  active?: boolean;
 };
 
 function matchScope(p: PromoInput, l: PromoLine) {
@@ -25,10 +28,20 @@ function matchScope(p: PromoInput, l: PromoLine) {
   return false;
 }
 
-export function applyPromotions(lines: PromoLine[], promos: PromoInput[]) {
+export function applyPromotions(
+  lines: PromoLine[],
+  promos: PromoInput[],
+  now = new Date(),
+) {
   let discount = 0;
   const applied: string[] = [];
   for (const p of promos) {
+    if (
+      p.active === false ||
+      (p.validFrom && now < p.validFrom) ||
+      (p.validTo && now >= p.validTo)
+    )
+      continue;
     const hit = lines.filter((l) => matchScope(p, l));
     if (!hit.length) continue;
     if (p.type === "BUY_X_GET_Y" && p.buyQty && p.getQty) {

@@ -4,18 +4,14 @@ import { resolveScopeFilter } from "@/lib/scope";
 import type { Session } from "next-auth";
 import { ApiError } from "@/lib/api";
 
-export function thaiStart(now = new Date()) {
-  return new Date(
-    new Date(now.getTime() + 25200000).toISOString().slice(0, 10) +
-      "T00:00:00+07:00",
-  );
-}
+export { thaiStart, thaiDate } from "@/lib/reportPeriod";
 export async function financialRows(
   user: Session["user"],
   outletId: string | undefined,
   from: Date,
   to: Date,
   region?: string,
+  orderType?: "RETAIL" | "WHOLESALE",
 ) {
   if (!user.permissions.includes("finance.read"))
     throw new ApiError("FORBIDDEN", "ไม่มีสิทธิ์ดูต้นทุน", 403);
@@ -30,11 +26,11 @@ export async function financialRows(
   const [outlets, orders, waste, expenses, shifts, prices] = await Promise.all([
     prisma.outlet.findMany({
       where: { id: filter.outletId },
-      select: { id: true, name: true },
+      select: { id: true, name: true, active: true, type: true, region: true },
       orderBy: { code: "asc" },
     }),
     prisma.saleOrder.findMany({
-      where: { ...filter, createdAt: range },
+      where: { ...filter, createdAt: range, orderType },
       select: {
         outletId: true,
         total: true,
@@ -62,21 +58,30 @@ export async function financialRows(
       : [],
     cogsMap(),
   ]);
-  const rows = outlets.map((o) => ({
-    id: o.id,
-    name: o.name,
-    CASH: 0,
-    TRANSFER: 0,
-    CARD: 0,
-    wholesale: 0,
-    revenue: 0,
-    voided: 0,
-    cost: 0,
-    waste: 0,
-    expenses: 0,
-    variance: user.permissions.includes("shift.read") ? 0 : null,
-    profit: 0,
-  }));
+  const activity = new Set(
+    [...orders, ...waste, ...expenses, ...shifts].map((x) => x.outletId),
+  );
+  const rows = outlets
+    .filter((o) => o.active || activity.has(o.id))
+    .map((o) => ({
+      id: o.id,
+      name: o.name,
+      active: o.active,
+      region: o.region,
+      paidOrders: 0,
+      type: o.type,
+      CASH: 0,
+      TRANSFER: 0,
+      CARD: 0,
+      wholesale: 0,
+      revenue: 0,
+      voided: 0,
+      cost: 0,
+      waste: 0,
+      expenses: 0,
+      variance: user.permissions.includes("shift.read") ? 0 : null,
+      profit: 0,
+    }));
   const byId = new Map(rows.map((r) => [r.id, r]));
   for (const sale of orders) {
     const r = byId.get(sale.outletId)!;
@@ -85,6 +90,7 @@ export async function financialRows(
       continue;
     }
     if (sale.status !== "PAID") continue;
+    r.paidOrders++;
     r[sale.paymentMethod] += Number(sale.total);
     r.revenue += Number(sale.total);
     if (sale.orderType === "WHOLESALE") r.wholesale += Number(sale.total);
@@ -98,7 +104,7 @@ export async function financialRows(
     r.variance = Number(r.variance) + Number(s.counted) - Number(s.expected);
   }
   for (const r of rows) r.profit = r.revenue - r.cost - r.waste - r.expenses;
-  return rows.map(({ id, ...r }) =>
+  return rows.map((r) =>
     Object.fromEntries(
       Object.entries(r).map(([k, v]) => [
         k,

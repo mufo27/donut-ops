@@ -87,7 +87,8 @@ export const PATCH = handler(
     const effRoleId = data.roleId ?? target.roleId;
     const effRole = await prisma.role.findUnique({ where: { id: effRoleId } });
     if (effRole) {
-      const outletId = data.outletId ?? target.outletId;
+      const outletId =
+        data.outletId === undefined ? target.outletId : data.outletId;
       if (effRole.name === "HQ_ADMIN") {
         const other = await prisma.user.findFirst({
           where: {

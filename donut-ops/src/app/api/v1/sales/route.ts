@@ -4,8 +4,8 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { handler, ok, requirePerm, ApiError, num } from "@/lib/api";
 import { consumeFefo } from "@/lib/fefo";
-import { unitPrice } from "@/lib/pricing";
-import { applyPromotions } from "@/lib/promo";
+import { priceOrder } from "@/lib/pricing";
+import type { Prisma } from "@prisma/client";
 import { assertScope, resolveScopeFilter } from "@/lib/scope";
 import { audit } from "@/lib/audit";
 
@@ -26,15 +26,12 @@ const schema = z.object({
 });
 
 export const POST = handler(async (req: Request) => {
-  const body0 = await req
-    .clone()
-    .json()
-    .catch(() => ({}));
-  const isWholesale = body0?.orderType === "WHOLESALE";
+  const input = await req.json().catch(() => null);
+  const isWholesale = input?.orderType === "WHOLESALE";
   const user = await requirePerm(
     isWholesale ? "wholesale.write" : "sales.write",
   );
-  const body = schema.parse(await req.json());
+  const body = schema.parse(input);
   assertScope(user, body.outletId);
   if (body.requestId) {
     const existing = await prisma.saleOrder.findUnique({
@@ -69,29 +66,17 @@ export const POST = handler(async (req: Request) => {
     const products = await tx.product.findMany({
       where: { id: { in: body.items.map((i) => i.productId) } },
     });
-    const pmap: Record<string, any> = {};
-    for (const p of products) pmap[p.id] = p;
-
-    if (body.items.some((i) => !pmap[i.productId]?.active))
-      throw new ApiError("NOT_FOUND", "ไม่พบสินค้าที่เปิดขาย", 404);
-    const promoLines = body.items.map((i) => ({
-      productId: i.productId,
-      categoryId: pmap[i.productId]?.categoryId ?? "",
-      qty: i.qty,
-      unitPrice: unitPrice(pmap[i.productId], body.orderType),
-    }));
-    let subtotal = promoLines.reduce((s, l) => s + l.qty * l.unitPrice, 0);
-    let discount = body.discount;
-    let promoApplied: string | null = null;
-
-    if (body.orderType === "RETAIL") {
-      const promos = await tx.promotion.findMany({ where: { active: true } });
-      const res = applyPromotions(promoLines, promos as any);
-      discount = res.discount;
-      if (res.applied.length) promoApplied = res.applied.join(" · ");
-    }
-    discount = Math.min(discount, subtotal);
-    const total = subtotal - discount;
+    const promos = isWholesale
+      ? []
+      : await tx.promotion.findMany({ where: { active: true } });
+    const { lines, subtotal, discount, total, applied } = priceOrder(
+      body.items,
+      products,
+      body.orderType,
+      promos,
+      body.discount,
+    );
+    const promoApplied = applied.length ? applied.join(" · ") : null;
 
     if (
       !isWholesale &&
@@ -103,14 +88,13 @@ export const POST = handler(async (req: Request) => {
         409,
       );
     const code = await documentCode(isWholesale ? "WS" : "INV", tx);
-    const orderItems: any[] = [];
-    for (const it of body.items) {
-      const p = pmap[it.productId];
-      if (!p) throw new ApiError("NOT_FOUND", "ไม่พบสินค้า");
+    const orderItems: Prisma.SaleOrderItemUncheckedCreateWithoutOrderInput[] =
+      [];
+    for (const { productId, qty, unitPrice } of lines) {
       const allocations = await consumeFefo(
         tx,
-        { outletId: body.outletId, productId: p.id },
-        it.qty,
+        { outletId: body.outletId, productId },
+        qty,
         {
           type: "OUT",
           refType: "SALE",
@@ -119,13 +103,12 @@ export const POST = handler(async (req: Request) => {
           note: body.orderType,
         },
       );
-      const up = unitPrice(p, body.orderType);
       orderItems.push({
-        productId: p.id,
-        qty: it.qty,
-        unitPrice: up,
-        lineTotal: up * it.qty,
-        lotAllocations: allocations as any,
+        productId,
+        qty,
+        unitPrice,
+        lineTotal: unitPrice * qty,
+        lotAllocations: allocations,
       });
     }
     await tx.saleOrder.create({
@@ -181,7 +164,11 @@ export const GET = handler(async (req: Request) => {
   );
   const outletId = url.searchParams.get("outletId") || undefined;
   const region = url.searchParams.get("region") || undefined;
-  const where: any = await resolveScopeFilter(user, outletId, region);
+  const where: Prisma.SaleOrderWhereInput = await resolveScopeFilter(
+    user,
+    outletId,
+    region,
+  );
   if (orderType)
     where.orderType = z.enum(["RETAIL", "WHOLESALE"]).parse(orderType);
   if (!user.permissions.includes("wholesale.read")) where.orderType = "RETAIL";

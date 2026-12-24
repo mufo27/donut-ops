@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { reportDays, reportPeriod } from "@/lib/reportPeriod";
 import {
   buildCacheKey,
   getOrSetCache,
@@ -11,7 +13,12 @@ import { resolveScopeFilter } from "@/lib/scope";
 export const GET = handler(async (req: Request) => {
   const user = await requirePerm("report.read");
   const url = new URL(req.url);
-  const days = Number(url.searchParams.get("days") ?? 30);
+  const days = reportDays(url.searchParams, 30);
+  const { from, to } = reportPeriod(url.searchParams, days);
+  const orderType = z
+    .enum(["RETAIL", "WHOLESALE"])
+    .optional()
+    .parse(url.searchParams.get("orderType") || undefined);
   const filter = await resolveScopeFilter(
     user,
     url.searchParams.get("outletId") || undefined,
@@ -22,6 +29,8 @@ export const GET = handler(async (req: Request) => {
     scope: user.scopeOutlets,
     params: {
       days,
+      orderType: orderType ?? "",
+      to: timeBucket(url.searchParams.get("to"), 60),
       from: timeBucket(url.searchParams.get("from"), 60),
       outletId: url.searchParams.get("outletId") || "",
       region: url.searchParams.get("region") || "",
@@ -31,10 +40,10 @@ export const GET = handler(async (req: Request) => {
     const orders = await prisma.saleOrder.findMany({
       where: {
         status: "PAID",
+        orderType,
         createdAt: {
-          gte: url.searchParams.has("from")
-            ? new Date(url.searchParams.get("from")!)
-            : new Date(Date.now() - days * 86400000),
+          gte: from,
+          lte: to,
         },
         ...filter,
       },

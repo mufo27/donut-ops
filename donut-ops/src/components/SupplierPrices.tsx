@@ -1,4 +1,5 @@
 "use client";
+import { queryFailure } from "@/components/QueryStatus";
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -26,25 +27,34 @@ import { usePagination, Pager } from "@/components/Pager";
 import { useConfirm } from "@/components/confirm";
 
 // ราคาซื้อต่อสินค้าของซัพพลายเออร์ (ใช้เติมราคาตอนสร้าง PO อัตโนมัติ)
-export default function SupplierPrices({ canWrite }: { canWrite: boolean }) {
+export default function SupplierPrices({
+  canWrite,
+  canRead,
+}: {
+  canWrite: boolean;
+  canRead: boolean;
+}) {
   const qc = useQueryClient();
   const confirm = useConfirm();
   const [supplierId, setSupplierId] = useState("");
   const [edits, setEdits] = useState<Record<string, string>>({});
 
-  const { data: suppliers } = useQuery({
+  const suppliersQueryState = useQuery({
     queryKey: ["suppliers"],
     queryFn: () => api("/suppliers"),
   });
-  const { data: products } = useQuery({
+  const { data: suppliers } = suppliersQueryState;
+  const productsQueryState = useQuery({
     queryKey: ["products"],
     queryFn: () => api("/products"),
   });
-  const { data: prices } = useQuery({
+  const { data: products } = productsQueryState;
+  const pricesQueryState = useQuery({
     queryKey: ["supplier-prices", supplierId],
     queryFn: () => api(`/suppliers/${supplierId}/products`),
-    enabled: !!supplierId,
+    enabled: canRead && !!supplierId,
   });
+  const { data: prices } = pricesQueryState;
 
   const priceMap = new Map(
     ((prices ?? []) as any[]).map((p) => [p.productId, p]),
@@ -75,6 +85,12 @@ export default function SupplierPrices({ canWrite }: { canWrite: boolean }) {
     onError: (e: any) => toast.error(e.message),
   });
 
+  const failure = queryFailure([
+    suppliersQueryState,
+    productsQueryState,
+    pricesQueryState,
+  ]);
+  if (failure) return failure;
   return (
     <Card>
       <div className="flex items-center gap-3 border-b px-5 py-3 flex-wrap">
@@ -162,7 +178,11 @@ export default function SupplierPrices({ canWrite }: { canWrite: boolean }) {
                   )}
                 </TableCell>
                 <TableCell className="text-xs text-muted-foreground">
-                  {p.saved ? "ตั้งราคาแล้ว" : "ยังไม่ตั้ง"}
+                  {!canRead
+                    ? "กรอกราคาใหม่ได้"
+                    : p.saved
+                      ? "ตั้งราคาแล้ว"
+                      : "ยังไม่ตั้ง"}
                 </TableCell>
               </TableRow>
             ))}

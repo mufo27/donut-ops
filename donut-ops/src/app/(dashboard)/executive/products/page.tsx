@@ -122,7 +122,7 @@ export default function ExecutiveProductsPage() {
 
   const hasFilter = Boolean(region || storeId || orderType || q.trim());
 
-  const status = useQueryStatus([pQuery]);
+  const status = useQueryStatus([pQuery, supQuery]);
   if (status.blocked) return status.notice;
 
   return (
@@ -207,7 +207,7 @@ export default function ExecutiveProductsPage() {
           <span className="text-xs font-medium text-muted-foreground whitespace-nowrap">
             ช่วงเวลา
           </span>
-          <div className="flex rounded-md border p-0.5 bg-background">
+          <div className="flex max-w-full flex-wrap rounded-md border p-0.5 bg-background">
             {RANGES.map((r) => (
               <button
                 key={r.d}
@@ -237,7 +237,7 @@ export default function ExecutiveProductsPage() {
       </div>
 
       {/* KPIs */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,180px),1fr))] gap-3">
         <Tile
           icon={Boxes}
           label="สินค้าที่ขายได้"
@@ -263,7 +263,7 @@ export default function ExecutiveProductsPage() {
         />
         <Tile
           icon={Truck}
-          label="ยอดจัดซื้อสะสม"
+          label="ยอดจัดซื้อสะสมทุกช่วงเวลา"
           value={bath(totalPurchase)}
           sub={<span>{fmt(suppliers.length)} ซัพพลายเออร์</span>}
         />
@@ -272,7 +272,7 @@ export default function ExecutiveProductsPage() {
       {/* Product Table with tabs */}
       <Card>
         <CardHeader className="pb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div className="flex rounded-md border p-0.5 bg-background w-fit">
+          <div className="flex max-w-full flex-wrap rounded-md border p-0.5 bg-background w-fit">
             {[
               { k: "all", t: `สินค้าทำกำไร (${d?.products?.length ?? 0})` },
               { k: "low", t: `Margin ต่ำ (${d?.lowMargin?.length ?? 0})` },
@@ -381,10 +381,12 @@ export default function ExecutiveProductsPage() {
       </Card>
 
       {/* Purchase by supplier */}
-      <div className="grid lg:grid-cols-12 gap-4">
-        <Card className="lg:col-span-7">
+      <div className="grid xl:grid-cols-12 gap-4">
+        <Card className="xl:col-span-7">
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm">ยอดจัดซื้อแยกตามซัพพลายเออร์</CardTitle>
+            <CardTitle className="text-sm">
+              ยอดจัดซื้อแยกตามซัพพลายเออร์ (ทุกคลัง ทุกช่วงเวลา)
+            </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="h-[220px]">
@@ -426,7 +428,7 @@ export default function ExecutiveProductsPage() {
             </div>
           </CardContent>
         </Card>
-        <Card className="lg:col-span-5">
+        <Card className="xl:col-span-5">
           <CardHeader className="pb-3">
             <CardTitle className="text-sm">สัดส่วนการสั่งซื้อ</CardTitle>
           </CardHeader>

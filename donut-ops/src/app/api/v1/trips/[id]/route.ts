@@ -1,3 +1,4 @@
+import { attachDrafts } from "@/lib/trip";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { handler, ok, requirePerm, ApiError, num } from "@/lib/api";
@@ -76,53 +77,30 @@ export const PATCH = handler(
     if (trip.status !== "PLANNED")
       throw new ApiError("VALIDATION", "แก้รอบได้เฉพาะสถานะ PLANNED", 422);
 
-    if (body.addDispatchIds?.length) {
-      const dos = await prisma.dispatchOrder.findMany({
-        where: { id: { in: body.addDispatchIds } },
-      });
-      for (const d of dos) {
-        if (d.fromHubId !== trip.dcId || d.status !== "DRAFT" || d.tripId)
-          throw new ApiError(
-            "VALIDATION",
-            `ใบ ${d.code} ผูกเข้ารอบนี้ไม่ได้ (ต้องเป็นร่างจาก DC เดียวกันและยังไม่ผูกรอบ)`,
-            422,
-          );
-      }
-    }
-    if (body.removeDispatchIds?.length) {
-      const inTrip = new Set(trip.dispatches.map((d) => d.id));
-      for (const id of body.removeDispatchIds)
-        if (!inTrip.has(id))
-          throw new ApiError("VALIDATION", "ใบส่งไม่ได้อยู่ในรอบนี้", 422);
-    }
     await prisma.$transaction(async (tx) => {
-      await tx.deliveryTrip.update({
-        where: { id: trip.id },
-        data: {
-          ...(body.routeName !== undefined
-            ? { routeName: body.routeName }
-            : {}),
-          ...(body.scheduledDate !== undefined
-            ? { scheduledDate: body.scheduledDate }
-            : {}),
-          ...(body.driverName !== undefined
-            ? { driverName: body.driverName }
-            : {}),
-          ...(body.note !== undefined ? { note: body.note } : {}),
-          ...(body.addDispatchIds?.length
-            ? {
-                dispatches: {
-                  connect: body.addDispatchIds.map((id) => ({ id })),
-                },
-              }
-            : {}),
-        },
+      const { addDispatchIds = [], removeDispatchIds = [], ...changes } = body;
+      const claim = await tx.deliveryTrip.updateMany({
+        where: { id: trip.id, status: "PLANNED" },
+        data: { ...changes, status: "PLANNED" },
       });
-      if (body.removeDispatchIds?.length)
-        await tx.dispatchOrder.updateMany({
-          where: { id: { in: body.removeDispatchIds } },
+      if (!claim.count)
+        throw new ApiError("IDEMPOTENT_CONFLICT", "สถานะรอบส่งเปลี่ยนแล้ว", 409);
+      await attachDrafts(tx, trip.id, trip.dcId, addDispatchIds);
+      if (removeDispatchIds.length) {
+        const result = await tx.dispatchOrder.updateMany({
+          where: {
+            id: { in: removeDispatchIds },
+            tripId: trip.id,
+            status: "DRAFT",
+          },
           data: { tripId: null },
         });
+        if (
+          result.count !== removeDispatchIds.length ||
+          addDispatchIds.some((id) => removeDispatchIds.includes(id))
+        )
+          throw new ApiError("VALIDATION", "ใบส่งไม่อยู่ในรอบหรือไม่ใช่ร่าง", 422);
+      }
     });
     await audit({
       userId: user.id,

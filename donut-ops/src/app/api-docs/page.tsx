@@ -6,22 +6,24 @@ import "swagger-ui-dist/swagger-ui.css";
 export default function ApiDocsPage() {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    const container = ref.current;
+    if (!container) return;
     let mounted = true;
     (async () => {
       const SwaggerUIBundle = (
         await import("swagger-ui-dist/swagger-ui-bundle.js")
       ).default;
-      if (!mounted || !ref.current) return;
+      if (!mounted) return;
       SwaggerUIBundle({
         url: "/api/v1/openapi",
-        domNode: ref.current,
+        domNode: container,
         deepLinking: true,
         persistAuthorization: true,
       });
     })();
     return () => {
       mounted = false;
-      if (ref.current) ref.current.innerHTML = "";
+      container.replaceChildren();
     };
   }, []);
   return (

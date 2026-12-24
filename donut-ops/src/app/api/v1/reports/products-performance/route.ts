@@ -1,3 +1,4 @@
+import { reportDays, reportPeriod } from "@/lib/reportPeriod";
 import { prisma } from "@/lib/prisma";
 import { handler, ok, requirePerm, num } from "@/lib/api";
 import { cogsMap, soldCost } from "@/lib/calc";
@@ -6,7 +7,7 @@ import { outletFilter } from "@/lib/scope";
 export const GET = handler(async (req: Request) => {
   const user = await requirePerm("executive.read");
   const url = new URL(req.url);
-  const days = Math.max(1, Number(url.searchParams.get("days") || 30));
+  const days = reportDays(url.searchParams, 30);
   const regionParam = url.searchParams.get("region") || "";
   const orderTypeParam = url.searchParams.get("orderType") || "";
   const orderTypeFilter: { orderType?: "RETAIL" | "WHOLESALE" } =
@@ -14,8 +15,7 @@ export const GET = handler(async (req: Request) => {
       ? { orderType: orderTypeParam }
       : {};
 
-  const to = new Date();
-  const from = new Date(to.getTime() - days * 86400000);
+  const { from, to } = reportPeriod(url.searchParams, days);
   const now = new Date();
 
   const f = outletFilter(user, url.searchParams.get("outletId") || undefined);

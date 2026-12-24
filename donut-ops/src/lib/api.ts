@@ -38,6 +38,8 @@ export function handler(fn: (req: Request, ctx: any) => Promise<NextResponse>) {
     } catch (e: any) {
       if (e?.digest === "DYNAMIC_SERVER_USAGE") throw e;
       if (e instanceof ApiError) return fail(e.code, e.message, e.status);
+      if (e instanceof SyntaxError && /JSON/i.test(e.message))
+        return fail("VALIDATION", "รูปแบบ JSON ไม่ถูกต้อง", 400);
       if (e instanceof ZodError) {
         const first = e.issues?.[0];
         const field = first?.path?.join(".") || "ข้อมูล";

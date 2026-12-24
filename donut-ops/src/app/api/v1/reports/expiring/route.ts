@@ -1,15 +1,17 @@
+import { reportDays } from "@/lib/reportPeriod";
 import { prisma } from "@/lib/prisma";
 import { handler, ok, requirePerm, num } from "@/lib/api";
-import { outletFilter } from "@/lib/scope";
+import { resolveScopeFilter } from "@/lib/scope";
 
-// มูลค่าสินค้าใกล้หมดอายุ แยก DC/สาขา (รวมล็อตที่หมดอายุแล้ว)
+// เฉพาะล็อตที่ยังขายได้ภายในช่วงวันที่เลือก
 export const GET = handler(async (req: Request) => {
   const user = await requirePerm("cost.read");
   const url = new URL(req.url);
-  const days = Number(url.searchParams.get("days") ?? 5);
-  const filter = outletFilter(
+  const days = reportDays(url.searchParams, 5);
+  const filter = await resolveScopeFilter(
     user,
     url.searchParams.get("outletId") || undefined,
+    url.searchParams.get("region") || undefined,
   );
   const lots = await prisma.stockLot.findMany({
     where: {

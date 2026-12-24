@@ -17,7 +17,79 @@ import { refill, lotBalances } from "../src/lib/inventory";
 import { soldCost } from "../src/lib/calc";
 import { pickFefo } from "../src/lib/fefo";
 import { outletFilter } from "../src/lib/scope";
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
+import { applyPromotions } from "../src/lib/promo";
+import { promotionCreate } from "../src/lib/promotionFields";
+import { reportPeriod } from "../src/lib/reportPeriod";
+import { priceOrder } from "../src/lib/pricing";
+
+test("retail applies promotions and ignores wholesale discounts", () => {
+  const products = [
+    {
+      id: "a",
+      active: true,
+      categoryId: "food",
+      retailPrice: new Prisma.Decimal(25),
+      wholesalePrice: new Prisma.Decimal(18),
+    },
+  ];
+  const items = [{ productId: "a", qty: 2 }];
+  const promos = [
+    {
+      id: "p",
+      name: "Sale",
+      type: "PERCENT_OFF",
+      scope: "CATEGORY",
+      scopeId: "food",
+      percent: 10,
+      bundlePrice: null,
+      buyQty: null,
+      getQty: null,
+    },
+  ];
+  const retail = priceOrder(items, products, "RETAIL", promos, 30);
+  assert.equal(retail.subtotal, 50);
+  assert.equal(retail.discount, 5);
+  assert.equal(retail.total, 45);
+  assert.equal(retail.applied.length, 1);
+  const wholesale = priceOrder(items, products, "WHOLESALE", promos, 3);
+  assert.equal(wholesale.total, 33);
+  assert.deepEqual(wholesale.applied, []);
+});
+test("wholesale uses fallback pricing and caps the discount at subtotal", () => {
+  const result = priceOrder(
+    [{ productId: "b", qty: 3 }],
+    [
+      {
+        id: "b",
+        categoryId: "food",
+        active: true,
+        retailPrice: new Prisma.Decimal(25),
+        wholesalePrice: new Prisma.Decimal(0),
+      },
+    ],
+    "WHOLESALE",
+    [],
+    100,
+  );
+  assert.equal(result.lines[0].unitPrice, 20);
+  assert.equal(result.discount, 60);
+  assert.equal(result.total, 0);
+});
+test("missing or inactive products cannot be priced", () => {
+  const items = [{ productId: "c", qty: 1 }];
+  const inactive = {
+    id: "c",
+    categoryId: "food",
+    active: false,
+    retailPrice: new Prisma.Decimal(5),
+    wholesalePrice: new Prisma.Decimal(4),
+  };
+  for (const products of [[], [inactive]])
+    assert.throws(() => priceOrder(items, products, "RETAIL", []), {
+      code: "NOT_FOUND",
+    });
+});
 
 test("expired inventory cannot satisfy replenishment demand", () => {
   const balances = lotBalances(
@@ -78,7 +150,15 @@ test("FEFO skips expired stock and splits eligible lots", async () => {
       ["2", 1],
     ],
   );
-  await assert.rejects(pickFefo(db, key, 9), { code: "LOT_EXPIRED" });
+  await assert.rejects(pickFefo(db, key, 9), { code: "INSUFFICIENT_STOCK" });
+  const expired = {
+    stockLot: { findMany: async () => [{ qty: 4, expiryDate: new Date(0) }] },
+  } as unknown as Prisma.TransactionClient;
+  await assert.rejects(pickFefo(expired, key, 9), {
+    code: "LOT_EXPIRED",
+    status: 422,
+  });
+  await assert.rejects(pickFefo(db, key, NaN), { code: "VALIDATION" });
 });
 
 test("Thai midnight and five-day expiry boundaries", () => {
@@ -203,4 +283,50 @@ test("cache helper handles HIT, MISS, and fail-open BYPASS", async () => {
   };
   const fallback = await getOrSetCache("k3", 60, load, { store: broken });
   assert.deepEqual(fallback, { data: { count: 3 }, status: "BYPASS" });
+});
+
+test("promotion windows use inclusive start and exclusive end across Thai midnight", () => {
+  const window = {
+    name: "night",
+    type: "PERCENT_OFF",
+    percent: 10,
+    validFrom: "2026-12-24T00:00:00+07:00",
+    validTo: "2026-12-24T01:00:00+07:00",
+  };
+  const p = {
+    id: "1",
+    scopeId: null,
+    buyQty: null,
+    getQty: null,
+    bundlePrice: null,
+    percent: 10,
+    ...promotionCreate.parse(window),
+  };
+  const discount = (time: string) =>
+    applyPromotions(
+      [{ productId: "a", categoryId: "c", qty: 1, unitPrice: 100 }],
+      [p],
+      new Date(time),
+    ).discount;
+  assert.equal(discount("2026-12-23T16:59:59Z"), 0);
+  assert.equal(discount("2026-12-23T17:00:00Z"), 10);
+  assert.equal(discount("2026-12-23T18:00:00Z"), 0);
+  assert.equal(
+    promotionCreate.safeParse({ ...window, validTo: window.validFrom }).success,
+    false,
+  );
+});
+
+test("report periods count Thai calendar days, including the current day", () => {
+  const params = new URLSearchParams({ to: "2026-12-24T17:30:00Z" });
+  assert.equal(
+    reportPeriod(params).from.toISOString(),
+    "2026-12-24T17:00:00.000Z",
+  );
+  assert.equal(
+    reportPeriod(params, 7).from.toISOString(),
+    "2026-12-18T17:00:00.000Z",
+  );
+  params.set("from", "2026-12-26T00:00:00Z");
+  assert.throws(() => reportPeriod(params), { code: "VALIDATION" });
 });

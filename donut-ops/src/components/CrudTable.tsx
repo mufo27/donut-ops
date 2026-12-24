@@ -1,7 +1,7 @@
 "use client";
 import { useQueryStatus } from "@/components/QueryStatus";
 import { useSession } from "next-auth/react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -87,11 +87,14 @@ export default function CrudTable({
       if (v) setPrefs(JSON.parse(v));
     } catch {}
   }, [storage]);
-  const update = (p: Partial<typeof prefs>) => {
-    const v = { ...prefs, ...p };
-    setPrefs(v);
-    sessionStorage.setItem(storage, JSON.stringify(v));
-  };
+  const update = useCallback(
+    (p: Partial<typeof prefs>) => {
+      const v = { ...prefs, ...p };
+      setPrefs(v);
+      sessionStorage.setItem(storage, JSON.stringify(v));
+    },
+    [prefs, storage],
+  );
   const columns = all.filter((c) => !hidden.includes(c.header));
   const params = new URLSearchParams({ q, sort, dir, page: String(page) });
   const dataQuery = useQuery({
@@ -103,7 +106,7 @@ export default function CrudTable({
   const pages = Math.max(1, Math.ceil(totalRows / 20));
   useEffect(() => {
     if (dataQuery.isSuccess && page > pages) update({ page: pages });
-  }, [page, pages, dataQuery.isSuccess]);
+  }, [page, pages, dataQuery.isSuccess, update]);
   const invalidate = () => {
     qc.invalidateQueries({ queryKey: [apiBase] });
     qc.invalidateQueries({ queryKey: ["summary"] });
@@ -156,7 +159,18 @@ export default function CrudTable({
   }
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    save.mutate(form);
+    const values = { ...form };
+    for (const field of fields) {
+      const value = values[field.name];
+      if (field.type === "number") {
+        if (value === "" || value == null) delete values[field.name];
+        else values[field.name] = Number(value);
+      }
+    }
+    if (apiBase === "products" && values.barcode === "") values.barcode = null;
+    if (apiBase === "promotions" && values.scopeId === "")
+      values.scopeId = null;
+    save.mutate(values);
   }
 
   const renderField = (f: Field) => {
@@ -194,8 +208,7 @@ export default function CrudTable({
         onChange={(e) =>
           setForm({
             ...form,
-            [f.name]:
-              f.type === "number" ? Number(e.target.value) : e.target.value,
+            [f.name]: e.target.value,
           })
         }
       />

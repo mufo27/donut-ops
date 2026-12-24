@@ -121,7 +121,8 @@ export default function AppShell({
   const outlets = mine?.outlets ?? [];
   const isExecutive = user.roleName === "EXECUTIVE";
   const isGlobal = user.scopeOutlets === null;
-  const canSwitch = !isExecutive && !isAdmin && (isGlobal || outlets.length > 1);
+  const canSwitch =
+    !isExecutive && !isAdmin && (isGlobal || outlets.length > 1);
   const current = useOutlet();
   useEffect(() => {
     if (!mine) return;
@@ -144,9 +145,7 @@ export default function AppShell({
       );
       const regions = Array.from(
         new Set<string>(
-          storeOutlets.map((o: any) =>
-            String(o.region?.trim() || "ไม่ระบุเขต"),
-          ),
+          storeOutlets.map((o: any) => String(o.region?.trim() || "ไม่ระบุเขต")),
         ),
       );
       const preferredRegion =
@@ -189,7 +188,7 @@ export default function AppShell({
     const pick =
       user.outletId && ids.includes(user.outletId)
         ? user.outletId
-        : (outlets[0]?.id ?? null);
+        : (mine.outlets[0]?.id ?? null);
     setOutlet(pick);
   }, [
     mine,
@@ -264,7 +263,7 @@ export default function AppShell({
   );
 
   const Sidebar = (
-    <aside className="flex h-full w-[250px] flex-col border-r bg-card">
+    <aside className="flex h-full w-[250px] max-w-[90vw] overflow-y-auto flex-col border-r bg-card">
       <div className="px-4 py-4">
         <div className="flex items-center gap-2.5">
           <span className="grid h-8 w-8 place-items-center rounded-lg bg-primary text-primary-foreground">
@@ -452,7 +451,7 @@ export default function AppShell({
         )}
       </div>
 
-      <nav className="flex-1 overflow-y-auto px-3 pb-2">
+      <nav className="min-h-24 flex-1 overflow-y-auto px-3 pb-2">
         {pinned.length > 0 && (
           <div className="mb-4">
             <p className="text-xs text-muted-foreground px-3">เมนูโปรด</p>
@@ -552,7 +551,7 @@ export default function AppShell({
   );
 
   return (
-    <div className="flex h-screen overflow-hidden bg-background">
+    <div className="flex h-dvh overflow-hidden bg-background">
       {!collapsed && <div className="hidden lg:block">{Sidebar}</div>}
       {open && (
         <div className="fixed inset-0 z-40 lg:hidden">
@@ -564,7 +563,7 @@ export default function AppShell({
         </div>
       )}
       <div className="flex flex-1 flex-col overflow-hidden">
-        <header className="flex h-14 items-center gap-3 border-b bg-card px-4">
+        <header className="flex h-14 shrink-0 items-center gap-1 border-b bg-card px-2 sm:gap-3 sm:px-4">
           <Button
             variant="ghost"
             size="icon"
@@ -694,7 +693,7 @@ export default function AppShell({
           </div>
         </header>
         <main className="flex-1 overflow-y-auto">
-          <div className="mx-auto max-w-[1240px] p-4 lg:p-6">
+          <div className="mx-auto max-w-[1600px] p-3 sm:p-4 xl:p-6">
             {currentPage || pathname === "/" ? (
               children
             ) : (

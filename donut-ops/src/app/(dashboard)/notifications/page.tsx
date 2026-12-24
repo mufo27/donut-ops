@@ -1,4 +1,5 @@
 "use client";
+import { queryFailure } from "@/components/QueryStatus";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { PageHeader } from "@/components/PageHeader";
@@ -100,15 +101,12 @@ function getMeta(n: Notif): NotifMeta {
       label: "นำเข้าข้อมูล",
       badgeVariant: n.severity === "CRITICAL" ? "destructive" : "warning",
       borderClass:
-        n.severity === "CRITICAL"
-          ? "border-l-destructive"
-          : "border-l-warning",
+        n.severity === "CRITICAL" ? "border-l-destructive" : "border-l-warning",
       iconClass:
         n.severity === "CRITICAL"
           ? "bg-destructive/12 text-destructive"
           : "bg-warning/15 text-warning",
-      dotClass:
-        n.severity === "CRITICAL" ? "bg-destructive" : "bg-warning",
+      dotClass: n.severity === "CRITICAL" ? "bg-destructive" : "bg-warning",
       actionLabel: "ตรวจข้อมูลหลัก",
       href: "/master",
     };
@@ -413,10 +411,12 @@ const KPI_META: Record<
   },
 };
 
+const EMPTY_NOTIFICATIONS: Notif[] = [];
+
 export default function NotificationsPage() {
   const { data: session } = useSession();
   const role = session?.user?.roleName ?? "";
-  const perms = session?.user?.permissions ?? [];
+  const perms = session?.user?.permissions;
   const qc = useQueryClient();
   const confirm = useConfirm();
   const [category, setCategory] = useState<Category>("ALL");
@@ -424,16 +424,16 @@ export default function NotificationsPage() {
   const [groupByDate, setGroupByDate] = useState(true);
 
   const allowedRoutes = useMemo(
-    () => new Set(navigation(role, perms).map((n) => n.key)),
+    () => new Set(navigation(role, perms ?? []).map((n) => n.key)),
     [role, perms],
   );
 
-  const { data, isLoading } = useQuery({
+  const allQueryState = useQuery({
     queryKey: ["notifications"],
-    queryFn: () => api("/notifications"),
+    queryFn: () => api<Notif[]>("/notifications"),
   });
+  const { data: all = EMPTY_NOTIFICATIONS, isLoading } = allQueryState;
 
-  const all = (data ?? []) as Notif[];
   const unread = useMemo(() => all.filter((n) => !n.read), [all]);
   const unreadCount = unread.length;
 
@@ -529,6 +529,8 @@ export default function NotificationsPage() {
       .map((g) => ({ title: g, items: map.get(g) ?? [] }));
   }, [pg.slice, groupByDate]);
 
+  const failure = queryFailure([allQueryState]);
+  if (failure) return failure;
   return (
     <div className="space-y-5 min-w-0">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -544,8 +546,7 @@ export default function NotificationsPage() {
             )}
           </div>
           <p className="text-sm text-muted-foreground mt-1">
-            {ROLE_SUBTITLES[role] ??
-              "ศูนย์รวมงานค้างและแจ้งเตือนตามบทบาทของคุณ"}
+            {ROLE_SUBTITLES[role] ?? "ศูนย์รวมงานค้างและแจ้งเตือนตามบทบาทของคุณ"}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

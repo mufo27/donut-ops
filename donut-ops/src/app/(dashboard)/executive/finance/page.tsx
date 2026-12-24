@@ -86,18 +86,18 @@ export default function ExecutiveFinancePage() {
   });
 
   const trendQuery = useQuery({
-    queryKey: ["executive-finance-trend", days],
-    queryFn: () => api<any[]>(`/reports/sales-trend?days=${days}`),
+    queryKey: ["executive-finance-trend", days, region, orderType],
+    queryFn: () => api<any[]>(`/reports/sales-trend?${params}`),
   });
 
   const fromIso = dQuery.data?.period?.from;
   const toIso = dQuery.data?.period?.to;
   const finQuery = useQuery({
-    queryKey: ["executive-finance-rows", fromIso, toIso],
+    queryKey: ["executive-finance-rows", fromIso, toIso, region, orderType],
     enabled: Boolean(fromIso && toIso),
     queryFn: () =>
       api<any[]>(
-        `/reports/finance?from=${encodeURIComponent(fromIso)}&to=${encodeURIComponent(toIso)}`,
+        `/reports/finance?${params}&from=${encodeURIComponent(fromIso)}&to=${encodeURIComponent(toIso)}`,
       ),
   });
 
@@ -120,11 +120,7 @@ export default function ExecutiveFinancePage() {
     orders: t.orders,
   }));
 
-  const allowedBranchIds = new Set(branches.map((b: any) => b.id));
-  const finRows = (finQuery.data ?? []).filter((r: any) =>
-    region ? allowedBranchIds.has(r.id) : true,
-  );
-
+  const finRows = finQuery.data ?? [];
   const doExport = async () => {
     try {
       const res = await fetch("/api/v1/reports/export", {
@@ -132,6 +128,8 @@ export default function ExecutiveFinancePage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           outletId: null,
+          region: region || undefined,
+          orderType: orderType || undefined,
           from: d?.period?.from,
           to: d?.period?.to,
         }),
@@ -150,7 +148,11 @@ export default function ExecutiveFinancePage() {
     }
   };
 
-  const status = useQueryStatus([dQuery]);
+  const status = useQueryStatus([
+    dQuery,
+    trendQuery,
+    ...(fromIso && toIso ? [finQuery] : []),
+  ]);
   if (status.blocked) return status.notice;
 
   const revTone =
@@ -220,7 +222,7 @@ export default function ExecutiveFinancePage() {
           <span className="text-xs font-medium text-muted-foreground whitespace-nowrap">
             ช่วงเวลา
           </span>
-          <div className="flex rounded-md border p-0.5 bg-background">
+          <div className="flex max-w-full flex-wrap rounded-md border p-0.5 bg-background">
             {RANGES.map((r) => (
               <button
                 key={r.d}
@@ -248,7 +250,7 @@ export default function ExecutiveFinancePage() {
       </div>
 
       {/* KPIs */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,180px),1fr))] gap-3">
         <Tile
           icon={DollarSign}
           label="ยอดขายสุทธิ"
@@ -300,8 +302,8 @@ export default function ExecutiveFinancePage() {
       </div>
 
       {/* Trend + P&L */}
-      <div className="grid lg:grid-cols-12 gap-4">
-        <Card className="lg:col-span-8">
+      <div className="grid xl:grid-cols-12 gap-4">
+        <Card className="xl:col-span-8">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm">
               แนวโน้มยอดขายรายวัน ({days} วันล่าสุด)
@@ -361,7 +363,7 @@ export default function ExecutiveFinancePage() {
           </CardContent>
         </Card>
 
-        <Card className="lg:col-span-4">
+        <Card className="xl:col-span-4">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm">งบกำไรย่อ (P&amp;L)</CardTitle>
           </CardHeader>
@@ -434,7 +436,10 @@ export default function ExecutiveFinancePage() {
           <TableBody>
             {finRows.map((r: any) => (
               <TableRow key={r.id}>
-                <TableCell className="font-medium">{r.name}</TableCell>
+                <TableCell className="font-medium">
+                  {r.name}
+                  {!r.active && " (ปิด)"}
+                </TableCell>
                 <TableCell className="text-right num">{bath(r.CASH)}</TableCell>
                 <TableCell className="text-right num">
                   {bath(r.TRANSFER)}

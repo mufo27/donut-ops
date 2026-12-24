@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { ok, handler, requirePerm } from "@/lib/api";
 import { financialRows, thaiStart } from "@/lib/finance";
 export const GET = handler(async (req: Request) => {
@@ -10,6 +11,10 @@ export const GET = handler(async (req: Request) => {
       p.has("from") ? new Date(p.get("from")!) : thaiStart(),
       p.has("to") ? new Date(p.get("to")!) : new Date(),
       p.get("region") || undefined,
+      z
+        .enum(["RETAIL", "WHOLESALE"])
+        .optional()
+        .parse(p.get("orderType") || undefined),
     ),
   );
 });

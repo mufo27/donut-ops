@@ -1,4 +1,5 @@
 "use client";
+import { queryFailure } from "@/components/QueryStatus";
 import { useSearchParams } from "next/navigation";
 import { PageHeader } from "@/components/PageHeader";
 import { useState } from "react";
@@ -64,25 +65,29 @@ export default function ReceivingPage() {
   const [recvRows, setRecvRows] = useState<any[]>([]);
   const [form, setForm] = useState<any>({ supplierId: "", items: [] });
 
-  const { data: pos } = useQuery({
+  const posQueryState = useQuery({
     queryKey: ["po", outlet],
     queryFn: () =>
       api(`/purchase-orders${outlet ? `?outletId=${outlet}` : ""}`),
   });
-  const { data: suppliers } = useQuery({
+  const { data: pos } = posQueryState;
+  const suppliersQueryState = useQuery({
     queryKey: ["suppliers"],
     queryFn: () => api("/suppliers"),
     enabled: canWrite,
   });
-  const { data: products } = useQuery({
+  const { data: suppliers } = suppliersQueryState;
+  const productsQueryState = useQuery({
     queryKey: ["products"],
     queryFn: () => api("/products"),
     enabled: canWrite,
   });
-  const { data: mine } = useQuery({
+  const { data: products } = productsQueryState;
+  const mineQueryState = useQuery({
     queryKey: ["outlets-mine"],
     queryFn: () => api<{ global: boolean; outlets: any[] }>("/outlets/mine"),
   });
+  const { data: mine } = mineQueryState;
   const dcId =
     outlet ??
     (mine?.outlets ?? []).find((o: any) => o.type === "DISTRIBUTION_CENTER")
@@ -185,6 +190,13 @@ export default function ReceivingPage() {
     onError: (e: any) => toast.error(e.message),
   });
 
+  const failure = queryFailure([
+    posQueryState,
+    suppliersQueryState,
+    productsQueryState,
+    mineQueryState,
+  ]);
+  if (failure) return failure;
   return (
     <div className="space-y-5">
       <div className="flex items-end justify-between gap-4 flex-wrap">
@@ -469,7 +481,7 @@ export default function ReceivingPage() {
                     · สั่ง {fmt(r.qty, 0)}
                   </span>
                 </div>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   <div>
                     <label className="text-xs text-muted-foreground">
                       เลขล็อต

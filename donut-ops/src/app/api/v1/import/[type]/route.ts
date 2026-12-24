@@ -30,12 +30,19 @@ export const POST = handler(async (req: Request) => {
   const raw = url.pathname.split("/").pop()?.toUpperCase() ?? "";
   const type = raw === "PRODUCTS" ? "PRODUCT" : raw;
   const user = await requirePerm("master.write");
+  if (type !== "PRODUCT")
+    throw new ApiError("VALIDATION", "รองรับเฉพาะการนำเข้าสินค้า", 400);
   const form = await req.formData();
   const file = form.get("file") as File | null;
-  if (!file) throw new ApiError("VALIDATION", "ไม่พบไฟล์");
+  if (!file || typeof file.arrayBuffer !== "function")
+    throw new ApiError("VALIDATION", "ไม่พบไฟล์");
   const buf = Buffer.from(await file.arrayBuffer());
   const wb = new ExcelJS.Workbook();
-  await wb.xlsx.load(buf as any);
+  try {
+    await wb.xlsx.load(buf as any);
+  } catch {
+    throw new ApiError("VALIDATION", "อ่านไฟล์ Excel ไม่ได้", 400);
+  }
   const ws = wb.worksheets[0];
   if (!ws) throw new ApiError("VALIDATION", "ไฟล์ไม่มีชีท");
   const rows = rowsToObjs(ws);

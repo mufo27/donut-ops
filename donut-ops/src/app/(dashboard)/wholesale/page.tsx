@@ -1,4 +1,5 @@
 "use client";
+import { queryFailure } from "@/components/QueryStatus";
 import { PageHeader } from "@/components/PageHeader";
 import { useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
@@ -69,23 +70,26 @@ export default function WholesalePage() {
   const [items, setItems] = useState<any[]>([{ productId: "", qty: 1 }]);
   const [detail, setDetail] = useState<any>(null);
 
-  const { data: customers } = useQuery({
+  const customersQueryState = useQuery({
     queryKey: ["customers"],
     queryFn: () => api("/customers"),
     enabled: canWrite,
   });
-  const { data: products } = useQuery({
+  const { data: customers } = customersQueryState;
+  const productsQueryState = useQuery({
     queryKey: ["products"],
     queryFn: () => api("/products"),
     enabled: canWrite,
   });
+  const { data: products } = productsQueryState;
   const wsParams = scopeParams(viewScope);
   wsParams.set("orderType", "WHOLESALE");
   const wsQs = wsParams.toString();
-  const { data: orders } = useQuery({
+  const ordersQueryState = useQuery({
     queryKey: ["sales-ws", wsQs],
     queryFn: () => api(`/sales?${wsQs}`),
   });
+  const { data: orders } = ordersQueryState;
 
   const rows = (orders ?? []) as any[];
   const search = useSearch(rows);
@@ -118,8 +122,8 @@ export default function WholesalePage() {
   }, 0);
 
   const listCard = (
-    <Card className={canWrite ? "lg:col-span-7" : ""}>
-      <div className="flex items-center justify-between gap-3 border-b px-5 py-3.5">
+    <Card className={canWrite ? "xl:col-span-7" : ""}>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-3.5">
         <div className="font-semibold text-sm">
           ใบสั่งขายส่ง {canWrite ? "ล่าสุด" : "(อ่านอย่างเดียว — มุมลูกหนี้/รายได้)"}
         </div>
@@ -352,9 +356,15 @@ export default function WholesalePage() {
       </div>
     );
 
+  const failure = queryFailure([
+    customersQueryState,
+    productsQueryState,
+    ordersQueryState,
+  ]);
+  if (failure) return failure;
   return (
-    <div className="grid lg:grid-cols-12 gap-4">
-      <Card className="lg:col-span-5 self-start">
+    <div className="grid xl:grid-cols-12 gap-4">
+      <Card className="xl:col-span-5 self-start">
         <div className="border-b px-5 py-3.5 font-semibold text-sm">
           <PageHeader />
         </div>

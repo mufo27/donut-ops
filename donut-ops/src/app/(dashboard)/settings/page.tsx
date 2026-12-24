@@ -1,4 +1,5 @@
 "use client";
+import { queryFailure } from "@/components/QueryStatus";
 import { PageHeader } from "@/components/PageHeader";
 import { useMemo, useState } from "react";
 import { roleLabel, permissionLabel } from "@/lib/rbac";
@@ -118,28 +119,29 @@ export default function SettingsPage() {
   const [detail, setDetail] = useState<any>(null);
   const [form, setForm] = useState<any>({});
 
-  const { data: users } = useQuery({
+  const usersQueryState = useQuery({
     queryKey: ["users", "active"],
     queryFn: () => api("/users?view=active"),
   });
-  const { data: archived } = useQuery({
+  const { data: users } = usersQueryState;
+  const archivedQueryState = useQuery({
     queryKey: ["users", "archived"],
     queryFn: () => api("/users?view=archived"),
   });
-  const { data: roles } = useQuery({
+  const { data: archived } = archivedQueryState;
+  const rolesQueryState = useQuery({
     queryKey: ["roles"],
     queryFn: () => api("/roles"),
   });
-  const { data: outlets } = useQuery({
+  const { data: roles } = rolesQueryState;
+  const outletsQueryState = useQuery({
     queryKey: ["outlets"],
     queryFn: () => api("/outlets"),
   });
-
-  const active = (users ?? []) as any[];
-  const archivedList = (archived ?? []) as any[];
+  const { data: outlets } = outletsQueryState;
 
   const filtered = useMemo(() => {
-    const src = view === "active" ? active : archivedList;
+    const src: any[] = (view === "active" ? users : archived) ?? [];
     const key = q.trim().toLowerCase();
     return src.filter((u) => {
       if (roleFilter !== "ALL" && u.role !== roleFilter) return false;
@@ -266,6 +268,13 @@ export default function SettingsPage() {
 
   const roleOptions = roles ?? [];
 
+  const failure = queryFailure([
+    usersQueryState,
+    archivedQueryState,
+    rolesQueryState,
+    outletsQueryState,
+  ]);
+  if (failure) return failure;
   return (
     <div className="space-y-5">
       <div>
@@ -276,141 +285,139 @@ export default function SettingsPage() {
       </div>
       <Card>
         <div className="flex flex-wrap items-center gap-2 border-b px-5 py-3">
-              <div className="inline-flex rounded-md border p-0.5">
-                <Button
-                  size="sm"
-                  variant={view === "active" ? "secondary" : "ghost"}
-                  className="h-7 px-2.5 text-xs"
-                  onClick={() => setView("active")}
-                >
-                  กำลังใช้งาน ({active.length})
-                </Button>
-                <Button
-                  size="sm"
-                  variant={view === "archived" ? "secondary" : "ghost"}
-                  className="h-7 px-2.5 text-xs"
-                  onClick={() => setView("archived")}
-                >
-                  พักใช้งาน ({archivedList.length})
-                </Button>
+          <div className="inline-flex rounded-md border p-0.5">
+            <Button
+              size="sm"
+              variant={view === "active" ? "secondary" : "ghost"}
+              className="h-7 px-2.5 text-xs"
+              onClick={() => setView("active")}
+            >
+              กำลังใช้งาน ({users?.length ?? 0})
+            </Button>
+            <Button
+              size="sm"
+              variant={view === "archived" ? "secondary" : "ghost"}
+              className="h-7 px-2.5 text-xs"
+              onClick={() => setView("archived")}
+            >
+              พักใช้งาน ({archived?.length ?? 0})
+            </Button>
+          </div>
+
+          <div className="relative min-w-[190px] flex-1">
+            <Search className="h-3.5 w-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              className="h-8 pl-8 text-[13px]"
+              placeholder="ค้นหาชื่อ / อีเมล / เบอร์โทร"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+            />
+          </div>
+
+          <Select value={roleFilter} onValueChange={setRoleFilter}>
+            <SelectTrigger className="h-8 w-[150px] text-[13px]">
+              <SelectValue placeholder="ทุกบทบาท" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">ทุกบทบาท</SelectItem>
+              {(roleOptions as any[]).map((r: any) => (
+                <SelectItem key={r.name} value={r.name}>
+                  {roleLabel(r.name)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          {view === "active" && (
+            <Button size="sm" className="h-8" onClick={openCreate}>
+              <Plus /> เพิ่มผู้ใช้
+            </Button>
+          )}
+        </div>
+
+        {gp.current.length === 0 && (
+          <div className="px-5 py-12 text-center text-sm text-muted-foreground">
+            {view === "archived" ? "ยังไม่มีบัญชีที่พักใช้งาน" : "ไม่พบผู้ใช้ที่ตรงกับเงื่อนไข"}
+          </div>
+        )}
+
+        {gp.current.map((g) => {
+          const Icon =
+            g.kind === "hub"
+              ? Factory
+              : g.kind === "province"
+                ? Store
+                : Building2;
+          const total =
+            g.people.length +
+            (g.subs ?? []).reduce((a, s) => a + s.people.length, 0);
+          return (
+            <div key={g.id} className="border-b last:border-b-0">
+              <div className="flex items-center gap-2.5 bg-muted/35 px-5 py-2">
+                <span className="grid h-6 w-6 place-items-center rounded-md border bg-background text-muted-foreground">
+                  <Icon className="h-3.5 w-3.5" />
+                </span>
+                <span className="text-[13px] font-semibold tracking-tight">
+                  {g.title}
+                </span>
+                <Badge variant="outline" className="font-normal">
+                  {g.tag}
+                </Badge>
+                <span className="ml-auto text-[11.5px] text-muted-foreground num">
+                  {total} คน
+                </span>
               </div>
 
-              <div className="relative min-w-[190px] flex-1">
-                <Search className="h-3.5 w-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  className="h-8 pl-8 text-[13px]"
-                  placeholder="ค้นหาชื่อ / อีเมล / เบอร์โทร"
-                  value={q}
-                  onChange={(e) => setQ(e.target.value)}
+              {g.people.map((u) => (
+                <UserRow
+                  key={u.id}
+                  u={u}
+                  view={view}
+                  onOpen={setDetail}
+                  onEdit={openEdit}
+                  onArchive={(id) => archive.mutate(id)}
+                  onRestore={(id) => restore.mutate(id)}
                 />
-              </div>
+              ))}
 
-              <Select value={roleFilter} onValueChange={setRoleFilter}>
-                <SelectTrigger className="h-8 w-[150px] text-[13px]">
-                  <SelectValue placeholder="ทุกบทบาท" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ALL">ทุกบทบาท</SelectItem>
-                  {(roleOptions as any[]).map((r: any) => (
-                    <SelectItem key={r.name} value={r.name}>
-                      {roleLabel(r.name)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-
-              {view === "active" && (
-                <Button size="sm" className="h-8" onClick={openCreate}>
-                  <Plus /> เพิ่มผู้ใช้
-                </Button>
-              )}
-            </div>
-
-            {gp.current.length === 0 && (
-              <div className="px-5 py-12 text-center text-sm text-muted-foreground">
-                {view === "archived"
-                  ? "ยังไม่มีบัญชีที่พักใช้งาน"
-                  : "ไม่พบผู้ใช้ที่ตรงกับเงื่อนไข"}
-              </div>
-            )}
-
-            {gp.current.map((g) => {
-              const Icon =
-                g.kind === "hub"
-                  ? Factory
-                  : g.kind === "province"
-                    ? Store
-                    : Building2;
-              const total =
-                g.people.length +
-                (g.subs ?? []).reduce((a, s) => a + s.people.length, 0);
-              return (
-                <div key={g.id} className="border-b last:border-b-0">
-                  <div className="flex items-center gap-2.5 bg-muted/35 px-5 py-2">
-                    <span className="grid h-6 w-6 place-items-center rounded-md border bg-background text-muted-foreground">
-                      <Icon className="h-3.5 w-3.5" />
+              {(g.subs ?? []).map((s) => (
+                <div key={s.id}>
+                  <div className="flex items-center gap-2 border-t px-5 py-1.5 text-[11.5px] text-muted-foreground">
+                    <Store className="h-3.5 w-3.5" />
+                    <span className="font-medium text-foreground/80">
+                      {s.name}
                     </span>
-                    <span className="text-[13px] font-semibold tracking-tight">
-                      {g.title}
-                    </span>
-                    <Badge variant="outline" className="font-normal">
-                      {g.tag}
+                    <Badge variant="muted" className="font-normal">
+                      {OUTLET_TYPE_TH[s.type] ?? s.type}
                     </Badge>
-                    <span className="ml-auto text-[11.5px] text-muted-foreground num">
-                      {total} คน
-                    </span>
+                    <span className="num">· {s.people.length} คน</span>
                   </div>
-
-                  {g.people.map((u) => (
+                  {s.people.map((u) => (
                     <UserRow
                       key={u.id}
                       u={u}
                       view={view}
+                      indent
                       onOpen={setDetail}
                       onEdit={openEdit}
                       onArchive={(id) => archive.mutate(id)}
                       onRestore={(id) => restore.mutate(id)}
                     />
                   ))}
-
-                  {(g.subs ?? []).map((s) => (
-                    <div key={s.id}>
-                      <div className="flex items-center gap-2 border-t px-5 py-1.5 text-[11.5px] text-muted-foreground">
-                        <Store className="h-3.5 w-3.5" />
-                        <span className="font-medium text-foreground/80">
-                          {s.name}
-                        </span>
-                        <Badge variant="muted" className="font-normal">
-                          {OUTLET_TYPE_TH[s.type] ?? s.type}
-                        </Badge>
-                        <span className="num">· {s.people.length} คน</span>
-                      </div>
-                      {s.people.map((u) => (
-                        <UserRow
-                          key={u.id}
-                          u={u}
-                          view={view}
-                          indent
-                          onOpen={setDetail}
-                          onEdit={openEdit}
-                          onArchive={(id) => archive.mutate(id)}
-                          onRestore={(id) => restore.mutate(id)}
-                        />
-                      ))}
-                    </div>
-                  ))}
                 </div>
-              );
-            })}
+              ))}
+            </div>
+          );
+        })}
 
-            <Pager
-              page={gp.page + 1}
-              pages={Math.max(1, gp.pages.length)}
-              total={filtered.length}
-              onPage={(n) => gp.setPage(n - 1)}
-              unit="คน"
-              note="จุดเขียว = ทำงาน"
-            />
+        <Pager
+          page={gp.page + 1}
+          pages={Math.max(1, gp.pages.length)}
+          total={filtered.length}
+          onPage={(n) => gp.setPage(n - 1)}
+          unit="คน"
+          note="จุดเขียว = ทำงาน"
+        />
       </Card>
 
       {/* รายละเอียดบัญชี — ของที่ไม่น่าเบียดในตาราง */}
@@ -428,7 +435,7 @@ export default function SettingsPage() {
           </DialogHeader>
           {detail && (
             <div className="space-y-3 text-sm">
-              <div className="grid grid-cols-2 gap-x-4 gap-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3">
                 <Field label="อีเมล" value={detail.email} mono />
                 <Field label="บทบาท" value={roleLabel(detail.role)} />
                 <Field label="สาขา / เขต" value={placeOf(detail)} />
@@ -507,7 +514,7 @@ export default function SettingsPage() {
               {editing ? `แก้ไขผู้ใช้ · ${editing.name}` : "เพิ่มผู้ใช้"}
             </DialogTitle>
           </DialogHeader>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <FormCol label="ชื่อ">
               <Input
                 value={form.firstName ?? ""}
@@ -703,7 +710,7 @@ function FormCol({
   children: React.ReactNode;
 }) {
   return (
-    <div className={label.length > 22 ? "col-span-2" : ""}>
+    <div className={label.length > 22 ? "col-span-full" : ""}>
       <label className="text-[13px] font-medium">{label}</label>
       <div className="mt-1">{children}</div>
     </div>
@@ -734,7 +741,7 @@ function UserRow({
   const confirm = useConfirm();
   return (
     <div
-      className={`group flex h-11 cursor-pointer items-center gap-2.5 border-t text-[13px] hover:bg-muted/40 ${
+      className={`group flex flex-wrap py-2 md:h-11 md:flex-nowrap md:py-0 cursor-pointer items-center gap-2.5 border-t text-[13px] hover:bg-muted/40 ${
         indent ? "pl-11 pr-5" : "px-5"
       }`}
       onClick={() => onOpen(u)}
@@ -742,21 +749,23 @@ function UserRow({
       <span className="grid h-6 w-6 flex-none place-items-center rounded-md border bg-muted/40 text-[11px] font-semibold text-muted-foreground">
         {initials}
       </span>
-      <span className="w-[128px] flex-none truncate font-medium">{u.name}</span>
+      <span className="min-w-0 flex-1 md:w-[128px] md:flex-none md:truncate font-medium">
+        {u.name}
+      </span>
       <span className="hidden min-w-0 flex-1 truncate text-[11.5px] text-muted-foreground md:block">
         {u.email}
       </span>
       <Badge variant="muted" className="flex-none font-normal">
         {roleLabel(u.role)}
       </Badge>
-      <span className="ml-auto flex-none md:ml-0">
+      <span className="order-last basis-full md:order-none md:basis-auto md:flex-none">
         {u.phone ? (
           <span className="font-mono text-[11.5px] text-muted-foreground">
             {u.phone}
           </span>
         ) : null}
       </span>
-      <span className="flex w-[70px] flex-none items-center justify-end">
+      <span className="flex md:w-[70px] flex-none items-center justify-end">
         {u.deletedAt ? (
           <Badge variant="muted" className="font-normal">
             พักอยู่
@@ -778,7 +787,7 @@ function UserRow({
             <Button
               size="icon"
               variant="ghost"
-              className="h-6 w-6 text-muted-foreground opacity-0 group-hover:opacity-100 data-[state=open]:opacity-100"
+              className="h-9 w-9 md:h-6 md:w-6 text-muted-foreground data-[state=open]:opacity-100"
               aria-label={`จัดการบัญชี ${u.name}`}
             >
               <MoreHorizontal className="h-3.5 w-3.5" />

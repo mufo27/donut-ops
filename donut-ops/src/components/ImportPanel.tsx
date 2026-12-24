@@ -1,4 +1,5 @@
 "use client";
+import { queryFailure } from "@/components/QueryStatus";
 import { useRef } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -22,10 +23,11 @@ export default function ImportPanel() {
   const qc = useQueryClient();
   const confirm = useConfirm();
   const prodRef = useRef<HTMLInputElement>(null);
-  const { data: jobs } = useQuery({
+  const jobsQueryState = useQuery({
     queryKey: ["import-jobs"],
     queryFn: () => api("/import/jobs"),
   });
+  const { data: jobs } = jobsQueryState;
 
   async function upload(type: string, file: File) {
     const fd = new FormData();
@@ -37,7 +39,8 @@ export default function ImportPanel() {
       });
       const j = await res.json();
       if (!res.ok) throw new Error(j?.error?.message || "import ล้มเหลว");
-      toast.success(`import: สำเร็จ ${j.data.okRows}/${j.data.totalRows} แถว`);
+      const showResult = j.data.errorRows ? toast.warning : toast.success;
+      showResult(`นำเข้า: สำเร็จ ${j.data.okRows}/${j.data.totalRows} แถว`);
       qc.invalidateQueries({ queryKey: ["import-jobs"] });
       qc.invalidateQueries({ queryKey: ["products"] });
     } catch (e: any) {
@@ -46,6 +49,10 @@ export default function ImportPanel() {
   }
   const dl = async (type: string) => {
     const res = await fetch(`/api/v1/import/template/${type}`);
+    if (!res.ok) {
+      toast.error("ดาวน์โหลดแบบฟอร์มไม่สำเร็จ");
+      return;
+    }
     const blob = await res.blob();
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -55,6 +62,8 @@ export default function ImportPanel() {
     URL.revokeObjectURL(url);
   };
 
+  const failure = queryFailure([jobsQueryState]);
+  if (failure) return failure;
   return (
     <div className="space-y-4">
       <div className="grid md:grid-cols-2 gap-4">

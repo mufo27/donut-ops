@@ -1,4 +1,5 @@
 "use client";
+import { queryFailure } from "@/components/QueryStatus";
 import { useState } from "react";
 import { PageHeader } from "@/components/PageHeader";
 import { Card, CardContent } from "@/components/ui/card";
@@ -44,20 +45,22 @@ export default function ShiftsPage() {
   const [filter, setFilter] = useState<FilterMode>("all");
   const [detail, setDetail] = useState<any>(null);
 
-  const { data: mine } = useQuery({
+  const mineQueryState = useQuery({
     queryKey: ["outlets-mine"],
     queryFn: () => api<{ global: boolean; outlets: any[] }>("/outlets/mine"),
   });
+  const { data: mine } = mineQueryState;
   const curOutlet = (mine?.outlets ?? []).find((o: any) => o.id === outlet);
   const isDc = curOutlet?.type === "DISTRIBUTION_CENTER";
   const qs = scopeParams(viewScope).toString();
 
-  const { data } = useQuery({
+  const dataQueryState = useQuery({
     queryKey: ["shifts-history", qs],
     queryFn: () =>
       api<{ active: any; history: any[] }>(`/shifts${qs ? `?${qs}` : ""}`),
     enabled: !isDc,
   });
+  const { data } = dataQueryState;
 
   const allRows = (data?.history ?? []) as any[];
   const varianceCount = allRows.filter(
@@ -106,6 +109,8 @@ export default function ShiftsPage() {
     );
   }
 
+  const failure = queryFailure([mineQueryState, dataQueryState]);
+  if (failure) return failure;
   return (
     <div className="space-y-5">
       <div>
@@ -116,7 +121,7 @@ export default function ShiftsPage() {
         </p>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,180px),1fr))] gap-3">
         <Card>
           <CardContent className="p-5">
             <div className="flex items-center justify-between text-muted-foreground">
