@@ -56,17 +56,17 @@ const RANGES = [
 function Tile({ icon: Icon, label, value, sub, tone }: any) {
   return (
     <Card>
-      <CardContent className="p-4">
+      <CardContent className="p-5">
         <div className="flex items-center justify-between text-muted-foreground">
-          <span className="text-[12.5px] font-medium">{label}</span>
-          <Icon className="h-4 w-4" />
+          <span className="text-xs font-medium">{label}</span>
+          <Icon className="h-4 w-4 text-muted-foreground/60" />
         </div>
-        <div className="mt-2 text-[22px] font-semibold tracking-tight num">
+        <div className="mt-3 text-[26px] font-semibold leading-tight num">
           {value}
         </div>
         {sub && (
           <div
-            className={`mt-1 flex items-center gap-1 text-xs ${tone ?? "text-muted-foreground"}`}
+            className={`mt-2 flex items-center gap-1 text-xs ${tone ?? "text-muted-foreground"}`}
           >
             {sub}
           </div>
@@ -147,28 +147,28 @@ export default function ExecutiveNetworkPage() {
   return (
     <div className="space-y-6">
       {status.notice}
-      <div className="flex items-end justify-between gap-4 flex-wrap">
-        <div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <PageHeader />
-            <Badge variant="muted" className="gap-1">
-              <Globe className="h-3 w-3" /> {region ? `เขต${region}` : "ทุกเขต"}
+      <PageHeader
+        title={
+          <span className="inline-flex flex-wrap items-center gap-2">
+            <span>ภาพรวมเครือข่าย</span>
+            <Badge variant="muted" className="gap-1 font-normal">
+              <Globe className="h-3 w-3" />{" "}
+              {region ? `เขต${region}` : "ทุกเขต"}
             </Badge>
-          </div>
-          <p className="text-sm text-muted-foreground mt-1">
-            สรุปผลประกอบการระดับเครือข่าย · {storeBranches.length} สาขาขาย ·
-            อ่านอย่างเดียว
-          </p>
-        </div>
-        {canExport && (
-          <Button variant="outline" onClick={doExport}>
-            <Download /> Export
-          </Button>
-        )}
-      </div>
+          </span>
+        }
+        description={`สรุปผลประกอบการระดับเครือข่าย · ${storeBranches.length} สาขาขาย · อ่านอย่างเดียว`}
+        actions={
+          canExport ? (
+            <Button variant="outline" size="sm" onClick={doExport}>
+              <Download /> Export
+            </Button>
+          ) : undefined
+        }
+      />
 
       {/* inline filter bar */}
-      <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-card p-3">
+      <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-card p-3 shadow-[0_1px_3px_rgba(15,23,42,0.04)] dark:border dark:border-border/50">
         <div className="flex items-center gap-2">
           <span className="text-xs font-medium text-muted-foreground whitespace-nowrap">
             เขต
@@ -204,12 +204,12 @@ export default function ExecutiveNetworkPage() {
           <span className="text-xs font-medium text-muted-foreground whitespace-nowrap">
             ช่วงเวลา
           </span>
-          <div className="flex max-w-full flex-wrap rounded-md border p-0.5 bg-background">
+          <div className="flex max-w-full flex-wrap rounded-xl bg-muted/80 p-1">
             {RANGES.map((r) => (
               <button
                 key={r.d}
                 onClick={() => setDays(r.d)}
-                className={`px-2.5 py-1 text-xs font-medium rounded transition-colors ${days === r.d ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                className={`rounded-lg px-3 py-1 text-xs font-medium transition-all ${days === r.d ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
               >
                 {r.t}
               </button>
@@ -232,7 +232,7 @@ export default function ExecutiveNetworkPage() {
       </div>
 
       {/* scorecard */}
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,180px),1fr))] gap-3">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,190px),1fr))] gap-4">
         <Tile
           icon={DollarSign}
           label="ยอดขายรวม"
@@ -334,12 +334,12 @@ export default function ExecutiveNetworkPage() {
           </CardHeader>
           <CardContent className="space-y-4 pt-2">
             {[
-              ["ขายปลีก", ch.retailShare, "bg-foreground"],
-              ["ขายส่ง", ch.wholesaleShare, "bg-muted-foreground"],
+              ["ขายปลีก", ch.retailShare, "bg-primary"],
+              ["ขายส่ง", ch.wholesaleShare, "bg-muted-foreground/35"],
             ].map(([l, v, cls]: any) => (
               <div key={l}>
                 <div className="flex justify-between text-xs text-muted-foreground mb-1.5">
-                  <span>{l}</span>
+                  <span className="font-medium text-foreground">{l}</span>
                   <span className="num">
                     {Math.round((v ?? 0) * 100)}% ·{" "}
                     {bath(l === "ขายปลีก" ? ch.retail : ch.wholesale)}
@@ -382,17 +382,13 @@ export default function ExecutiveNetworkPage() {
                       contentStyle={{
                         background: "hsl(var(--card))",
                         border: "1px solid hsl(var(--border))",
-                        borderRadius: 10,
-                        fontSize: 13,
+                        borderRadius: 12,
+                        fontSize: 12,
                       }}
                     />
-                    <Bar
-                      dataKey="revenue"
-                      radius={[0, 4, 4, 0]}
-                      maxBarSize={20}
-                    >
-                      <Cell fill="hsl(var(--foreground))" />
-                      <Cell fill="hsl(var(--muted-foreground))" />
+                    <Bar dataKey="revenue" radius={[0, 8, 8, 0]} maxBarSize={20}>
+                      <Cell fill="hsl(var(--primary))" />
+                      <Cell fill="hsl(var(--muted-foreground) / 0.35)" />
                     </Bar>
                   </BarChart>
                 </ResponsiveContainer>
@@ -428,9 +424,9 @@ export default function ExecutiveNetworkPage() {
         <Link href="/executive/warehouse" className="block group">
           <Card className="h-full transition-colors group-hover:bg-muted/40">
             <CardContent className="p-4 flex items-center gap-3">
-              <FileClock className="h-5 w-5 text-warning" />
+              <FileClock className="h-4 w-4 shrink-0 text-warning" />
               <div className="flex-1 min-w-0">
-                <div className="text-2xl font-semibold num">
+                <div className="text-xl font-semibold leading-tight num">
                   {d?.alerts?.expiringCount ?? 0}
                 </div>
                 <div className="text-xs text-muted-foreground">
@@ -444,12 +440,14 @@ export default function ExecutiveNetworkPage() {
         <Link href="/executive/warehouse" className="block group">
           <Card className="h-full transition-colors group-hover:bg-muted/40">
             <CardContent className="p-4 flex items-center gap-3">
-              <Boxes className="h-5 w-5 text-destructive" />
+              <Boxes className="h-4 w-4 shrink-0 text-destructive" />
               <div className="flex-1 min-w-0">
-                <div className="text-2xl font-semibold num">
+                <div className="text-xl font-semibold leading-tight num">
                   {d?.alerts?.lowStock?.length ?? 0}
                 </div>
-                <div className="text-xs text-muted-foreground">ต่ำกว่าจุดสั่งซื้อ</div>
+                <div className="text-xs text-muted-foreground">
+                  ต่ำกว่าจุดสั่งซื้อ
+                </div>
               </div>
               <ArrowRight className="h-4 w-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
             </CardContent>
@@ -458,9 +456,9 @@ export default function ExecutiveNetworkPage() {
         <Link href="/executive/warehouse" className="block group">
           <Card className="h-full transition-colors group-hover:bg-muted/40">
             <CardContent className="p-4 flex items-center gap-3">
-              <AlertTriangle className="h-5 w-5 text-muted-foreground" />
+              <AlertTriangle className="h-4 w-4 shrink-0 text-muted-foreground" />
               <div className="flex-1 min-w-0">
-                <div className="text-2xl font-semibold num">
+                <div className="text-xl font-semibold leading-tight num">
                   {(d?.alerts?.pendingPO ?? 0) + (d?.alerts?.pendingDO ?? 0)}
                 </div>
                 <div className="text-xs text-muted-foreground">
@@ -472,18 +470,18 @@ export default function ExecutiveNetworkPage() {
           </Card>
         </Link>
         <Link href="/executive/stores" className="block group">
-          <Card className="h-full transition-colors group-hover:bg-muted/40">
+          <Card className="h-full bg-primary/[0.06] transition-colors group-hover:bg-primary/[0.1]">
             <CardContent className="p-4 flex items-center gap-3">
-              <Warehouse className="h-5 w-5 text-foreground" />
+              <Warehouse className="h-4 w-4 shrink-0 text-primary" />
               <div className="flex-1 min-w-0">
-                <div className="text-sm font-semibold">
+                <div className="text-sm font-semibold leading-snug text-primary">
                   เจาะลึกสาขา &amp; คลัง
                 </div>
                 <div className="text-xs text-muted-foreground">
                   ดูจัดอันดับสาขาทั้งหมด
                 </div>
               </div>
-              <ArrowRight className="h-4 w-4 text-muted-foreground" />
+              <ArrowRight className="h-4 w-4 text-primary" />
             </CardContent>
           </Card>
         </Link>
@@ -492,7 +490,7 @@ export default function ExecutiveNetworkPage() {
       {/* product margin */}
       <div className="grid lg:grid-cols-2 gap-4">
         <Card>
-          <div className="border-b px-5 py-3.5 font-semibold text-sm">
+          <div className="border-b border-border/50 px-5 py-3.5 text-sm font-medium">
             กำไรสูงสุด (ตามสินค้า)
           </div>
           <Table>
@@ -521,7 +519,7 @@ export default function ExecutiveNetworkPage() {
           </Table>
         </Card>
         <Card>
-          <div className="border-b px-5 py-3.5 font-semibold text-sm">
+          <div className="border-b border-border/50 px-5 py-3.5 text-sm font-medium">
             Margin ต่ำ (ควรทบทวน)
           </div>
           <Table>

@@ -146,17 +146,15 @@ export default function LoginForm({ demo }: { demo: boolean }) {
       <div className="absolute top-4 right-4">
         <ModeToggle />
       </div>
-      <Card className="w-full max-w-md shadow-lg">
-        <CardContent className="p-4 sm:p-7">
-          <div className="flex items-center gap-2.5">
+      <Card className="w-full max-w-md shadow-sm">
+        <CardContent className="p-5 sm:p-7">
+          <div className="flex items-center gap-3">
             <span className="grid h-9 w-9 place-items-center rounded-lg bg-primary text-primary-foreground">
               <Cookie className="h-5 w-5" />
             </span>
             <div>
-              <h1 className="text-lg font-semibold tracking-tight leading-none">
-                BranchFlow
-              </h1>
-              <p className="text-xs text-muted-foreground mt-1">
+              <h1 className="text-lg font-semibold leading-snug">BranchFlow</h1>
+              <p className="text-xs text-muted-foreground mt-0.5">
                 ระบบศูนย์กระจายสินค้าและเครือข่ายสาขา
               </p>
             </div>
@@ -209,7 +207,7 @@ export default function LoginForm({ demo }: { demo: boolean }) {
               <div className="space-y-3">
                 {GROUPS.map((g) => (
                   <div key={g.label}>
-                    <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70 mb-1.5">
+                    <p className="text-[11px] font-medium text-muted-foreground mb-1.5">
                       {g.label}
                     </p>
                     <div className="flex flex-wrap gap-1.5">

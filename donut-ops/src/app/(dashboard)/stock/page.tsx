@@ -122,6 +122,17 @@ export default function StockPage() {
     onError: (e: any) => toast.error(e.message),
   });
 
+  const levelRows = (levels ?? []) as any[];
+  const lowCount = levelRows.filter((r) => r.low).length;
+  const expiringCount = levelRows.reduce(
+    (sum, r) => sum + (Number(r.expiring) > 0 ? 1 : 0),
+    0,
+  );
+  const expiredCount = levelRows.reduce(
+    (sum, r) => sum + (Number(r.expired) > 0 ? 1 : 0),
+    0,
+  );
+
   const failure = queryFailure([
     levelsQueryState,
     lotsQueryState,
@@ -130,12 +141,47 @@ export default function StockPage() {
   ]);
   if (failure) return failure;
   return (
-    <div className="space-y-5">
-      <div>
-        <PageHeader />
-        <p className="text-sm text-muted-foreground mt-1">
-          คงเหลือแยกสาขา · รายล็อต (หมดอายุก่อนออกก่อน) · ประวัติ movement
-        </p>
+    <div className="space-y-4">
+      <PageHeader description="คงเหลือแยกสาขา · รายล็อต (หมดอายุก่อนออกก่อน) · ประวัติการเคลื่อนไหว" />
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Card className="p-4">
+          <div className="text-xs font-medium text-muted-foreground">
+            รายการทั้งหมด
+          </div>
+          <div className="mt-2 text-2xl font-semibold leading-tight num">
+            {fmt(levelRows.length)}
+          </div>
+        </Card>
+        <Card className="p-4">
+          <div className="text-xs font-medium text-muted-foreground">
+            ต่ำกว่าจุดเติม
+          </div>
+          <div
+            className={`mt-2 text-2xl font-semibold leading-tight num ${lowCount > 0 ? "text-destructive" : ""}`}
+          >
+            {fmt(lowCount)}
+          </div>
+        </Card>
+        <Card className="p-4">
+          <div className="text-xs font-medium text-muted-foreground">
+            มีล็อตใกล้หมดอายุ
+          </div>
+          <div
+            className={`mt-2 text-2xl font-semibold leading-tight num ${expiringCount > 0 ? "text-warning" : ""}`}
+          >
+            {fmt(expiringCount)}
+          </div>
+        </Card>
+        <Card className="p-4">
+          <div className="text-xs font-medium text-muted-foreground">
+            มีล็อตหมดอายุ
+          </div>
+          <div
+            className={`mt-2 text-2xl font-semibold leading-tight num ${expiredCount > 0 ? "text-destructive" : ""}`}
+          >
+            {fmt(expiredCount)}
+          </div>
+        </Card>
       </div>
       <Tabs defaultValue="levels">
         <TabsList>
@@ -145,8 +191,8 @@ export default function StockPage() {
         </TabsList>
         <TabsContent value="levels">
           <Card>
-            <div className="flex items-center justify-between gap-3 border-b px-5 py-3">
-              <div className="text-sm font-semibold">ระดับสต๊อกปัจจุบัน</div>
+            <div className="flex items-center justify-between gap-3 border-b border-border/50 px-5 py-3.5">
+              <div className="text-sm font-medium">ระดับสต๊อกปัจจุบัน</div>
               <SearchInput
                 value={sLevels.q}
                 onChange={sLevels.setQ}
@@ -250,8 +296,8 @@ export default function StockPage() {
         </TabsContent>
         <TabsContent value="lots">
           <Card>
-            <div className="flex items-center justify-between gap-3 border-b px-5 py-3">
-              <div className="text-sm font-semibold">
+            <div className="flex items-center justify-between gap-3 border-b border-border/50 px-5 py-3.5">
+              <div className="text-sm font-medium">
                 ล็อตสินค้า (เรียงหมดอายุเก่าสุดก่อน)
               </div>
               <SearchInput
@@ -343,8 +389,10 @@ export default function StockPage() {
         </TabsContent>
         <TabsContent value="moves">
           <Card>
-            <div className="flex items-center justify-between gap-3 border-b px-5 py-3">
-              <div className="text-sm font-semibold">ประวัติการเคลื่อนไหวสต๊อก</div>
+            <div className="flex items-center justify-between gap-3 border-b border-border/50 px-5 py-3.5">
+              <div className="text-sm font-medium">
+                ประวัติการเคลื่อนไหวสต๊อก
+              </div>
               <SearchInput
                 value={sMoves.q}
                 onChange={sMoves.setQ}

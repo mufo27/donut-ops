@@ -8,7 +8,8 @@ const config: Config = {
     extend: {
       fontFamily: {
         sans: [
-          "var(--font-sans)",
+          "var(--font-thai)",
+          "var(--font-latin)",
           "IBM Plex Sans Thai",
           "Inter",
           "system-ui",

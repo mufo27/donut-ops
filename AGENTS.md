@@ -108,3 +108,10 @@ CI (`.github/workflows/branchflow.yml`) runs on Node 22 with PostgreSQL 16 (`bra
 - Follow Prettier config (`.prettierrc.json`): double quotes, semicolons, trailing commas (`all`), 2-space indent, `printWidth: 80`.
 - Use `src/lib/client.ts`'s `api<T>()` helper from client components rather than raw `fetch` to `/api/v1/*`.
 - Never commit or log secrets, connection strings, or raw env contents (`.env`, `.env.local`).
+
+## Senior Engineer Workflow
+
+- For non-trivial features, bugfixes, or refactors, follow the `senior-feature` skill (`.agents/skills/senior-feature/SKILL.md`): explore & plan before editing, lock scope/non-goals, implement in small slices, verify with real command output, and summarize risks/rollback.
+- Before finishing or when asked to review changes, apply the `senior-review` skill (`.agents/skills/senior-review/SKILL.md`).
+- Thai quick-start guide and copy-paste prompt templates live at `donut-ops/docs/ai-workflow.md`.
+- PR summary template lives at `.github/PULL_REQUEST_TEMPLATE.md`.
