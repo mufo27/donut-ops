@@ -1,12 +1,18 @@
+"use client";
+
 import * as React from "react";
+import MuiCard from "@mui/material/Card";
+import Box from "@mui/material/Box";
+import Typography from "@mui/material/Typography";
 import { cn } from "@/lib/utils";
 
 const Card = React.forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement>
 >(({ className, ...props }, ref) => (
-  <div
+  <MuiCard
     ref={ref}
+    elevation={0}
     className={cn(
       "min-w-0 rounded-2xl border border-transparent bg-card text-card-foreground shadow-[0_1px_3px_rgba(15,23,42,0.04)] dark:border-border/50",
       className,
@@ -20,7 +26,7 @@ const CardHeader = React.forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement>
 >(({ className, ...props }, ref) => (
-  <div
+  <Box
     ref={ref}
     className={cn("flex flex-col space-y-1 p-5", className)}
     {...props}
@@ -32,9 +38,12 @@ const CardTitle = React.forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement>
 >(({ className, ...props }, ref) => (
-  <div
+  <Typography
     ref={ref}
+    component="div"
+    variant="subtitle1"
     className={cn("font-semibold leading-snug", className)}
+    sx={{ fontFamily: "inherit" }}
     {...props}
   />
 ));
@@ -44,9 +53,12 @@ const CardDescription = React.forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement>
 >(({ className, ...props }, ref) => (
-  <div
+  <Typography
     ref={ref}
+    component="div"
+    variant="body2"
     className={cn("text-sm text-muted-foreground", className)}
+    sx={{ fontFamily: "inherit" }}
     {...props}
   />
 ));
@@ -56,7 +68,7 @@ const CardContent = React.forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement>
 >(({ className, ...props }, ref) => (
-  <div ref={ref} className={cn("p-5 pt-0", className)} {...props} />
+  <Box ref={ref} className={cn("p-5 pt-0", className)} {...props} />
 ));
 CardContent.displayName = "CardContent";
 
@@ -64,7 +76,7 @@ const CardFooter = React.forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement>
 >(({ className, ...props }, ref) => (
-  <div
+  <Box
     ref={ref}
     className={cn("flex items-center p-5 pt-0", className)}
     {...props}

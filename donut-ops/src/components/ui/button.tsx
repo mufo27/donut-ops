@@ -1,5 +1,8 @@
+"use client";
+
 import * as React from "react";
 import { Slot } from "@radix-ui/react-slot";
+import MuiButton from "@mui/material/Button";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
@@ -29,6 +32,30 @@ const buttonVariants = cva(
   },
 );
 
+type MuiVariant = "contained" | "outlined" | "text";
+type MuiColor = "primary" | "secondary" | "error" | "inherit";
+
+function mapMuiProps(variant: ButtonProps["variant"]): {
+  muiVariant: MuiVariant;
+  muiColor: MuiColor;
+} {
+  switch (variant) {
+    case "destructive":
+      return { muiVariant: "contained", muiColor: "error" };
+    case "outline":
+      return { muiVariant: "outlined", muiColor: "inherit" };
+    case "secondary":
+      return { muiVariant: "contained", muiColor: "secondary" };
+    case "ghost":
+      return { muiVariant: "text", muiColor: "inherit" };
+    case "link":
+      return { muiVariant: "text", muiColor: "primary" };
+    case "default":
+    default:
+      return { muiVariant: "contained", muiColor: "primary" };
+  }
+}
+
 export interface ButtonProps
   extends
     React.ButtonHTMLAttributes<HTMLButtonElement>,
@@ -37,13 +64,38 @@ export interface ButtonProps
 }
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, asChild = false, ...props }, ref) => {
-    const Comp = asChild ? Slot : "button";
+  (
+    { className, variant = "default", size = "default", asChild = false, ...props },
+    ref,
+  ) => {
+    if (asChild) {
+      return (
+        <Slot
+          className={cn(buttonVariants({ variant, size, className }))}
+          ref={ref}
+          {...props}
+        />
+      );
+    }
+
+    const { muiVariant, muiColor } = mapMuiProps(variant);
+    const muiSize =
+      size === "sm" ? "small" : size === "lg" ? "large" : "medium";
+
     return (
-      <Comp
-        className={cn(buttonVariants({ variant, size, className }))}
+      <MuiButton
         ref={ref}
-        {...props}
+        variant={muiVariant}
+        color={muiColor}
+        size={muiSize}
+        disableRipple={variant === "link"}
+        className={cn(buttonVariants({ variant, size, className }))}
+        sx={{
+          minWidth: size === "icon" ? 36 : undefined,
+          textTransform: "none",
+          fontFamily: "inherit",
+        }}
+        {...(props as React.ComponentProps<typeof MuiButton>)}
       />
     );
   },

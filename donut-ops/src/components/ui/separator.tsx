@@ -1,22 +1,27 @@
 "use client";
+
 import * as React from "react";
-import * as SeparatorPrimitive from "@radix-ui/react-separator";
+import Divider from "@mui/material/Divider";
 import { cn } from "@/lib/utils";
 
-const Separator = React.forwardRef<
-  React.ElementRef<typeof SeparatorPrimitive.Root>,
-  React.ComponentPropsWithoutRef<typeof SeparatorPrimitive.Root>
->(
+export interface SeparatorProps extends React.HTMLAttributes<HTMLHRElement> {
+  orientation?: "horizontal" | "vertical";
+  decorative?: boolean;
+}
+
+const Separator = React.forwardRef<HTMLHRElement, SeparatorProps>(
   (
     { className, orientation = "horizontal", decorative = true, ...props },
     ref,
   ) => (
-    <SeparatorPrimitive.Root
+    <Divider
       ref={ref}
-      decorative={decorative}
       orientation={orientation}
+      flexItem={orientation === "vertical"}
+      aria-hidden={decorative ? true : undefined}
+      role={decorative ? "none" : "separator"}
       className={cn(
-        "shrink-0 bg-border",
+        "shrink-0 border-border bg-border",
         orientation === "horizontal" ? "h-[1px] w-full" : "h-full w-[1px]",
         className,
       )}
@@ -24,6 +29,6 @@ const Separator = React.forwardRef<
     />
   ),
 );
-Separator.displayName = SeparatorPrimitive.Root.displayName;
+Separator.displayName = "Separator";
 
 export { Separator };

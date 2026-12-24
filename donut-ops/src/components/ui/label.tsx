@@ -1,6 +1,7 @@
 "use client";
+
 import * as React from "react";
-import * as LabelPrimitive from "@radix-ui/react-label";
+import FormLabel from "@mui/material/FormLabel";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
@@ -9,16 +10,18 @@ const labelVariants = cva(
 );
 
 const Label = React.forwardRef<
-  React.ElementRef<typeof LabelPrimitive.Root>,
-  React.ComponentPropsWithoutRef<typeof LabelPrimitive.Root> &
+  HTMLLabelElement,
+  React.LabelHTMLAttributes<HTMLLabelElement> &
     VariantProps<typeof labelVariants>
 >(({ className, ...props }, ref) => (
-  <LabelPrimitive.Root
+  <FormLabel
     ref={ref}
+    component="label"
     className={cn(labelVariants(), className)}
-    {...props}
+    sx={{ fontFamily: "inherit", color: "inherit" }}
+    {...(props as React.ComponentProps<typeof FormLabel>)}
   />
 ));
-Label.displayName = LabelPrimitive.Root.displayName;
+Label.displayName = "Label";
 
 export { Label };
