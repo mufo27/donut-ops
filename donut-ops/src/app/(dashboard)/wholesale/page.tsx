@@ -55,6 +55,7 @@ import { api } from "@/lib/client";
 import { useOutlet, useViewScope } from "@/hooks/useOutlet";
 import { getOutlet, scopeParams } from "@/lib/outletStore";
 import { hasPerm } from "@/lib/rbac";
+import { unitPrice } from "@/lib/pricing";
 import { bath, dt, fmt } from "@/lib/utils";
 import { toast } from "sonner";
 import { useConfirm } from "@/components/confirm";
@@ -193,7 +194,7 @@ export default function WholesalePage() {
   const cartItems = Object.values(cart);
   const itemCount = cartItems.reduce((s, c) => s + c.qty, 0);
   const total = cartItems.reduce(
-    (s, c) => s + Number(c.product.wholesalePrice ?? 0) * c.qty,
+    (s, c) => s + unitPrice(c.product, "WHOLESALE") * c.qty,
     0,
   );
   const hasShortage = cartItems.some(
@@ -250,6 +251,7 @@ export default function WholesalePage() {
           outletId: outlet,
           orderType: "WHOLESALE",
           shiftId: shift?.active?.id,
+          expectedTotal: total,
           customerId,
           paymentMethod,
           requestId: requests.current.get(requestKey),
@@ -728,10 +730,20 @@ export default function WholesalePage() {
                           <div className="mt-2 flex items-center justify-between gap-2">
                             <div>
                               <span className="text-sm font-semibold num">
-                                {bath(Number(p.wholesalePrice ?? 0))}
+                                {bath(unitPrice(p, "WHOLESALE"))}
                               </span>
-                              <span className="block text-[10px] text-muted-foreground">
-                                ราคาส่ง
+                              <span className="block text-[10px] text-muted-foreground num">
+                                {Number(p.retailPrice ?? 0) >
+                                unitPrice(p, "WHOLESALE") ? (
+                                  <>
+                                    ราคาส่ง ·{" "}
+                                    <span className="line-through">
+                                      ปลีก {bath(Number(p.retailPrice ?? 0))}
+                                    </span>
+                                  </>
+                                ) : (
+                                  "ราคาส่ง"
+                                )}
                               </span>
                             </div>
                             <span
@@ -891,7 +903,7 @@ export default function WholesalePage() {
                   <div className="space-y-2">
                     {cartItems.map(({ product, qty }) => {
                       const avail = stockOf[product.id] ?? 0;
-                      const unit = Number(product.wholesalePrice ?? 0);
+                      const unit = unitPrice(product, "WHOLESALE");
                       return (
                         <div
                           key={product.id}

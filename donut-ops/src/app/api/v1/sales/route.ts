@@ -49,11 +49,20 @@ export const POST = handler(async (req: Request) => {
         409,
       );
   }
-  if (
-    !isWholesale &&
-    (!body.requestId || !body.shiftId || body.expectedTotal === undefined)
-  )
+  if (!body.requestId || !body.shiftId || body.expectedTotal === undefined)
     throw new ApiError("CONFIRM_REQUIRED", "กรุณายืนยันยอดและกะก่อนขาย", 422);
+  if (isWholesale && !body.customerId)
+    throw new ApiError(
+      "CUSTOMER_REQUIRED",
+      "กรุณาเลือกลูกค้าก่อนขายส่ง",
+      422,
+    );
+  if (isWholesale && user.roleName === "CASHIER" && body.discount > 0)
+    throw new ApiError(
+      "FORBIDDEN",
+      "แคชเชียร์ไม่สามารถให้ส่วนลดขายส่งเองได้",
+      403,
+    );
   const result = await prisma.$transaction(async (tx) => {
     const shift = await tx.cashShift.findUnique({
       where: { openKey: body.outletId + ":" + user.id },
@@ -67,6 +76,14 @@ export const POST = handler(async (req: Request) => {
     if (body.shiftId && shift.id !== body.shiftId)
       throw new ApiError("SHIFT_CHANGED", "กะเปลี่ยนแล้ว กรุณาตรวจสอบใหม่", 409);
     await lockShift(tx, shift.id);
+
+    if (isWholesale) {
+      const customer = await tx.customer.findUnique({
+        where: { id: body.customerId! },
+        select: { id: true },
+      });
+      if (!customer) throw new ApiError("NOT_FOUND", "ไม่พบข้อมูลลูกค้า", 404);
+    }
 
     const products = await tx.product.findMany({
       where: { id: { in: body.items.map((i) => i.productId) } },
@@ -95,10 +112,7 @@ export const POST = handler(async (req: Request) => {
     discount = Math.min(discount, subtotal);
     const total = subtotal - discount;
 
-    if (
-      !isWholesale &&
-      Math.round(total * 100) !== Math.round(body.expectedTotal! * 100)
-    )
+    if (Math.round(total * 100) !== Math.round(body.expectedTotal! * 100))
       throw new ApiError(
         "PRICE_CHANGED",
         "ยอดเปลี่ยนแล้ว กรุณาตรวจสอบและยืนยันใหม่",
@@ -157,7 +171,12 @@ export const POST = handler(async (req: Request) => {
     action: "SALE",
     entity: "saleOrder",
     entityId: code,
-    meta: { outletId: body.outletId },
+    meta: {
+      outletId: body.outletId,
+      orderType: body.orderType,
+      customerId: isWholesale ? body.customerId : undefined,
+      discount,
+    },
   });
   return ok(
     {

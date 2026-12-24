@@ -17,6 +17,7 @@ import { refill, lotBalances } from "../src/lib/inventory";
 import { soldCost } from "../src/lib/calc";
 import { pickFefo } from "../src/lib/fefo";
 import { outletFilter } from "../src/lib/scope";
+import { unitPrice } from "../src/lib/pricing";
 import type { Prisma } from "@prisma/client";
 
 test("expired inventory cannot satisfy replenishment demand", () => {
@@ -203,4 +204,20 @@ test("cache helper handles HIT, MISS, and fail-open BYPASS", async () => {
   };
   const fallback = await getOrSetCache("k3", 60, load, { store: broken });
   assert.deepEqual(fallback, { data: { count: 3 }, status: "BYPASS" });
+});
+
+test("unitPrice separates retail and wholesale pricing", () => {
+  assert.equal(unitPrice({ retailPrice: 35, wholesalePrice: 28 }, "RETAIL"), 35);
+  assert.equal(
+    unitPrice({ retailPrice: 35, wholesalePrice: 28 }, "WHOLESALE"),
+    28,
+  );
+  assert.equal(
+    unitPrice({ retailPrice: 35, wholesalePrice: 0 }, "WHOLESALE"),
+    28,
+  );
+  assert.equal(
+    unitPrice({ retailPrice: 19.99, wholesalePrice: null }, "WHOLESALE"),
+    15.99,
+  );
 });
