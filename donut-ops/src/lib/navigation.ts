@@ -103,12 +103,21 @@ const NAV: NavItem[] = [
   },
   {
     key: "/pos",
-    label: "ขาย / POS",
+    label: "ขายปลีก",
     icon: ShoppingCart,
     perm: "sales.write",
     section: "ปฏิบัติการ",
     ops: true,
     roles: ["STORE_MANAGER", "CASHIER"],
+  },
+  {
+    key: "/wholesale",
+    label: "ขายส่ง",
+    icon: CircleDot,
+    perm: "wholesale.read",
+    section: "ปฏิบัติการ",
+    ops: true,
+    roles: ["NETWORK_MANAGER", "STORE_MANAGER", "CASHIER", "ACCOUNTANT"],
   },
   {
     key: "/dispatch",
@@ -127,15 +136,6 @@ const NAV: NavItem[] = [
     section: "ปฏิบัติการ",
     ops: true,
     roles: ["NETWORK_MANAGER", "DC_STAFF", "STORE_MANAGER"],
-  },
-  {
-    key: "/wholesale",
-    label: "ขายส่ง",
-    icon: CircleDot,
-    perm: "wholesale.read",
-    section: "ปฏิบัติการ",
-    ops: true,
-    roles: ["NETWORK_MANAGER", "STORE_MANAGER", "CASHIER", "ACCOUNTANT"],
   },
   {
     key: "/sales",
